@@ -1,6 +1,16 @@
 # Authenticated API 2.0.0
 
-This is additive to the classic 1.4 contract. `routes.json` binds the 20 business routes; health and local static assets are separate. Mutation calls use same-origin JSON, the HttpOnly session cookie and CSRF/auth-context headers. Registration/login use the anonymous CSRF nonce, without an authenticated context. API Keys are ephemeral headers and never schema data.
+This is additive to the classic 1.4 contract. [`routes.json`](routes.json) defines 25 business routes. Health endpoints and local static assets are separate. Mutation calls use same-origin JSON, the HttpOnly session cookie and CSRF/auth-context headers. Registration/login use the anonymous CSRF nonce, without an authenticated context. API Keys are ephemeral headers and never schema data.
+
+Sharing and leaderboards account for five of the business routes:
+
+| Method | Path |
+|---|---|
+| POST | `/api/v2/levels/{lid}/sharing` |
+| GET | `/api/v2/shared-levels` |
+| GET | `/api/v2/shared-levels/{share_id}` |
+| POST | `/api/v2/shared-levels/{share_id}/sessions` |
+| GET | `/api/v2/shared-levels/{share_id}/leaderboard` |
 
 `level-draft.schema.json` describes untrusted generator data. Schema validity alone does not admit a level: the compiler also checks references, semantics, dependency/room reachability, material sufficiency, layout and a bounded real-rule replay witness. Solutions and snapshot game fields are private.
 

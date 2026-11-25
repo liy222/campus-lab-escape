@@ -23,7 +23,8 @@ def main():
             assert json.loads((HERE/name).read_text(encoding='utf-8'))==value, 'CONTRACT_DRIFT:'+name
             if name.endswith('.schema.json'): Draft202012Validator.check_schema(value)
         routes=built['routes.json']['routes']; actual={(method,r.path) for r in router.routes for method in r.methods}
-        assert {(r['method'],r['path']) for r in routes}==actual and len(routes)==20, 'ROUTE_DRIFT'
+        expected={(r['method'],r['path']) for r in routes}
+        assert expected==actual and len(routes)==len(expected), 'ROUTE_DRIFT'
         schema=built['api.schema.json']
         def validate(name,value): Draft202012Validator({**schema,**ref(name)},format_checker=FormatChecker()).validate(value)
         samples=0
@@ -37,8 +38,8 @@ def main():
                 assert state.status=='won'
         bad=copy.deepcopy(visible); bad['answers']=['not-public']
         assert list(Draft202012Validator({**schema,**ref('visible_state')}).iter_errors(bad)), 'PRIVATE_FIELD_ALLOWED'
-        checks=['generated Draft full schema instances','20 exact route bindings','nine real-rule witness projections including minigames and EXIT','strict unknown public field rejection','reproducible schema artifacts']
-        result={'exit_code':0,'checks':checks,'validated_generated_states':samples,'route_count':20}
+        checks=['generated Draft full schema instances',f'{len(routes)} exact route bindings','nine real-rule witness projections including minigames and EXIT','strict unknown public field rejection','reproducible schema artifacts']
+        result={'exit_code':0,'checks':checks,'validated_generated_states':samples,'route_count':len(routes)}
     except Exception as error:
         code=1; result={'exit_code':1,'checks_completed':checks,'error_type':type(error).__name__,'error':str(error)[:3000]}
     result.update(ended_at=datetime.now(timezone.utc).isoformat(),source_sha256={str(p.relative_to(ROOT)).replace('\\','/'):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(HERE.glob('*')) if p.is_file()},limitations=['Development contract checks, not independent QA or real model validation.','Classic response validation is additionally covered by API integration QA.'],paid_calls=0)

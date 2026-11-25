@@ -1,5 +1,6 @@
 """Independent sharing/ranking QA. Synthetic/TEMP only; Main GO before execution."""
 from __future__ import annotations
+from contextlib import closing
 import copy
 import json
 import os
@@ -388,6 +389,30 @@ def test_existing_v5_backup_and_migration_are_idempotent_preserve_old_json(tmp_p
         finally: user.client.close()
     assert len(list((tmp_path / 'backups').glob('*.sqlite'))) == 1
     observe('migration-backup', {'consistent_backup_count': 1, 'old_definition_unchanged': True, 'schema_version': '5'}, {'consistent_backup_count': len(backups), 'old_definition_unchanged': True, 'schema_version': '5'})
+
+    from scripts.restore_v5_sharing_backup import restore_copy
+
+    recovery = tmp_path / 'recovery'
+    recovery.mkdir()
+    restored_path = recovery / 'game-v5.sqlite'
+    counts = restore_copy(backups[0], restored_path)
+    with pytest.raises(FileExistsError):
+        restore_copy(backups[0], restored_path)
+    with closing(sqlite3.connect(restored_path.as_uri() + '?mode=ro', uri=True)) as c:
+        assert counts['save_slots'] == counts['legacy_saves'] == 1
+        assert c.execute('SELECT session_id,state_json FROM sessions ORDER BY session_id').fetchall() == original_state
+        assert c.execute('SELECT snapshot_json FROM save_slots WHERE save_id=?', (archive_id,)).fetchone()[0] == original_archive
+        assert c.execute('SELECT snapshot_json FROM saves WHERE session_id=?', (classic['session_id'],)).fetchone()[0] == original_legacy
+
+    # A clean copy of the pre-sharing backup can be upgraded again and its old
+    # archives accessed. The original migrated database and backups stay in place.
+    retried = Actor(create_v5_app(restored_path, generation_service=generator)).authenticate('migration_owner', False)
+    try:
+        restored = restore(retried, retried.state(private['session_id']), archive_id)
+        assert restored['definition_hash'] == private['definition_hash'] and 'challenge' not in restored
+        assert retried.get('/shared-levels').json()['data']['total'] == 0
+    finally:
+        retried.client.close()
 
 
 def test_top50_keeps_own_best_and_full_rank_outside_visible_window(world):

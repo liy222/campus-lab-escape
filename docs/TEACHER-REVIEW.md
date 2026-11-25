@@ -18,6 +18,15 @@
 
 ## 优先核查的实际证据
 
+2026-11-25 [对抗组反馈改进与验证记录](../evidence/project/stages/course-review-improvements-20261125/README.md)汇集旧评价字节校验、排行榜对照和两项定向测试。同行复现入口见[同轮读档保留挑战计时](peer-sharing-check.md)。
+
+| 当前判断 | 界限与归属 | 核查入口 |
+|---|---|---|
+| 功能范围 | 同一本机服务的桌面玩法。共享是固定关卡和独立会话，作者可参榜。新谜题、多用户同时推进一局、公网和手机均未纳入。 | [已接受范围](../PLAN.md#已接受的范围)、[共享规则](v5-sharing-leaderboard-plan.md#目标与边界) |
+| 谁批准变更与冲突怎么处理 | 用户确认范围和付费授权，Main 维护规格与决策。接口与规则由规格合同裁定，证据冲突查版本、执行范围和实际观察。适用范围冲突时暂停受影响任务。 | [正式计划的裁决来源](v5-build-plan.md#8-source-of-truth--host--visibility)、[决策顺序](../DECISIONS.md)、[当前编号](v5-review-identifiers.md) |
+| 本机数据风险 | Main 处理迁移与保留证据，涉及玩家恢复时由数据所有者确认。回退前保留升级库和日志，验读隔离备份。 | [共享升级恢复](v5-sharing-recovery.md) |
+| 结算与成本风险 | 轮次成绩和回执同事务，查榜从完赛记录得出。真实模型调用由用户先授权额度，预算与用量不明时按原门控处理。 | [排行榜 ADR](v5-sharing-ranking-adr.md)、[AI 与评价的观察范围](v5-evaluation.md) |
+
 | 主题 | 自动执行/评价 | 本人核验及范围 |
 |---|---|---|
 | 最新共享与排行榜 | [交付](../evidence/project/stages/v5-sharing-leaderboard/reviews/delivery.md)、[独立QA](../evidence/project/stages/v5-sharing-leaderboard/reviews/qa.md)、[阶段元数据](../evidence/project/stages/v5-sharing-leaderboard/stage.json) | [11月5日原话、9张不同原图及10附件来源](../evidence/project/human-reviews/v5-sharing-leaderboard/round-01/review.md)：同轮读档继续计时、跨轮练习、排行及取消后的访问等；未自动扩为整版接受 |
@@ -29,8 +38,8 @@
 
 ## 如何理解证据
 
-- `evidence/project/stages/` 是分阶段结果入口，`human-reviews/` 单独存本人原话及来源。旧 `evidence/upgrade/`、`evidence/qa/`、`experiments/`、`evaluation/` 和 `review/` 原件继续保留在Git，固定登记/pin没有移动或改写。
+- `evidence/project/stages/` 是分阶段结果入口，`human-reviews/` 单独存本人原话及来源。旧 `evidence/upgrade/`、`evidence/qa/`、`experiments/`、`evaluation/` 和 `review/` 继续保留。旧评价两份清单按固定摘要对应的原字节存入 Git，登记及程序固定的摘要保留。
 - 同一阶段可能先失败再窄补成功；原退出码、运行时间与源码范围保留，不能拼成一次新全套通过。自动截图、用户截图、合成夹具及真实模型样本分别标注。
-- 11月2日三个有限Claim的真实PASS不是整站安全认证或共享代码的新评价；本次仓库整理没有运行产品测试、构建、浏览器或付费模型。
+- 11月2日的真实评价通过记录只覆盖当时的三个 Claim。11月25日的两项定向检查范围见[复评改进记录](../evidence/project/stages/course-review-improvements-20261125/README.md)。
 - 精简前的首页、完整计划及状态正文在[原文归档](history/repository-notes-20261111/README.md)，源提交及逐字节校验信息可查；[DECISIONS](../DECISIONS.md)及所有阶段证据未删除。Git本身保留完整81个开发提交。
 - 当前仍无整版发布tag、公网部署、真实同伴/教师签字或评分。需要对抗组实验时，已有工程实验和负例可作为材料；两组实际合作过程尚不能预填完成。

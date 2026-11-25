@@ -37,6 +37,8 @@ SHARE-01发布/取消与固定定义；SHARE-02独立进度和私有资源隔离
 
 增量升级前为已有V5数据库创建本地SQLite一致性备份，新空库不备份；备份在该数据库父目录backups内（玩家库为ignored data/backups）。数据库版本仍5，以独立共享迁移标记保证幂等；不改旧状态/定义/存档JSON，不触碰canonical预算库。
 
+成绩来源的选型依据和实际比较见[排行榜 ADR](v5-sharing-ranking-adr.md)。升级停机条件、责任、备份验读和恢复次序见[共享升级恢复](v5-sharing-recovery.md)。
+
 ## 责任与执行节奏
 
 Main：本文件、AGENTS/PLAN/STATUS/DECISIONS、固定证据索引与真人交付、Git；现有Backend临时拥有storage/v5.py、新sharing helper、必要sqlite.py/saves.py窄hook、api/v5.py与contracts/v2合同源及产物。现有Frontend拥有frontend/共享大厅/状态/榜单与样式类型；不改素材。现有QA拥有新增共享API/浏览器测试/fixture与本阶段结果。代理不提交、不再派生代理。

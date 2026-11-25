@@ -1,0 +1,44 @@
+[
+  {
+    "command": [
+      "python",
+      "-X",
+      "utf8",
+      "-B",
+      "-m",
+      "experiments.v5.compare_sharing_rank_storage"
+    ],
+    "exit_code": 0,
+    "output": "ranking-comparison.json"
+  },
+  {
+    "command": [
+      "python",
+      "-X",
+      "utf8",
+      "-B",
+      "-m",
+      "pytest",
+      "-p",
+      "no:cacheprovider",
+      "-q",
+      "tests/v5/test_sharing.py::test_same_round_restore_keeps_clock_assists_and_cross_round_becomes_practice[archive]",
+      "tests/v5/test_sharing.py::test_existing_v5_backup_and_migration_are_idempotent_preserve_old_json"
+    ],
+    "exit_code": 0,
+    "output": "targeted-tests.txt"
+  },
+  {
+    "command": [
+      "python",
+      "-X",
+      "utf8",
+      "-B",
+      "contracts/v2/check_contracts.py",
+      "--output",
+      "evidence/project/stages/course-review-improvements-20261125/automated/contract-check.json"
+    ],
+    "exit_code": 0,
+    "output": "contract-check.json"
+  }
+]

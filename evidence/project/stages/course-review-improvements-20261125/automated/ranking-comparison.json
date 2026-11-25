@@ -1,0 +1,132 @@
+{
+  "sqlite": "3.53.4",
+  "storage": "in-memory single share and process",
+  "cases": [
+    {
+      "players": 50,
+      "finished_attempts": 1000,
+      "practice_rows_excluded": 1,
+      "full_response_equal": true,
+      "same_transaction_rollback_preserves_ranking": true,
+      "rebuild_matches_original": true,
+      "derived_rebuild_ms": 2.2235,
+      "query_ms": {
+        "current": {
+          "samples": [
+            2.0283,
+            1.9652,
+            2.0153,
+            2.36,
+            2.0528,
+            2.0329,
+            2.0094,
+            2.0388,
+            1.9713,
+            2.0431,
+            2.2487,
+            2.0608,
+            2.0453,
+            2.0026,
+            2.0011,
+            1.9752,
+            2.0511,
+            2.0184,
+            2.0187,
+            1.9812,
+            2.0143
+          ],
+          "median": 2.0187
+        },
+        "derived": {
+          "samples": [
+            0.2723,
+            0.2741,
+            0.2714,
+            0.3284,
+            0.266,
+            0.2796,
+            0.2645,
+            0.2728,
+            0.2776,
+            0.2714,
+            0.3211,
+            0.2671,
+            0.2745,
+            0.2618,
+            0.2833,
+            0.2593,
+            0.3166,
+            0.2914,
+            0.2686,
+            0.2844,
+            0.2654
+          ],
+          "median": 0.2728
+        }
+      }
+    },
+    {
+      "players": 500,
+      "finished_attempts": 10000,
+      "practice_rows_excluded": 1,
+      "full_response_equal": true,
+      "same_transaction_rollback_preserves_ranking": true,
+      "rebuild_matches_original": true,
+      "derived_rebuild_ms": 22.3002,
+      "query_ms": {
+        "current": {
+          "samples": [
+            20.8167,
+            21.0473,
+            21.1392,
+            21.4489,
+            21.2149,
+            21.1954,
+            21.5628,
+            21.5954,
+            21.0211,
+            21.086,
+            20.8719,
+            21.4028,
+            21.0242,
+            21.1414,
+            21.2389,
+            25.1025,
+            26.0012,
+            21.1738,
+            21.0315,
+            21.212,
+            20.9195
+          ],
+          "median": 21.1738
+        },
+        "derived": {
+          "samples": [
+            2.1697,
+            2.5935,
+            2.2035,
+            2.5661,
+            2.4332,
+            2.209,
+            2.2871,
+            2.3016,
+            2.3977,
+            2.2751,
+            2.1722,
+            2.3972,
+            2.2595,
+            2.2917,
+            2.3296,
+            4.206,
+            2.2329,
+            2.2557,
+            2.1848,
+            2.3232,
+            2.2607
+          ],
+          "median": 2.2871
+        }
+      }
+    }
+  ]
+}

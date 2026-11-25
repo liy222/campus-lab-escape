@@ -2,6 +2,8 @@
 
 今后从这里读取、整理和提交证据。开发中每次实际检查、失败、修复和反馈及时保存，大阶段结束再集中交付并邀请真人核验。
 
+2026-11-25维护：[课程复评改进与验证](stages/course-review-improvements-20261125/README.md) · [同伴或教师复现入口](../../docs/peer-sharing-check.md)。
+
 ## 当前功能阶段：共享与通关排行榜
 
 [自动交付/截图](stages/v5-sharing-leaderboard/reviews/delivery.md) · [本人11月5日检查原话及时间顺序原图](human-reviews/v5-sharing-leaderboard/round-01/review.md) · [阶段索引](index.json)。主要流程已按本人实际反馈归档，不扩为未反馈项目或整版发布接受。

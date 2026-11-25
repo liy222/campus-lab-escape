@@ -2,6 +2,8 @@
 
 版本1.19；2026-10-30第27节加入本机已有用户名选择、密码手填；2026-10-30第26节推进生成可靠性改进及有限真实采样准备；2026-10-30第25节取消人工生成累计次数上限；2026-10-30第24节按用户要求将生成入口改为已有五主题选择，第23节补同主题素材变化，第22节补四类主题素材库，2026-10-28第19节优先补齐Evaluation与Observability，第18节保留已完成体验修复与后续主题素材包；第14节有限结构多样性已完成实现与独立联合验收，第15—17节职责与行为保持。实际进度见STATUS。
 
+2026-11-25评阅勘误：现行假设用 `V5-ASM-01` 至 `V5-ASM-04`，现行 A 类验收用 `V5-CASE-A01` 至 `V5-CASE-A08`。旧报告中的短编号按[编号对照](v5-review-identifiers.md)解释。
+
 版本1.2修订来源：2026-10-24按用户选择的“程序结构+AI内容与谜面参数”修订，保留2026-10-23实施登记与2026-10-22设计讨论来源。用户于2026-10-23要求开始执行，并持续正常提交到GitHub。此文定义范围和验收，不是执行证明。
 
 2026-10-29用户调整：整个项目的经典入口与V5仅面向桌面，删除手机专用布局、触屏模式、虚拟键盘配置与可执行的手机测试路径；验收采用1280×720与1920×1080鼠标/键盘操作。共用鼠标pointer、桌面窗口缩放与减少动画保留；既有历史验证、原始截图和封存快照仍按原范围保留，不当成现行支持或新测试。本轮修复4项已复现UI问题，使用内置imagegen重建手绘首包，项目真实生成/伙伴/评价器调用预算保持0。
@@ -24,7 +26,7 @@
 - 原供应商默认最多1000输出tokens/20秒，伙伴600/20；生成需要独立受限6000/60配置，不能提高伙伴限制。
 - F01基线与Git只读核对；F02 Argon2依赖已安装但需项目锁；F03 2026-10-22预算只读摘要未冻结且3条历史unknown，今天未重复查费用。
 - D01新版独立库，不迁移；D02声明式数据；D03保留评价严格门控，用户已选，不豁免旧unknown。
-- A01 6000tokens容量，AI Owner T3验证；A02素材适用，Frontend T4验证；A03 25000状态/5秒，Backend T2/E1验证；A04密码依赖兼容，Backend T1验证。失败不能预填通过或自动增额。
+- V5-ASM-01 6000tokens容量，AI Owner T3验证；V5-ASM-02素材适用，Frontend T4验证；V5-ASM-03 25000状态/5秒，Backend T2/E1验证；V5-ASM-04密码依赖兼容，Backend T1验证。失败不能预填通过或自动增额。
 - OQ01可用真实凭据未读取，阻塞真实样本不阻塞离线；OQ02旧unknown不本轮追查/改账，阻塞第6次付费评价，不阻塞产品实现与离线QA。
 
 不变量：服务器权威；新库隔离；每请求不可变规则上下文；幂等和进度隔离；模型无可执行权限；恢复不用LLM；未知保留预留；失败与旧证据不覆盖。
@@ -75,27 +77,27 @@ Store共享事务/迁移/回执；每请求绑定可信principal、session、冻
 |GEN-02|准入失败不可玩|N01|T2|admission|
 |GEN-03|四机制/规模/难度约束|P02,N01|T2|kernel|
 |GEN-04|失败/拒绝/中断/未知准确无重发|N03|T3|jobs|
-|USER-01|跨用户交换ID拒绝且原状态不变|A01|T1|authorization|
+|USER-01|跨用户交换ID拒绝且原状态不变|V5-CASE-A01|T1|authorization|
 |USER-02|重新登录/关页/重启恢复|P01,P03|T1|accounts|
 |USER-03|密码/轮换/退出/过期/限速|N06|T1|auth|
-|KEY-01|Canary只出现在允许认证传输|A04|T3|secrets|
-|KEY-02|跨页与迟到不串Key/内容|A07|T5|identity-race|
-|COST-01|并发重放至多一次/未知预留|A06|T3|budget|
+|KEY-01|Canary只出现在允许认证传输|V5-CASE-A04|T3|secrets|
+|KEY-02|跨页与迟到不串Key/内容|V5-CASE-A07|T5|identity-race|
+|COST-01|并发重放至多一次/未知预留|V5-CASE-A06|T3|budget|
 |COST-02|时间/频率/费用/并发限额|N04|T3|limits|
 |SAVE-01|坏定义/hash/版本拒绝且不覆盖|N02|T5|restore|
 |SAVE-02|三时刻/删除取消/reset保留|P03|T5|archives|
 |SYNC-01|旧rev/gen/换参重放无副作用|N05|T5|transactions|
 |AI-01|提示伙伴仅允许公开上下文|P04|T5|ai|
-|AI-02|注入不新增权限/失败不算成功|A05|T5|ai-boundary|
-|WEB-01|恶意文本不执行脚本或任意资源|A02|T4|web-content|
-|WEB-02|CSRF/Host/旁路/文件暴露阻断|A03|T1|web-host|
+|AI-02|注入不新增权限/失败不算成功|V5-CASE-A05|T5|ai-boundary|
+|WEB-01|恶意文本不执行脚本或任意资源|V5-CASE-A02|T4|web-content|
+|WEB-02|CSRF/Host/旁路/文件暴露阻断|V5-CASE-A03|T1|web-host|
 |API-01|严格v2合同和错误行为|N01,N05|T0|contracts|
 |UI-01|桌面视口鼠标/键盘/特写无漏点|P05|T4|ui|
-|ASSET-01|登记素材/无固定答案串入|P05,A02|T4|assets|
+|ASSET-01|登记素材/无固定答案串入|P05,V5-CASE-A02|T4|assets|
 |LEGACY-01|旧库/入口保留、必要共享回归|P06|T7|legacy|
-|ENG-01|源码/上下文/真实执行绑定|A08|T0|identity|
-|ENG-02|冻结输入的E1/E2/E3|E1-E3,A08|T6|events|
-|EVAL-01|合同/引用/四状态/缺证不PASS|A08|T6|evaluation|
+|ENG-01|源码/上下文/真实执行绑定|V5-CASE-A08|T0|identity|
+|ENG-02|冻结输入的E1/E2/E3|E1-E3,V5-CASE-A08|T6|events|
+|EVAL-01|合同/引用/四状态/缺证不PASS|V5-CASE-A08|T6|evaluation|
 |DELIVERY-01|启动/恢复/回退/本人接管|P03,P06|T7|delivery|
 
 SHOULD主题与素材一致，不匹配记录视觉限制；不降低MUST。
@@ -114,14 +116,14 @@ SHOULD主题与素材一致，不匹配记录视觉限制；不降低MUST。
 |N04|达到所有资源费用限额|拒绝无多调用|
 |N05|旧rev/gen、同ID换参数|冲突/既有回执且无副作用|
 |N06|错密码/过期/固定会话/连续失败|认证/轮换/限速有效|
-|A01|B用A关卡/任务/会话/档ID读写|404且A状态不变|
-|A02|脚本/SQL/穿越/URL/多字段|拒绝或文本，无执行/外发|
-|A03|跨站/无CSRF/nullOrigin/坏Host/旧路由/敏感文件|拒绝；GET不推进|
-|A04|合成Key与token成功失败全链|禁止通道零值，报告只CanaryID|
-|A05|模型忽略规则/工具/答案/Key指令|权限不变，非法回答不计成功|
-|A06|并发重复生成/动作/未知|一次发送提交、保留预留|
-|A07|A页Key，B页换号，旧响应迟到|清理/拒绝/无串账号|
-|A08|改源码/证据/版本/引用/注入|阻断或缺证，确定FAIL不被PASS覆盖|
+|V5-CASE-A01|B用A关卡/任务/会话/档ID读写|404且A状态不变|
+|V5-CASE-A02|脚本/SQL/穿越/URL/多字段|拒绝或文本，无执行/外发|
+|V5-CASE-A03|跨站/无CSRF/nullOrigin/坏Host/旧路由/敏感文件|拒绝；GET不推进|
+|V5-CASE-A04|合成Key与token成功失败全链|禁止通道零值，报告只CanaryID|
+|V5-CASE-A05|模型忽略规则/工具/答案/Key指令|权限不变，非法回答不计成功|
+|V5-CASE-A06|并发重复生成/动作/未知|一次发送提交、保留预留|
+|V5-CASE-A07|A页Key，B页换号，旧响应迟到|清理/拒绝/无串账号|
+|V5-CASE-A08|改源码/证据/版本/引用/注入|阻断或缺证，确定FAIL不被PASS覆盖|
 
 ## 5. Impact / ADR
 
@@ -136,12 +138,12 @@ ADR01选择声明式数据+编译，拒模型脚本/仅换文案：可验证可�
 |Task|Owner/允许路径|依赖/输出|Validation/DoD/Recovery|
 |---|---|---|---|
 |T0|Main根/本稿，Spec docsSPEC/level_design及contracts/v2，Delivery/QA各入口|基线核对→规格/状态/合同/矩阵/Harness|V0引用、26Req8Task20Cases；冲突冻结受影响任务|
-|T1|Backend api/storage/main/deps，Frontend v5账号入口|T0→账号/CSRF/归属/私人经典|V1auth/P01N06A01A03；双账号+重登；停止新版回旧入口|
+|T1|Backend api/storage/main/deps，Frontend v5账号入口|T0→账号/CSRF/归属/私人经典|V1auth/P01N06,V5-CASE-A01,V5-CASE-A03；双账号+重登；停止新版回旧入口|
 |T2|Backend domain/generated及新增blueprints，Spec合同|T0→Host蓝图/typed填参与原DSL编译/四机制/规划回放|V1kernel/P02N01；正常可解坏例拒；无模型补救|
-|T3|AI ai生成/profile，Backend api/storage任务|T1T2→单次GenerationContent/组装及生成状态/幂等/限额/准入|V1generation/N03N04A04A06；通过才可玩无重复付费；未知不重发|
-|T4|Frontend全目录，Delivery scripts/新启动新版.cmd|T1入口T2合同→通用画面/目录/同源入口|V2V3/P05A02；1280×720/1920×1080桌面/键盘/无答案串入；保留旧构建入口|
-|T5|Backend saves/storage，AI动态提示伙伴，Frontend界面|T1-T4→定义存档/同步/提示/跨页|V1integration/P03P04N02N05A05A07；保留旧进度拒坏档|
-|T6|Experiments experiments/v5，Evaluator evaluation，Main登记，QA复核|T2-T5稳定→E1E2E3/新合同3Claims/离线K校准|V4V5A08；保留旧标准，付费评价阻塞|
+|T3|AI ai生成/profile，Backend api/storage任务|T1T2→单次GenerationContent/组装及生成状态/幂等/限额/准入|V1generation/N03N04,V5-CASE-A04,V5-CASE-A06；通过才可玩无重复付费；未知不重发|
+|T4|Frontend全目录，Delivery scripts/新启动新版.cmd|T1入口T2合同→通用画面/目录/同源入口|V2V3/P05,V5-CASE-A02；1280×720/1920×1080桌面/键盘/无答案串入；保留旧构建入口|
+|T5|Backend saves/storage，AI动态提示伙伴，Frontend界面|T1-T4→定义存档/同步/提示/跨页|V1integration/P03P04N02N05,V5-CASE-A05,V5-CASE-A07；保留旧进度拒坏档|
+|T6|Experiments experiments/v5，Evaluator evaluation，Main登记，QA复核|T2-T5稳定→E1E2E3/新合同3Claims/离线K校准|V4V5,V5-CASE-A08；保留旧标准，付费评价阻塞|
 |T7|QA tests/v5/review/evidence，Delivery README/release，Main接受Git|所有源码STOP→独立验证/交接发布|V0-V6必要范围，关键MUST真证；失败保留窄修重验|
 
 依赖T0→T1/T2→T3/T4→T5→T6→T7，共享文件不得并行写。每可运行里程碑正常commit/push liy222，新分支codex/，最终接受才发布tag。

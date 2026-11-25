@@ -1,0 +1,55 @@
+{
+  "commands": [
+    "git write-tree",
+    "git -c core.autocrlf=false checkout-index --prefix=<empty directory> -- <two paths>",
+    "git archive --format=zip <staged tree> -- <two paths>"
+  ],
+  "exit_code": 0,
+  "baseline": "09459830ee8045f4f9f16a71543334a732162565",
+  "first_attempt": {
+    "exit_code": 1,
+    "reason": "Attribute-only change left both old normalized index blobs cached. Scoped git add --renormalize updated exactly those two entries."
+  },
+  "legacy_files": [
+    {
+      "path": "evidence/integration/baseline_v1-manifest.json",
+      "approved_sha256": "9c36943cbb6e4fe08b6e176445ba91835fafa79a2077c2155bbf8d613f8b07c1",
+      "previous_git_sha256": "33a8943a96987cbb996bbba034624a47b08418975a420ccd6c1ef7d31769e217",
+      "after_sha256": {
+        "staged": "9c36943cbb6e4fe08b6e176445ba91835fafa79a2077c2155bbf8d613f8b07c1",
+        "fresh_checkout": "9c36943cbb6e4fe08b6e176445ba91835fafa79a2077c2155bbf8d613f8b07c1",
+        "zip": "9c36943cbb6e4fe08b6e176445ba91835fafa79a2077c2155bbf8d613f8b07c1"
+      }
+    },
+    {
+      "path": "evidence/integration/baseline_v1-identity-addendum-20261002.json",
+      "approved_sha256": "0b181dda973d62cb3c212b4a85766fe576851f6afd98f19c8e5284e38c87ca53",
+      "previous_git_sha256": "a6fdf2a7d252ab7fda52397678b53d31905a0838ab19c0d6e164c20791da70c3",
+      "after_sha256": {
+        "staged": "0b181dda973d62cb3c212b4a85766fe576851f6afd98f19c8e5284e38c87ca53",
+        "fresh_checkout": "0b181dda973d62cb3c212b4a85766fe576851f6afd98f19c8e5284e38c87ca53",
+        "zip": "0b181dda973d62cb3c212b4a85766fe576851f6afd98f19c8e5284e38c87ca53"
+      }
+    }
+  ],
+  "v5_matching_pins": 17,
+  "documented_routes": 25,
+  "sharing_routes": 5,
+  "assumption_ids": [
+    "V5-ASM-01",
+    "V5-ASM-02",
+    "V5-ASM-03",
+    "V5-ASM-04"
+  ],
+  "case_ids": [
+    "V5-CASE-A01",
+    "V5-CASE-A02",
+    "V5-CASE-A03",
+    "V5-CASE-A04",
+    "V5-CASE-A05",
+    "V5-CASE-A06",
+    "V5-CASE-A07",
+    "V5-CASE-A08"
+  ],
+  "local_links_checked": 90
+}

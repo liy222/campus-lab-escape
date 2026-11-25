@@ -3,6 +3,10 @@ evidence/project/** -text
 evidence/upgrade/v5.0/evaluation-observability-20261028/** -text
 review/findings/v5-evaluation-observability-20261028.md -text
 
+# Baseline evaluator hashes pin the original CRLF bytes of these two files.
+evidence/integration/baseline_v1-manifest.json -text -whitespace
+evidence/integration/baseline_v1-identity-addendum-20261002.json -text -whitespace
+
 # Current finite evaluator registration and actual-run originals: preserve raw identity.
 evaluation/v5/registration.json -text
 evaluation/v5.py -text
