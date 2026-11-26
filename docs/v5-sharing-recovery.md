@@ -30,4 +30,6 @@
 
 ## 演练证据
 
-[现有共享迁移测试](../tests/v5/test_sharing.py)使用临时数据库，验证自动备份、复制、重复目标拒绝、原存档及重新升级后的旧档读取和空共享大厅。实际记录见[本轮演练](../evidence/project/stages/course-review-improvements-20261125/README.md)，生产库切换以真实操作记录为准。
+[共享迁移恢复测试](../tests/v5/test_sharing.py)在临时数据库验证自动备份、复制、拒绝覆盖和旧存档保留。重新升级恢复副本后，通过接口分别读取旧生成关卡存档和经典存档，并核对共享大厅为空。
+
+[2026-11-26 具名恢复演练](../evidence/project/stages/course-review-recovery-20261126/README.md)提供执行命令、源码摘要、节点结果和恢复观测。[2026-11-25 定向检查](../evidence/project/stages/course-review-improvements-20261125/README.md)保留当时的执行范围。正式玩家库切换以真实操作记录为准。

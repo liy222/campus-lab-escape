@@ -24,7 +24,7 @@
 |---|---|---|
 | 功能范围 | 同一本机服务的桌面玩法。共享是固定关卡和独立会话，作者可参榜。新谜题、多用户同时推进一局、公网和手机均未纳入。 | [已接受范围](../PLAN.md#已接受的范围)、[共享规则](v5-sharing-leaderboard-plan.md#目标与边界) |
 | 谁批准变更与冲突怎么处理 | 用户确认范围和付费授权，Main 维护规格与决策。接口与规则由规格合同裁定，证据冲突查版本、执行范围和实际观察。适用范围冲突时暂停受影响任务。 | [正式计划的裁决来源](v5-build-plan.md#8-source-of-truth--host--visibility)、[决策顺序](../DECISIONS.md)、[当前编号](v5-review-identifiers.md) |
-| 本机数据风险 | Main 处理迁移与保留证据，涉及玩家恢复时由数据所有者确认。回退前保留升级库和日志，验读隔离备份。 | [共享升级恢复](v5-sharing-recovery.md) |
+| 本机数据风险 | Main 处理迁移与保留证据，涉及玩家恢复时由数据所有者确认。回退前保留升级库和日志，验读隔离备份。 | [共享升级恢复](v5-sharing-recovery.md) · [具名合成库演练](../evidence/project/stages/course-review-recovery-20261126/README.md) |
 | 结算与成本风险 | 轮次成绩和回执同事务，查榜从完赛记录得出。真实模型调用由用户先授权额度，预算与用量不明时按原门控处理。 | [排行榜 ADR](v5-sharing-ranking-adr.md)、[AI 与评价的观察范围](v5-evaluation.md) |
 
 | 主题 | 自动执行/评价 | 本人核验及范围 |

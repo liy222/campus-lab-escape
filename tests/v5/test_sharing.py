@@ -399,10 +399,13 @@ def test_existing_v5_backup_and_migration_are_idempotent_preserve_old_json(tmp_p
     with pytest.raises(FileExistsError):
         restore_copy(backups[0], restored_path)
     with closing(sqlite3.connect(restored_path.as_uri() + '?mode=ro', uri=True)) as c:
+        restored_sessions = c.execute('SELECT session_id,state_json FROM sessions ORDER BY session_id').fetchall()
+        restored_archive = c.execute('SELECT snapshot_json FROM save_slots WHERE save_id=?', (archive_id,)).fetchone()[0]
+        restored_legacy = c.execute('SELECT snapshot_json FROM saves WHERE session_id=?', (classic['session_id'],)).fetchone()[0]
         assert counts['save_slots'] == counts['legacy_saves'] == 1
-        assert c.execute('SELECT session_id,state_json FROM sessions ORDER BY session_id').fetchall() == original_state
-        assert c.execute('SELECT snapshot_json FROM save_slots WHERE save_id=?', (archive_id,)).fetchone()[0] == original_archive
-        assert c.execute('SELECT snapshot_json FROM saves WHERE session_id=?', (classic['session_id'],)).fetchone()[0] == original_legacy
+        assert restored_sessions == original_state
+        assert restored_archive == original_archive
+        assert restored_legacy == original_legacy
 
     # A clean copy of the pre-sharing backup can be upgraded again and its old
     # archives accessed. The original migrated database and backups stay in place.
@@ -410,7 +413,27 @@ def test_existing_v5_backup_and_migration_are_idempotent_preserve_old_json(tmp_p
     try:
         restored = restore(retried, retried.state(private['session_id']), archive_id)
         assert restored['definition_hash'] == private['definition_hash'] and 'challenge' not in restored
-        assert retried.get('/shared-levels').json()['data']['total'] == 0
+        restored_classic = restore(retried, retried.state(classic['session_id']), legacy_id)
+        assert restored_classic['mode'] == 'classic' and 'challenge' not in restored_classic
+        shared_total = retried.get('/shared-levels').json()['data']['total']
+        assert shared_total == 0
+        observe('migration-recovery-copy', {
+            'existing_target_rejected': True,
+            'sessions_match_backup': True,
+            'generated_save_matches_backup': True,
+            'classic_save_matches_backup': True,
+            'generated_save_loads_after_upgrade': True,
+            'classic_save_loads_after_upgrade': True,
+            'shared_level_count_after_upgrade': 0,
+        }, {
+            'existing_target_rejected': True,
+            'sessions_match_backup': restored_sessions == original_state,
+            'generated_save_matches_backup': restored_archive == original_archive,
+            'classic_save_matches_backup': restored_legacy == original_legacy,
+            'generated_save_loads_after_upgrade': restored['definition_hash'] == private['definition_hash'],
+            'classic_save_loads_after_upgrade': restored_classic['mode'] == 'classic',
+            'shared_level_count_after_upgrade': shared_total,
+        })
     finally:
         retried.client.close()
 

@@ -1,0 +1,56 @@
+{
+  "check": "ADR-C4.3",
+  "status": "PASS",
+  "source_baseline": "87e2f6924608a9e0cf12d5d2a02709c5c4492dc5",
+  "source_sha256_lf": {
+    "tests/v5/test_sharing.py": "2b48a27cb2f8a4affe332c2b86c809083be10d08357fb0afe130f5cbea19ea05",
+    "tests/v5/conftest.py": "586e2cb33b5dd9ed379babdc1d9a7eb71e34337713e0bacb9130a95e8f4431bd",
+    "scripts/restore_v5_sharing_backup.py": "9142ad47689c531645b44436d818ad3375cbdd7aceb214a38843e5c1ec8122f9",
+    "backend/app/storage/v5.py": "65aeec9bb01c6eef4ae9f32ed447a5b00ef68a238a37621bf03e7fff1b0a16c8",
+    "frontend/src/assets/generated-catalog.json": "a489c549a65ceb40d0a2967e8bc241765a869ecb14c6356e01f85a632d1bd102"
+  },
+  "command": [
+    "python",
+    "-X",
+    "utf8",
+    "-B",
+    "-m",
+    "pytest",
+    "-p",
+    "no:cacheprovider",
+    "-vv",
+    "--color=no",
+    "-o",
+    "console_output_style=classic",
+    "tests/v5/test_sharing.py::test_existing_v5_backup_and_migration_are_idempotent_preserve_old_json"
+  ],
+  "started_utc": "2026-11-26T02:14:24.602086+00:00",
+  "duration_ms": 3818,
+  "exit_code": 0,
+  "observed_line": 6,
+  "stdout": "pytest-vv.txt",
+  "stdout_sha256": "506ccd29c4c551cbde8e2c3952da2e53c909bc61eeb651743111276af83efb24",
+  "observations": "observations.jsonl",
+  "recovery": {
+    "case": "migration-recovery-copy",
+    "expected": {
+      "existing_target_rejected": true,
+      "sessions_match_backup": true,
+      "generated_save_matches_backup": true,
+      "classic_save_matches_backup": true,
+      "generated_save_loads_after_upgrade": true,
+      "classic_save_loads_after_upgrade": true,
+      "shared_level_count_after_upgrade": 0
+    },
+    "actual": {
+      "existing_target_rejected": true,
+      "sessions_match_backup": true,
+      "generated_save_matches_backup": true,
+      "classic_save_matches_backup": true,
+      "generated_save_loads_after_upgrade": true,
+      "classic_save_loads_after_upgrade": true,
+      "shared_level_count_after_upgrade": 0
+    }
+  },
+  "scope": "同源合成库演练：复制前共享备份、覆盖拒绝、快照核对、重升后两类存档 API 读取。"
+}
