@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .sqlite import canonical, new_id
+from . import calibration
 
 LOG = logging.getLogger(__name__)
 MIGRATION_KEY = 'sharing_schema_version'
@@ -113,7 +114,9 @@ def challenge_projection(connection, session_id):
     row = current_attempt(connection, session_id)
     if row is None:
         return None
-    return {key: row[key] for key in ('attempt_id', 'status', 'started_at', 'finished_at', 'elapsed_ms', 'hint_count', 'companion_count')} | {'is_author': row['user_id'] == row['author_id']}
+    snapshot = calibration.attempt_calibration_snapshot(connection, row['attempt_id'])
+    return ({key: row[key] for key in ('attempt_id', 'status', 'started_at', 'finished_at', 'elapsed_ms', 'hint_count', 'companion_count')}
+            | {'is_author': row['user_id'] == row['author_id'], 'calibration_snapshot': snapshot})
 
 
 def new_attempt(connection, session_id, *, status='active'):
@@ -123,6 +126,22 @@ def new_attempt(connection, session_id, *, status='active'):
         (attempt_id,session_id,share_id,user_id,status,started_ms,started_at)
         VALUES(?,?,?,?,?,?,?)''', (attempt_id, session_id, link['share_id'], link['user_id'], status, instant, timestamp(instant)))
     connection.execute('UPDATE shared_sessions SET current_attempt_id=? WHERE session_id=?', (attempt_id, session_id))
+    level_row = connection.execute(
+        '''SELECT g.level_id, g.definition_hash, g.metadata_json
+           FROM shared_levels s JOIN generated_levels g ON g.level_id=s.level_id
+           WHERE s.share_id=?''',
+        (link['share_id'],),
+    ).fetchone()
+    if level_row is not None:
+        meta = json.loads(level_row['metadata_json'])
+        calibration.bind_attempt_calibration(
+            connection,
+            attempt_id,
+            link['share_id'],
+            level_row['level_id'],
+            definition_hash=level_row['definition_hash'],
+            requested_difficulty=meta['difficulty'],
+        )
     audit(connection, 'challenge_start', session_id=session_id, share_id=link['share_id'], user_id=link['user_id'], attempt_id=attempt_id, status=status, hint_count=0, companion_count=0)
     return attempt_id
 
@@ -210,7 +229,13 @@ class SharingDatabaseMixin:
                       published=bool(row['published']), sharing_revision=row['revision'], published_at=row['published_at'],
                       session_id=link['session_id'] if link else None,
                       status=json.loads(link['state_json'])['status'] if link else None,
-                      challenge_status=link['challenge_status'] if link else None)
+                      challenge_status=link['challenge_status'] if link else None,
+                      calibration=calibration.latest_calibration(
+                          c,
+                          row['level_id'],
+                          definition_hash=row['definition_hash'],
+                          requested_difficulty=result['difficulty'],
+                      ))
         return result
 
     def shared_detail(self, uid, share_id):
@@ -271,7 +296,25 @@ class SharingDatabaseMixin:
             ), ranked AS (
                 SELECT *,ROW_NUMBER() OVER(ORDER BY elapsed_ms,finished_at,attempt_id) AS rank FROM best WHERE choice=1
             ) SELECT r.*,u.username FROM ranked r JOIN users u ON u.user_id=r.user_id ORDER BY r.rank''', (share_id,)).fetchall()
+            share_meta = json.loads(share['metadata_json'])
+            level_cal = calibration.latest_calibration(
+                c,
+                share['level_id'],
+                definition_hash=share['definition_hash'],
+                requested_difficulty=share_meta['difficulty'],
+            )
+            attempt_cals = calibration.attempt_calibration_map(c, [row['attempt_id'] for row in rows])
             def public(row):
-                return {key: row[key] for key in ('rank', 'attempt_id', 'username', 'elapsed_ms', 'finished_at', 'hint_count', 'companion_count')} | {'is_author': row['user_id'] == share['author_id']}
+                snap = attempt_cals.get(row['attempt_id'])
+                return ({key: row[key] for key in ('rank', 'attempt_id', 'username', 'elapsed_ms', 'finished_at', 'hint_count', 'companion_count')}
+                        | {
+                            'is_author': row['user_id'] == share['author_id'],
+                            'calibration_version': snap['calibration_version'] if snap else '0.0.0-rule',
+                            'calibration_sample_window': snap['sample_window'] if snap else 'uncollected',
+                            'calibration_evidence_status': snap['evidence_status'] if snap else 'uncalibrated',
+                        })
             return {'share_id': share_id, 'entries': [public(row) for row in rows[:50]],
-                    'own_entry': next((public(row) for row in rows if row['user_id'] == uid), None), 'total_players': len(rows)}
+                    'own_entry': next((public(row) for row in rows if row['user_id'] == uid), None),
+                    'total_players': len(rows),
+                    'leaderboard_scope': 'per_level_fastest_time',
+                    'level_calibration': level_cal}

@@ -1,0 +1,81 @@
+# V5 难度标签校准预注册协议与并发隔离规范
+
+> **适用范围**：`campus-lab-escape` V5 生成关卡难度校准（`FP-DIFF-01`）及 `DQ-01` / `DQ-02` 核查口径。  
+> **协议版本**：`calibration_version = 1.0.0` · `threshold_version = 1.0.0`  
+> **代码锚点**：`backend/app/domain/difficulty_calibration.py`、`backend/app/storage/calibration.py`、`scripts/run_difficulty_holdout_eval.py`
+
+---
+
+## 1. 难度语义定义
+
+- **房间数（`room_count` ∈ {1, 2, 3}）**：表示探索规模。
+- **难度（`easy` / `normal` / `hard`）**：表示**同一房间数规模内**的推理复杂度，不承诺“1 房困难必然比 3 房简单耗时更长”。
+- **结构特征 vs 实测难度**：`puzzle_count`、`combination_puzzles`、`max_dependency_depth`、`cross_room_dependencies`、`minimal_required_actions`、`distinct_mechanisms`、`answer_guess_space_bits` 仅构成结构预测代理，不得直接冒充真人实测难度结论。
+
+---
+
+## 2. `DQ-01` 预注册统计口径（评估前冻结，禁止事后调参）
+
+### 2.1 样本分群与排除规则
+
+所有匿名行为统计必须严格拆分为以下互斥子群体：
+
+| 子群体标识 | 是否允许进入无辅助首次通关校准 | 说明 |
+|---|---|---|
+| `first_time_non_author_unaided` | **是（唯一校准源）** | 首次游玩、非作者、未使用提示/探索伙伴、未查看外部攻略 |
+| `assisted` | 否（单独汇总） | 使用免费提示或探索伙伴辅助 |
+| `repeat` | 否（单独汇总） | 同一账号重复挑战或读档练习 |
+| `author` | 否（单独汇总） | 关卡作者本人游玩记录 |
+| `external_walkthrough` | 否（排除并单独计数） | 标记看过外部攻略的记录 |
+
+- **硬约束**：玩家结算评级 `S/A/B/C` 衡量的是玩家单次表现，**严禁直接用于校准关卡难度**（`settlement_rating_ignored = true`）。
+
+### 2.2 必须报告的主指标（7 项主指标 + 1 项主观指标）
+
+1. `unaided_first_clear_rate`（无辅助首次通关率）
+2. `median_first_clear_seconds`（中位首次通关时间，秒）
+3. `p75_first_clear_seconds`（P75 首次通关时间，秒）
+4. `any_hint_rate`（任意提示使用率）
+5. `median_mistakes`（错误提交次数中位数）
+6. `abandon_rate`（异常退出 / 放弃率）
+7. `post_full_hint_completion_rate`（完整提示后成功率）
+8. `subjective_difficulty`（主观难度评分，未采集时显式标注 `null` / 未知）
+
+### 2.3 冻结阈值与停止条件（`threshold_version = 1.0.0`）
+
+- **最低有效样本量**：`MIN_SAMPLE_SIZE = 10`；高置信度门槛：`HIGH_CONFIDENCE_SAMPLE_SIZE = 20`。
+- **同房间数三档阈值**：
+  - `easy`：`unaided_first_clear_rate >= 0.70` 且 `any_hint_rate <= 0.30`；
+  - `normal`：`0.40 <= unaided_first_clear_rate < 0.70` 且相对同房数 `easy` 中位用时倍率 `>= 1.25`；
+  - `hard`：`0.15 <= unaided_first_clear_rate <= 0.45` 且相对同房数 `normal` 中位用时倍率 `>= 1.25`。
+- **公平困难与健康底线（全体适用）**：
+  - `post_full_hint_completion_rate >= 0.85`；
+  - `critical_ambiguities == 0`（故事承诺缺少对应工具、物件说明与必需规则冲突、提示指向不可见物件、完整提示后仍卡死均判为 `content_or_hint_defect`，拒绝标为健康困难）。
+- **低置信度与偏差停止条件**：
+  - 有效无辅助首次通关样本 `< 10`，或观测难度与请求难度偏差 `> 1` 档，或存在关键语义缺陷时，必须显式标记为 `uncalibrated` / `insufficient_human_samples` / `label_mismatch_exceeds_one_tier` / `content_or_hint_defect`，展示为“规则难度（待实测）”或“内容/提示缺陷（待修复）”，`calibrated_difficulty_eligible = false`，禁止进入以校准难度为前提的竞争榜单。
+- **留出集验收门槛**：在未参与阈值设定的独立留出集上，预测难度与观测难度误差 `<= 1` 档的比例需 `>= 85%`（`HOLDOUT_TARGET_WITHIN_ONE_TIER_RATE = 0.85`）。
+
+### 2.4 严格数据分级声明
+
+所有报告必须将以下三层证据物理分栏、严禁混拼为同一条“真实通过”结论：
+1. **自动结构矩阵（`real_blueprint_matrix`）**：对本仓库 `select_blueprint` + `compile_level` 编译出的 1–3 房 × 3 难度共 9 格真实结构实测可解性与最小操作数；仅证明结构边界与可解性，不等于真人难度。
+2. **独立离线合成留出集（`synthetic_holdout`）**：不参与阈值设定的独立合成样本，用于验证校准算法与统计口径无过拟合、无倒挂；不冒充真人游玩数据。
+3. **真人小样本（`human_playtest`）**：当前阶段尚未开展独立盲测真人采集，状态明确记录为 `not_collected_pending_human_playtest`；上线前新关卡默认展示“规则难度（待实测）”。
+
+---
+
+## 3. `DQ-02` 在线重校准与活动挑战并发隔离规范
+
+### 3.1 零侵入副表架构
+
+- 既有主表 `generated_levels`、`sessions`、`saves`、`shared_levels`、`shared_sessions`、`challenge_attempts` 的表结构与已冻结 `definition_hash`、答案、存档快照、计时字段均保持**零修改**。
+- 新增两张独立只追加副表：
+  - `level_calibrations`：每次校准只追加新版本记录（如 `1.0.0 -> 1.1.0`），绝不覆盖或删除历史校准记录；写入前强校验 `definition_hash` 与 `requested_difficulty` 未变化。
+  - `challenge_attempt_calibrations`：每次共享挑战开启（`new_attempt`）时在同一事务内原子绑定当前生效的校准版本与样本时间窗（`INSERT OR IGNORE`，不可回写）。
+
+### 3.2 并发时序保证（玩家 A 挑战中 → 后台升版 `1.1.0` → 玩家 B 加入 → 玩家 A 结算）
+
+1. 玩家 A 加入共享关卡，其 `attempt_id` 原子锁定开赛时的校准快照（例如 `1.0.0` / `2026-11-01/2026-11-30`）。
+2. 后台完成新一轮校准，向 `level_calibrations` 追加 `1.1.0`（`2026-12-01/2026-12-06`）；不修改 `generated_levels`、不修改玩家 A 的会话/存档、不改写玩家 A 的 `challenge_attempt_calibrations`。
+3. 玩家 B 此时加入同一共享关卡，其新 `attempt_id` 原子锁定最新生效的 `1.1.0` 快照；关卡公开视图与新加入者清晰看到当前 `1.1.0` 版本与时间窗。
+4. 玩家 A 完成动作并结算：A 的正式计时与历史成绩保留原样，且在 `challenge_projection` 与 `leaderboard` 中明确带有 `calibration_version = 1.0.0` 与原样本时间窗，与玩家 B 的 `1.1.0` 记录清晰分界、不发生无名混写。

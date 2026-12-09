@@ -1,0 +1,42 @@
+{
+  "schema_version": "1.0.0",
+  "scope": "synthetic anonymous first-time non-author telemetry",
+  "room_count": 3,
+  "cohort_rules": {
+    "repeat_attempts_excluded": true,
+    "author_records_excluded": true,
+    "unaided_metric_excludes_hints_and_companion": true
+  },
+  "difficulties": {
+    "easy": {
+      "sample_size": 20,
+      "unaided_first_clear_rate": 0.75,
+      "median_first_clear_seconds": 420,
+      "p75_first_clear_seconds": 600,
+      "any_hint_rate": 0.2,
+      "median_mistakes": 1,
+      "abandon_rate": 0.0,
+      "post_full_hint_completion_rate": 1.0
+    },
+    "normal": {
+      "sample_size": 20,
+      "unaided_first_clear_rate": 0.5,
+      "median_first_clear_seconds": 660,
+      "p75_first_clear_seconds": 930,
+      "any_hint_rate": 0.5,
+      "median_mistakes": 2,
+      "abandon_rate": 0.08,
+      "post_full_hint_completion_rate": 0.95
+    },
+    "hard": {
+      "sample_size": 20,
+      "unaided_first_clear_rate": 0.3,
+      "median_first_clear_seconds": 1020,
+      "p75_first_clear_seconds": 1440,
+      "any_hint_rate": 0.7,
+      "median_mistakes": 4,
+      "abandon_rate": 0.12,
+      "post_full_hint_completion_rate": 0.9
+    }
+  }
+}

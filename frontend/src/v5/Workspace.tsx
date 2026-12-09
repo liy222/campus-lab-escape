@@ -241,6 +241,7 @@ export default function Workspace() {
               <label>房间数量<select value={roomCount} onChange={event => setRoomCount(Number(event.target.value))}><option value={1}>1 间</option><option value={2}>2 间</option><option value={3}>3 间</option></select></label>
               <label>难度<select value={difficulty} onChange={event => setDifficulty(event.target.value)}><option value="easy">简单</option><option value="normal">普通</option><option value="hard">困难</option></select></label>
             </div>
+            <p className="v5-difficulty-guide">房间数决定探索规模，难度决定同房间数下的推理复杂度；新生成关卡默认标为“规则难度（待实测）”，不等同于真人实测难度。</p>
             <label className="v5-field">
               <span className="v5-step">03 / 开启创作</span>
               本次生成的 DeepSeek API Key
@@ -275,7 +276,8 @@ export default function Workspace() {
                 <div className="v5-level-cover" style={{ backgroundImage: `url(${coverFor(level)})` }} aria-hidden="true"><span>{String(index + 1).padStart(2, '0')}</span>{themed.pack && <em>{themed.name}</em>}</div>
                 <div className="v5-level-copy">
                   <h3>{level.title || level.theme || '校园探索'}</h3>
-                  <p>{level.room_count} 间房 · {difficultyLabel[level.difficulty] || level.difficulty}{run ? ` · ${run.status === 'won' ? '已通关' : '已有进度'}` : ''}</p>
+                  <p>{level.room_count} 间房 · {difficultyLabel[level.difficulty] || level.difficulty}<span className="v5-calibration-tag" data-evidence-status={level.calibration?.evidence_status || 'uncalibrated'}>{level.calibration?.display_label || '规则难度（待实测）'}</span>{run ? ` · ${run.status === 'won' ? '已通关' : '已有进度'}` : ''}</p>
+                  {level.calibration?.explanation_reasons?.[0] && <p className="v5-calibration-note">{level.calibration.explanation_reasons[0]}</p>}
                   {(level.theme || level.story) && <p className="v5-level-description">{level.theme || level.story}</p>}
                   <p className="v5-sharing-status">{level.sharing?.published ? '共享中' : level.sharing?.share_id ? '已取消共享' : '未发布'} · 此处为私人进度</p>
                 </div>

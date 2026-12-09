@@ -235,6 +235,12 @@ def level(lid:str,request:Request):
     if item is None: raise APIError(404,'NOT_FOUND','未找到该关卡。')
     return success({'level':item})
 
+@router.get('/levels/{lid}/calibration')
+def level_calibration(lid:str,request:Request):
+    item=request.app.state.v5_database.level_calibration_detail(principal(request)['user_id'],lid)
+    if item is None: raise APIError(404,'NOT_FOUND','未找到该关卡。')
+    return success({'calibration':item})
+
 @router.post('/levels/{lid}/sharing')
 async def set_sharing(lid:str,request:Request):
     p=principal(request,True); raw=await raw_body(request,SharingRequest)

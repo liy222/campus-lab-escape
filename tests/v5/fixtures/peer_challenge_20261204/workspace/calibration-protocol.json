@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0.0",
+  "target_project": "campus-lab-escape-main",
+  "difficulty_semantics": {
+    "room_count": "scale",
+    "difficulty": "reasoning_complexity_within_same_room_count"
+  },
+  "sample_rules": {
+    "population": "first_time_non_author",
+    "exclude_external_walkthrough": true,
+    "exclude_repeat_attempts_from_unaided_first_clear": true,
+    "assisted_records": "separate_cohort",
+    "settlement_rating_is_not_difficulty": true
+  },
+  "primary_metrics": [
+    "unaided_first_clear_rate",
+    "median_first_clear_seconds",
+    "p75_first_clear_seconds",
+    "any_hint_rate",
+    "median_mistakes",
+    "abandon_rate",
+    "post_full_hint_completion_rate"
+  ],
+  "provisional_thresholds": {
+    "easy": {
+      "unaided_first_clear_rate_min": 0.7,
+      "any_hint_rate_max": 0.3
+    },
+    "normal": {
+      "unaided_first_clear_rate_range": [0.4, 0.7],
+      "relative_median_seconds_min_vs_easy": 1.25
+    },
+    "hard": {
+      "unaided_first_clear_rate_range": [0.15, 0.45],
+      "relative_median_seconds_min_vs_normal": 1.25
+    },
+    "all_levels": {
+      "post_full_hint_completion_rate_min": 0.85,
+      "critical_ambiguities_max": 0
+    }
+  },
+  "freeze_rule": "Thresholds must be frozen before holdout evaluation and may not be changed after seeing holdout results."
+}

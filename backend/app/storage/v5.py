@@ -13,6 +13,7 @@ from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
 from .sqlite import Store, canonical, new_id, utc_now, select_rules
 from . import sharing
+from . import calibration
 from ..domain.generated import compile_level, GeneratedRules
 from ..domain.generation_observability import STAGES, safe_counts, safe_reason, source_snapshot, text_counts
 
@@ -61,6 +62,7 @@ class V5Database(sharing.SharingDatabaseMixin):
             for row in interrupted:
                 self.record_job_event(c,row['job_id'],'unknown' if row['status']=='generating' else 'failed',reason='process_restart')
             sharing.migrate(c)
+            calibration.migrate(c)
     def transaction(self): return self.base.transaction()
     def anonymous(self,existing_nonce=None):
         now=time.time()
@@ -258,12 +260,60 @@ class V5Database(sharing.SharingDatabaseMixin):
             result=json.loads(row['metadata_json'])
             if row['theme'] is not None: result['theme']=row['theme']
             result['sharing']=sharing.sharing_state(c,result['level_id'])
+            result['calibration']=calibration.latest_calibration(
+                c,
+                result['level_id'],
+                definition_hash=result['definition_hash'],
+                requested_difficulty=result['difficulty'],
+            )
             return result
         with self.transaction() as c:
             if lid:
                 row=c.execute(query+' AND l.level_id=?',(uid,lid)).fetchone()
                 return public(row) if row else None
             return [public(row) for row in c.execute(query+' ORDER BY l.rowid DESC',(uid,))]
+    def record_level_calibration(self,lid,calibration_result,*,sample_window=None,calibration_version=None):
+        with self.transaction() as c:
+            row=c.execute('SELECT * FROM generated_levels WHERE level_id=?',(lid,)).fetchone()
+            if row is None: raise ValueError('NOT_FOUND')
+            return calibration.record_calibration(
+                c,
+                row,
+                calibration_result,
+                sample_window=sample_window,
+                calibration_version=calibration_version,
+            )
+    def level_calibration_detail(self,uid,lid):
+        with self.transaction() as c:
+            row=c.execute(
+                '''SELECT l.* FROM generated_levels l
+                   WHERE l.level_id=? AND (
+                       l.user_id=? OR EXISTS(
+                           SELECT 1 FROM shared_levels s WHERE s.level_id=l.level_id AND (
+                               s.published=1 OR EXISTS(
+                                   SELECT 1 FROM shared_sessions ss WHERE ss.share_id=s.share_id AND ss.user_id=?
+                               )
+                           )
+                       )
+                   )''',
+                (lid,uid,uid),
+            ).fetchone()
+            if row is None: return None
+            metadata=json.loads(row['metadata_json'])
+            current=calibration.latest_calibration(
+                c,
+                lid,
+                definition_hash=row['definition_hash'],
+                requested_difficulty=metadata['difficulty'],
+            )
+            history=calibration.calibration_history(c,lid)
+            return {
+                'level_id':lid,
+                'definition_hash':row['definition_hash'],
+                'requested_difficulty':metadata['difficulty'],
+                'current':current,
+                'history':history,
+            }
 
 class BoundStore(Store):
     """Per-request facade. No mutable global rules/principal switching."""

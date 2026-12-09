@@ -130,7 +130,10 @@ export default function GeneratedPlay({ client, run, level, authorUsername }: { 
       <div className="v5-hud-title">
         <p className="v5-kicker">{model?.themeName ? `${model.themeName} · 校园探索` : '校园探索'} · {state.status === 'won' ? '已完成' : '现场勘察'}</p>
         <h1>{level?.title || state.room.name}</h1>
-        <p className="v5-hud-room">{state.room.name}</p>
+        <p className="v5-hud-room">
+          {state.room.name}
+          {level && <> · {level.room_count} 间房 · {{ easy: '简单', normal: '普通', hard: '困难' }[level.difficulty] || level.difficulty} <span className="v5-calibration-tag" data-evidence-status={level.calibration?.evidence_status || 'uncalibrated'}>{level.calibration?.display_label || '规则难度（待实测）'}</span></>}
+        </p>
       </div>
       <div className="v5-hud-actions">
         <button onClick={() => openDrawer('notebook')}>笔记<span>{state.clues.length}</span></button>

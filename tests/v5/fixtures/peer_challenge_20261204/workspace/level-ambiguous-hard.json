@@ -1,0 +1,25 @@
+{
+  "level_id": "synthetic-hard-ambiguous",
+  "requested_difficulty": "hard",
+  "definition_hash": "4000000000000000000000000000000000000000000000000000000000000004",
+  "story": "最终必须把所有归还材料放回档案袋，再通过出口。",
+  "generated_tools_available": [
+    "inspect",
+    "take",
+    "use_item",
+    "submit_code",
+    "submit_sequence",
+    "move"
+  ],
+  "missing_story_operation": "return_item",
+  "hint_target": "查看蓝色档案袋",
+  "visible_object_names": [
+    "维护记录",
+    "黄铜钥匙",
+    "终端"
+  ],
+  "expected_health": {
+    "critical_ambiguities": 1,
+    "post_full_hint_completion_possible": false
+  }
+}

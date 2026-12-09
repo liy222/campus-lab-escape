@@ -1,0 +1,24 @@
+{
+  "level_id": "synthetic-semantic-mismatch",
+  "requested_difficulty": "normal",
+  "definition_hash": "5000000000000000000000000000000000000000000000000000000000000005",
+  "object_names": {
+    "obj_key": "备用钥匙",
+    "obj_code_source": "观测记录",
+    "obj_puzzle_1": "门禁终端"
+  },
+  "descriptions": {
+    "obj_key": "这把钥匙不必带走。",
+    "obj_code_source": "记录中的四位数字是最终密码。",
+    "obj_puzzle_1": "输入数字后即可通行。"
+  },
+  "actual_rules": {
+    "key_consumed": false,
+    "key_required_for_door": true,
+    "code_length": 4
+  },
+  "expected_findings": [
+    "key description conflicts with required use",
+    "difficulty cannot be increased by misleading object prose"
+  ]
+}

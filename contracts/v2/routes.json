@@ -227,6 +227,17 @@
       ]
     },
     {
+      "method": "GET",
+      "path": "/api/v2/levels/{lid}/calibration",
+      "request": null,
+      "response": "level_calibration_response",
+      "authenticated": true,
+      "csrf_required": false,
+      "success_statuses": [
+        200
+      ]
+    },
+    {
       "method": "POST",
       "path": "/api/v2/levels/{lid}/sharing",
       "request": "sharing_request",

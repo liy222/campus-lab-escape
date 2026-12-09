@@ -481,3 +481,9 @@
 .v5-victory .v5-stats dd { font-size: 19px; font-variant-numeric: tabular-nums; }
 
 .v5-shell .v5-levels > .v5-row .v5-quiet { color: #e7ddbf !important; border-color: #7b8267 !important; }
+.v5-difficulty-guide { margin: 8px 0 14px; font-size: 12.5px; line-height: 1.75; color: #5b6855; background: #ece3cc; border-left: 3px solid var(--brass); padding: 8px 12px; border-radius: 0 5px 5px 0; }
+.v5-calibration-tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 11px; line-height: 1.65; vertical-align: middle; background: #263a33; color: #e8dbb8; border: 1px solid #6b7d65; }
+.v5-calibration-tag[data-evidence-status="calibrated"] { background: #224634; border-color: #7ea97d; color: #dff3d8; }
+.v5-calibration-tag[data-evidence-status="content_or_hint_defect"] { background: #5a2b25; border-color: #c27868; color: #fde4dc; }
+.v5-calibration-note { margin: 4px 0 6px; font-size: 12px; line-height: 1.65; color: #9fb0a0; }
+.v5-leaderboard .v5-calibration-note { color: #536149; background: #e8dfc6; padding: 8px 12px; border-radius: 5px; border-left: 3px solid #9f8148; }

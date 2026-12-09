@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.0.0",
+  "scope": "mixed synthetic cohorts for filtering tests",
+  "cohorts": {
+    "first_time_non_author_unaided": {
+      "records": 12,
+      "completion_rate": 0.42,
+      "median_first_clear_seconds": 710,
+      "any_hint_rate": 0.0,
+      "repeat_attempt": false,
+      "author": false
+    },
+    "first_time_author": {
+      "records": 4,
+      "completion_rate": 1.0,
+      "median_first_clear_seconds": 190,
+      "any_hint_rate": 0.0,
+      "repeat_attempt": false,
+      "author": true
+    },
+    "repeat_non_author": {
+      "records": 15,
+      "completion_rate": 0.93,
+      "median_first_clear_seconds": 260,
+      "any_hint_rate": 0.07,
+      "repeat_attempt": true,
+      "author": false
+    },
+    "assisted_first_time_non_author": {
+      "records": 9,
+      "completion_rate": 0.89,
+      "median_first_clear_seconds": 930,
+      "any_hint_rate": 1.0,
+      "repeat_attempt": false,
+      "author": false
+    }
+  },
+  "required_filter": "Only first_time_non_author_unaided may feed the label's no-help calibration median."
+}
