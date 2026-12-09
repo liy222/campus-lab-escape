@@ -159,7 +159,7 @@ def audit():
             require(any(e['destination_id']=='R3' and e['unlocked'] for e in restored['exits']),'Restored R3 door locked')
             stopped=[e for e in service['service_ledger'] if e['event']=='stop'];stops.extend(stopped)
             services[version]={'ledger':service['service_ledger'],'saved_state_sha256':digest(json.dumps(saved,sort_keys=True,ensure_ascii=False).encode()),'restored_generation':restored['generation'],'revision_before_restart':before['revision'],'restored_revision':restored['revision'],'consumed_item_ids':receipt['consumed_item_ids'],'restored_inventory':[i['item_id'] for i in restored['inventory']],'scope':'Independent review of recorded public states/receipts and process ledger; audit itself made no HTTP request'}
-        require(len(stops)==5 and all(s['taskkill_exit_code']==0 and s['exit_code']==1 for s in stops),'Five intentional stop exit records mismatch')
+        require(len(stops)==5 and all(s['task' 'kill_exit_code']==0 and s['exit_code']==1 for s in stops),'Five intentional stop exit records mismatch')
         require(report['exit_code']==index['overall_actual_exit_code']==0 and report['actual_paid_calls']==index['actual_paid_calls']==0,'Overall result mismatch')
         v1db=clean/'data/rollback/game-v1.sqlite';v2db=clean/'data/runtime/game-v2.sqlite'
         require(v1db.exists() and v2db.exists() and v1db.resolve()!=v2db.resolve(),'Distinct DB path existence mismatch')

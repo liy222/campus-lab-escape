@@ -13,7 +13,7 @@ import subprocess
 import sys
 import uuid
 
-from scripts.dev import ROOT
+ROOT = Path(__file__).resolve().parents[1]
 
 SUITES = {
     "auth": ["tests/v5/test_auth.py"],
@@ -77,7 +77,7 @@ def main() -> int:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--suite", choices=["contracts", "auth", "kernel", "generation", "integration", "security", "legacy", "browser", "evidence"], required=True)
+    parser.add_argument("--suite", choices=["all", "contracts", "auth", "kernel", "generation", "integration", "security", "legacy", "browser", "evidence"], required=True)
     parser.add_argument("--output", type=Path, required=True, help="parent directory for a new run-id folder")
     parser.add_argument("--scope", action="append", default=[], help="optional pytest -k scope; repeat to combine with OR")
     parser.add_argument("--candidate", type=Path, help="candidate/source reference JSON to bind into evidence")
@@ -94,7 +94,7 @@ def main() -> int:
         "limitations": ["This scoped runner is not a complete privacy/security audit.", "No paid model calls are made."],
     }
     environment = os.environ.copy()
-    environment.update({"AI_PROVIDER": "mock", "PYTHONUTF8": "1",
+    environment.update({"AI_PROVIDER": "mock", "PYTHONUTF8": "1", "PYTHONDONTWRITEBYTECODE":"1",
                         "SQLITE_PATH": str(directory / "isolated-data" / "game-v5.sqlite"),
                         "V5_QA_OUTPUT": str(directory)})
     result = 0
@@ -130,7 +130,22 @@ def main() -> int:
                 result = 1 if staged or invalid_refs or mismatches else 0
                 summary["status"] = "PASS" if result == 0 else "FAIL"
         else:
-            if args.suite == "contracts":
+            if args.suite == "all":
+                # Some scoped tests write to a fixed historical evidence tree.
+                # The full run keeps its own logs and contract report in --output.
+                environment.pop("V5_QA_OUTPUT", None)
+                python = [sys.executable, "-X", "utf8", "-B"]
+                pytest = [*python, "-m", "pytest", "-vv", "--color=no", "-o", "console_output_style=classic"]
+                commands = [
+                    [*python, "contracts/v2/check_contracts.py", "--output", str(directory / "contracts.json")],
+                    [*pytest, "tests/v5"],
+                    [*pytest, "tests/api"],
+                ]
+                for command in commands:
+                    code = _run(command, directory, environment, summary)
+                    if code and not result:
+                        result = code
+            elif args.suite == "contracts":
                 old_checker = ROOT / "contracts/check_contracts.py"
                 v2_checker = ROOT / "contracts/v2/check_contracts.py"
                 if not v2_checker.is_file():
@@ -174,7 +189,8 @@ def main() -> int:
                     if args.scope:
                         command.extend(["-k", " or ".join(f"({scope})" for scope in args.scope)])
                     result = _run(command, directory, environment, summary)
-            summary.setdefault("status", "PASS" if result == 0 else ("NOT_READY" if result == 2 else "FAIL"))
+            summary.setdefault("status", "PASS" if result == 0 else (
+                "NOT_READY" if result == 2 and args.suite != "all" else "FAIL"))
     except KeyboardInterrupt:
         result = 130
         summary["status"] = "INTERRUPTED"

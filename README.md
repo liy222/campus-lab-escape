@@ -22,15 +22,15 @@
 首次克隆若尚无依赖及构建，在仓库根目录执行以下准备；已有环境无需重复：
 
 ```powershell
-& 'C:\Users\liyh\.conda\envs\1\python.exe' -m pip install -r backend/requirements.lock.txt
+python -m pip install -r backend/requirements.lock.txt
 npm.cmd --prefix frontend ci
 $env:VITE_GAMEPLAY_VERSION = 'v5'
 $env:CAMPUS_BACKEND_URL = 'http://127.0.0.1:8001'
 npm.cmd --prefix frontend run build
-& 'C:\Users\liyh\.conda\envs\1\python.exe' -B -X utf8 -m scripts.run_v5 --open-browser
+python -B -X utf8 -m scripts.run_v5 --open-browser
 ```
 
-其他电脑将Python路径换为自己的环境。开发模式使用 `-m scripts.run_v5 --dev --open-browser`，前端地址为 `http://127.0.0.1:5174/`。经典版使用 [启动游戏.cmd](启动游戏.cmd)；更多运行与数据政策见 [V5说明](release/V5.md)。无需服务的素材预览可双击 [美术图集.html](美术图集.html)。
+V5 也可通过 `python -m scripts.run_v5 --open-browser` 启动。V5 开发模式使用 `python -m scripts.run_v5 --dev --open-browser`，前端地址为 `http://127.0.0.1:5174/`。经典模式使用 `python -m scripts.dev --provider mock --open-browser`。更多运行与数据政策见 [V5说明](release/V5.md)。无需服务的素材预览可双击 [美术图集.html](美术图集.html)。
 
 账号、关卡和存档在本机服务保存。V5为 `data/game-v5.sqlite`，经典库独立保留；共享升级前保存一致性备份，不将数据库提交Git。经典玩法、已生成关卡、免费提示无需Key；新生成与真实伙伴需玩家临时输入Key并使用自己的额度，不自动付费重试。不要将服务直接暴露到公网。
 

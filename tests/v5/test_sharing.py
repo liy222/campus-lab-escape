@@ -9,7 +9,8 @@ import sqlite3
 from types import SimpleNamespace
 
 import pytest
-from .conftest import Actor, CANARY, FixtureGenerator, compile_level, make_fixture, rid
+from .conftest import Actor, CANARY, FixtureGenerator, compile_level, rid
+from tests.v5.fixtures_generated import make_fixture
 
 
 class SyntheticCompanion:

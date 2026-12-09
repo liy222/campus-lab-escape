@@ -31,7 +31,7 @@ async function restore(page) { await click(page, page.getByRole('button', { name
 async function screenshot(page, stage, width) { expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false); await page.screenshot({ path: resolve(output, `${stage}-${width}.png`), fullPage: true }); check('no horizontal overflow', { stage, width }); }
 async function proposal(page) { await expect(page.locator('.proposal-status')).toContainText('proposed'); await expect(page.getByRole('button', { name: '确认执行', exact: true })).toBeEnabled(); }
 try {
-  launch('backend', 'C:/Users/liyh/.conda/envs/1/python.exe', ['-m', 'uvicorn', 'backend.app.main:app', '--host', '127.0.0.1', '--port', '8117', '--no-access-log'], environment);
+  launch('backend', process.env.CAMPUS_PYTHON || process.env.PYTHON || 'python', ['-m', 'uvicorn', 'backend.app.main:app', '--host', '127.0.0.1', '--port', '8117', '--no-access-log'], environment);
   const frontendEnvironment = { ...environment, CAMPUS_BACKEND_URL: 'http://127.0.0.1:8117' }; delete frontendEnvironment.SQLITE_PATH; delete frontendEnvironment.AI_PROVIDER;
   launch('frontend', process.execPath, [resolve('node_modules/vite/bin/vite.js'), resolve('.'), '--host', '127.0.0.1', '--port', '5117', '--strictPort'], frontendEnvironment);
   await Promise.all([ready('http://127.0.0.1:8117/api/health'), ready('http://127.0.0.1:5117/')]);

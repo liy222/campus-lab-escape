@@ -1,4 +1,4 @@
-"""Focused V5 local login-name projection checks; all accounts are synthetic."""
+"""Focused V5 local authentication privacy checks; all accounts are synthetic."""
 import json
 
 from backend.app.api.v5 import router
@@ -30,11 +30,11 @@ def _login(app, username, password):
     return actor, response
 
 
-def test_anonymous_csrf_lists_only_sorted_names_and_authenticated_shape_is_unchanged(system):
+def test_anonymous_csrf_does_not_expose_registered_names(system):
     app, _ = system
     empty = Actor(app).get('/auth/csrf').json()['data']
-    assert set(empty) == {'csrf_token', 'auth_context', 'user', 'usernames'}
-    assert empty['user'] is None and empty['auth_context'] is None and empty['usernames'] == []
+    assert set(empty) == {'csrf_token', 'auth_context', 'user'}
+    assert empty['user'] is None and empty['auth_context'] is None
 
     alpha_password = 'Synthetic-Login-Alpha!'
     zulu_password = 'Synthetic-Login-Zulu!'
@@ -46,11 +46,9 @@ def test_anonymous_csrf_lists_only_sorted_names_and_authenticated_shape_is_uncha
     assert 'usernames' not in zulu_register.json()['data']
 
     anonymous = Actor(app).get('/auth/csrf').json()['data']
-    assert anonymous['usernames'] == ['alpha_local', 'zulu_local']
-    assert all(type(name) is str for name in anonymous['usernames'])
-    assert set(anonymous) == {'csrf_token', 'auth_context', 'user', 'usernames'}
+    assert set(anonymous) == {'csrf_token', 'auth_context', 'user'}
     rendered = json.dumps(anonymous, ensure_ascii=False)
-    for forbidden in ('user_id', 'password', 'password_hash', alpha_password, zulu_password):
+    for forbidden in ('user_id', 'password', 'password_hash', 'alpha_local', 'zulu_local', alpha_password, zulu_password):
         assert forbidden not in rendered
 
     authenticated_csrf = alpha.get('/auth/csrf').json()['data']
@@ -69,7 +67,7 @@ def test_distinct_passwords_wrong_password_has_no_identity_and_cross_owner_is_hi
     wrong, failed = _login(app, 'alpha_local', 'Synthetic-Wrong-Password!')
     assert_error(failed, 401, 'INVALID_CREDENTIALS')
     assert_error(wrong.get('/auth/me'), 401, 'AUTH_REQUIRED')
-    assert wrong.get('/auth/csrf').json()['data']['usernames'] == ['alpha_local', 'zulu_local']
+    assert set(wrong.get('/auth/csrf').json()['data']) == {'csrf_token', 'auth_context', 'user'}
 
     alpha, alpha_login = _login(app, 'alpha_local', alpha_password)
     zulu, zulu_login = _login(app, 'zulu_local', zulu_password)
@@ -85,7 +83,7 @@ def test_distinct_passwords_wrong_password_has_no_identity_and_cross_owner_is_hi
     assert_error(zulu.get(f'/sessions/{sid}/state'), 404, 'NOT_FOUND')
 
 
-def test_auth_contract_artifact_and_twenty_route_surface_are_aligned():
+def test_auth_contract_artifact_and_route_surface_are_aligned():
     built = build_contracts()
     from pathlib import Path
     root = Path(__file__).resolve().parents[2]
@@ -93,14 +91,10 @@ def test_auth_contract_artifact_and_twenty_route_surface_are_aligned():
     routes_file = json.loads((root / 'contracts/v2/routes.json').read_text(encoding='utf-8'))
     assert built['api.schema.json'] == on_disk
     auth = on_disk['$defs']['auth_data']
-    assert 'usernames' in auth['properties']
-    assert 'usernames' not in auth['required']
-    assert auth['properties']['usernames'] == {
-        'type': 'array', 'items': {'type': 'string', 'minLength': 3, 'maxLength': 24,
-                                    'pattern': '^[a-z0-9_]+$'}}
+    assert set(auth['properties']) == {'csrf_token', 'auth_context', 'user'}
     routes = routes_file['routes']
     actual = {(method, route.path) for route in router.routes for method in route.methods
               if method in {'GET', 'POST', 'PUT', 'DELETE', 'PATCH'}}
     declared = {(route['method'], route['path']) for route in routes}
-    assert len(routes) == 20
+    assert len(routes) == len(actual) == 26
     assert actual == declared

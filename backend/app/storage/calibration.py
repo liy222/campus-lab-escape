@@ -10,7 +10,10 @@ import json
 from typing import Any
 
 from .sqlite import canonical, new_id, utc_now
-from ..domain.difficulty_calibration import THRESHOLD_VERSION
+from ..domain.difficulty_calibration import (
+    THRESHOLD_VERSION, calibrate_level, extract_structural_profile, summarize_attempt_rows,
+)
+from ..domain.generated import compile_level
 
 
 def migrate(connection) -> None:
@@ -204,6 +207,70 @@ def record_calibration(
         (cal_id,),
     ).fetchone()
     return _row_to_summary(row)
+
+
+def refresh_live_calibration(connection, share_id: str) -> dict[str, Any] | None:
+    """Append a changed calibration within the caller's challenge transaction."""
+    level = connection.execute(
+        """SELECT g.*, s.author_id FROM shared_levels s
+           JOIN generated_levels g ON g.level_id=s.level_id WHERE s.share_id=?""",
+        (share_id,),
+    ).fetchone()
+    rows = connection.execute(
+        """SELECT attempt_id, user_id, status, started_ms, started_at, finished_at,
+                  elapsed_ms, hint_count, companion_count
+           FROM challenge_attempts WHERE share_id=? AND status IN ('finished', 'practice')
+           ORDER BY started_ms ASC, attempt_id ASC""",
+        (share_id,),
+    ).fetchall()
+    if level is None or not rows:
+        return None
+
+    metadata = json.loads(level["metadata_json"])
+    requested = metadata["difficulty"]
+    definition_hash = level["definition_hash"]
+    report = summarize_attempt_rows(rows, author_id=level["author_id"])
+    telemetry = report["unaided_first_clear_summary"]
+    current = latest_calibration(
+        connection, level["level_id"], definition_hash=definition_hash, requested_difficulty=requested,
+    )
+    source = "live_challenge_attempts"
+    # A partial live sample must not displace an external calibration with at least as much evidence.
+    if (current["calibration_id"] is not None and current["evidence_source_tier"] != source
+            and telemetry["sample_size"] <= current["sample_size"]):
+        return None
+
+    profile = current.get("structural_profile") if current["evidence_source_tier"] == source else None
+    if profile is None:
+        private = json.loads(level["definition_json"])
+        compiled = compile_level(
+            private["draft"], metadata["room_count"], requested, policy_version=private["policy_version"],
+        )
+        if compiled.definition_hash != definition_hash:
+            raise ValueError("DEFINITION_HASH")
+        profile = extract_structural_profile(compiled, requested_difficulty=requested)
+
+    end = max(row["finished_at"] or row["started_at"] for row in rows)
+    result = calibrate_level(
+        requested_difficulty=requested,
+        structural_profile=profile,
+        telemetry=telemetry,
+        sample_window=f'{rows[0]["started_at"]}/{end}',
+        evidence_source_tier=source,
+        definition_hash=definition_hash,
+    )
+    result["cohort_summary"] = report
+    core_fields = (
+        "sample_size", "evidence_status", "observed_difficulty",
+        "calibrated_difficulty", "calibration_confidence",
+    )
+    if all(result[key] == current[key] for key in core_fields):
+        return None
+
+    count = connection.execute(
+        "SELECT COUNT(*) FROM level_calibrations WHERE level_id=?", (level["level_id"],),
+    ).fetchone()[0]
+    return record_calibration(connection, level, result, calibration_version=f"live-{count + 1}")
 
 
 def bind_attempt_calibration(

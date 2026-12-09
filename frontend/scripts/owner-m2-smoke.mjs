@@ -108,7 +108,7 @@ async function confirm(page, operation) {
   await stable(page);
 }
 try {
-  launch('backend', 'C:/Users/liyh/.conda/envs/1/python.exe', ['-m', 'uvicorn', 'backend.app.main:app', '--host', '127.0.0.1', '--port', String(backendPort), '--no-access-log'], environment);
+  launch('backend', process.env.CAMPUS_PYTHON || process.env.PYTHON || 'python', ['-m', 'uvicorn', 'backend.app.main:app', '--host', '127.0.0.1', '--port', String(backendPort), '--no-access-log'], environment);
   const frontendEnvironment = { ...environment, CAMPUS_BACKEND_URL: `http://127.0.0.1:${backendPort}` };
   delete frontendEnvironment.SQLITE_PATH;
   delete frontendEnvironment.AI_PROVIDER;

@@ -13,7 +13,8 @@ if (not root.is_relative_to(Path(tempfile.gettempdir()).resolve())
         or db != root / 'game-v5.sqlite' or (db.exists() and not reuse) or (reuse and not db.is_file())):
     raise RuntimeError('Fresh explicitly owned sharing TEMP required')
 os.environ.update(SQLITE_PATH=str(db), GAMEPLAY_VERSION='v5', AI_PROVIDER='mock')
-from backend.app.domain.generated import make_fixture, compile_level
+from backend.app.domain.generated import compile_level
+from tests.v5.fixtures_generated import make_fixture
 from backend.app.main import create_v5_app
 
 if not reuse:

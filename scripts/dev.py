@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -85,16 +86,24 @@ def ensure_port_available(port: int) -> None:
             raise RuntimeError(f"127.0.0.1:{port} is occupied or unavailable; choose another port") from error
 
 
+def vite_command(port: int) -> list[str]:
+    node = shutil.which("node")
+    if node is None:
+        raise RuntimeError("Node.js is unavailable; ensure node is on PATH")
+    vite = ROOT / "frontend/node_modules/vite/bin/vite.js"
+    return [node, str(vite), "--host", "127.0.0.1", "--port", str(port), "--strictPort"]
+
+
 def terminate(process: subprocess.Popen[bytes]) -> None:
     if process.poll() is not None:
         return
     if os.name == "nt":
-        # npm creates a child Node process. Stop only this supervised process tree.
-        subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        process.terminate()
     else:
-        import signal
-        os.killpg(process.pid, signal.SIGTERM)
+        try:
+            os.killpg(process.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            process.terminate()
     try:
         process.wait(timeout=5)
     except subprocess.TimeoutExpired:
@@ -123,8 +132,7 @@ def main() -> int:
             raise RuntimeError("frontend dependencies are missing; run npm --prefix frontend ci")
         for port in (args.backend_port, args.frontend_port):
             ensure_port_available(port)
-        frontend_command = npm_command("--prefix", "frontend", "run", "dev", "--",
-                                       "--host", "127.0.0.1", "--port", str(args.frontend_port), "--strictPort")
+        frontend_command = vite_command(args.frontend_port)
         backend_environment = os.environ.copy()
         load_env_file(ROOT / ".env", backend_environment)
         gameplay_version = (backend_environment.get("GAMEPLAY_VERSION") or "upgrade").strip().lower()
@@ -139,7 +147,7 @@ def main() -> int:
         children.append(subprocess.Popen([sys.executable, "-m", "uvicorn", "backend.app.main:app",
                                           "--host", "127.0.0.1", "--port", str(args.backend_port)],
                                          cwd=ROOT, env=backend_environment, **process_options))
-        children.append(subprocess.Popen(frontend_command, cwd=ROOT, env=frontend_environment, **process_options))
+        children.append(subprocess.Popen(frontend_command, cwd=ROOT / 'frontend', env=frontend_environment, **process_options))
         urls = [f"http://127.0.0.1:{args.backend_port}/api/health", f"http://127.0.0.1:{args.frontend_port}/"]
         pending = set(urls)
         deadline = time.monotonic() + args.startup_timeout

@@ -26,8 +26,8 @@ position_v1使用四个单数字字符串`digits`、1–4完整整数排列`posi
 静态[Schema](generation-content.schema.json)以oneOf收录18个精确变体；实际请求只发送已选变体。显式重建与一致性检查：
 
 ```powershell
-& 'C:\Users\liyh\.conda\envs\1\python.exe' -B contracts/v2/build_generation_content.py
-& 'C:\Users\liyh\.conda\envs\1\python.exe' -B contracts/v2/build_generation_content.py --check
+python -B contracts/v2/build_generation_content.py
+python -B contracts/v2/build_generation_content.py --check
 ```
 
 Schema和局部证明不是独立QA或真实模型质量证明。一次调用、原GenerationLimits与Key/费用/任务边界不变；没有新增付费授权。验收与实际结果另见正式计划第13节及本轮来源绑定证据。旧53-source评价登记不包括这条新路径，不能用其有限Claim替代本次验证。

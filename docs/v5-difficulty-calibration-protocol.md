@@ -46,8 +46,9 @@
 - **最低有效样本量**：`MIN_SAMPLE_SIZE = 10`；高置信度门槛：`HIGH_CONFIDENCE_SAMPLE_SIZE = 20`。
 - **同房间数三档阈值**：
   - `easy`：`unaided_first_clear_rate >= 0.70` 且 `any_hint_rate <= 0.30`；
-  - `normal`：`0.40 <= unaided_first_clear_rate < 0.70` 且相对同房数 `easy` 中位用时倍率 `>= 1.25`；
-  - `hard`：`0.15 <= unaided_first_clear_rate <= 0.45` 且相对同房数 `normal` 中位用时倍率 `>= 1.25`。
+  - `normal`：`0.45 <= unaided_first_clear_rate < 0.70` 且相对同房数 `easy` 中位用时倍率 `>= 1.25`；
+  - `hard`：`0.15 <= unaided_first_clear_rate < 0.45` 且相对同房数 `normal` 中位用时倍率 `>= 1.25`。
+- 通关率低于 0.15 仍进入困难候选。达到 0.70 但提示率超出简单档上限时，保持未分档。用时倍率用于有同房数基线时的分类检查及组内顺序验证。
 - **公平困难与健康底线（全体适用）**：
   - `post_full_hint_completion_rate >= 0.85`；
   - `critical_ambiguities == 0`（故事承诺缺少对应工具、物件说明与必需规则冲突、提示指向不可见物件、完整提示后仍卡死均判为 `content_or_hint_defect`，拒绝标为健康困难）。
@@ -59,7 +60,7 @@
 
 所有报告必须将以下三层证据物理分栏、严禁混拼为同一条“真实通过”结论：
 1. **自动结构矩阵（`real_blueprint_matrix`）**：对本仓库 `select_blueprint` + `compile_level` 编译出的 1–3 房 × 3 难度共 9 格真实结构实测可解性与最小操作数；仅证明结构边界与可解性，不等于真人难度。
-2. **独立离线合成留出集（`synthetic_holdout`）**：不参与阈值设定的独立合成样本，用于验证校准算法与统计口径无过拟合、无倒挂；不冒充真人游玩数据。
+2. **确定性校准算法边界校验（`deterministic_algorithm_cases`）**：18 条固定合成用例用于验证分档、顺序和超档偏差检测，不是统计意义上的独立留出集。报告声明 `statistical_validity = none_deterministic_algorithm_check_only`。
 3. **真人小样本（`human_playtest`）**：当前阶段尚未开展独立盲测真人采集，状态明确记录为 `not_collected_pending_human_playtest`；上线前新关卡默认展示“规则难度（待实测）”。
 
 ---
@@ -73,7 +74,13 @@
   - `level_calibrations`：每次校准只追加新版本记录（如 `1.0.0 -> 1.1.0`），绝不覆盖或删除历史校准记录；写入前强校验 `definition_hash` 与 `requested_difficulty` 未变化。
   - `challenge_attempt_calibrations`：每次共享挑战开启（`new_attempt`）时在同一事务内原子绑定当前生效的校准版本与样本时间窗（`INSERT OR IGNORE`，不可回写）。
 
-### 3.2 并发时序保证（玩家 A 挑战中 → 后台升版 `1.1.0` → 玩家 B 加入 → 玩家 A 结算）
+### 3.2 生产实时写入
+
+共享挑战通关结算或重开时，在原事务内汇总该关卡已终结的 `finished` 和 `practice` 尝试。按开赛时间及尝试 ID 排序，优先隔离作者、重复尝试和有辅助的首次尝试。首次无辅助非作者记录用于校准，练习记录计为放弃。现有尝试数据能观察站内提示和探索伙伴计数，外部攻略及完整提示后的完成情况没有采集字段。
+
+仅当样本量、证据状态、观测难度、校准难度或置信度变化时，追加 `live-N` 版本。外部校准已有的有效样本量未被站内样本超越时，继续使用外部版本。重开后的新尝试绑定当时生效版本，历史尝试继续使用各自的开赛快照。
+
+### 3.3 并发时序保证（玩家 A 挑战中 → 后台升版 `1.1.0` → 玩家 B 加入 → 玩家 A 结算）
 
 1. 玩家 A 加入共享关卡，其 `attempt_id` 原子锁定开赛时的校准快照（例如 `1.0.0` / `2026-11-01/2026-11-30`）。
 2. 后台完成新一轮校准，向 `level_calibrations` 追加 `1.1.0`（`2026-12-01/2026-12-06`）；不修改 `generated_levels`、不修改玩家 A 的会话/存档、不改写玩家 A 的 `challenge_attempt_calibrations`。

@@ -14,6 +14,7 @@ os.environ['GAMEPLAY_VERSION'] = 'v5'
 os.environ['AI_PROVIDER'] = 'mock'
 
 import pytest
+from tests.v5.fixtures_generated import make_fixture
 from jsonschema import Draft202012Validator, FormatChecker
 from fastapi.testclient import TestClient
 
@@ -40,10 +41,6 @@ def validate_response(response,method=None,url=None):
 
 def rid(): return str(uuid.uuid4())
 
-def make_fixture(*args,**kwargs):
-    from backend.app.domain.generated import make_fixture as implementation
-    return implementation(*args,**kwargs)
-
 def compile_level(*args,**kwargs):
     from backend.app.domain.generated import compile_level as implementation
     return implementation(*args,**kwargs)
@@ -57,8 +54,8 @@ class FixtureGenerator:
         return copy.deepcopy(self.output if self.output is not None else make_fixture(kwargs['room_count'], kwargs['difficulty']))
 
 class Actor:
-    def __init__(self, app):
-        self.client = TestClient(app, base_url=BASE, raise_server_exceptions=False)
+    def __init__(self, app, **transport_options):
+        self.client = TestClient(app, base_url=BASE, raise_server_exceptions=False, **transport_options)
         self.headers = {'Origin': BASE}
         self.auth = None
     def request(self, method, url, **kwargs):

@@ -27,9 +27,35 @@ GATE_HASH = "b" * 64
 
 
 @pytest.fixture(scope="module")
-def registered_v5():
-    """Load only the registered evaluator inputs; never opens the budget DB."""
-    return v5.load_v5()
+def registered_inputs():
+    """Load registered claims and evidence without opening the budget DB."""
+    files, tools, context = v5.load_v5()
+    report = context.precheck(tools)
+    return files, tools, context, report
+
+
+@pytest.fixture
+def registered_v5(registered_inputs, monkeypatch):
+    files, tools, context, archived_report = registered_inputs
+    # Keep real evidence bindings and coverage. Only exempt drift of historical
+    # source files so these local fakes exercise the paid gate after preflight.
+    issues = [issue for issue in archived_report["issues"] if not (
+        issue["code"] in {"V5_SOURCE_RAW_MISMATCH", "V5_IDENTITY_CHANGED_DURING_PRECHECK"}
+        and issue.get("path") in context.registration["sources"]
+    )]
+    monkeypatch.setattr(context, "ready", True)
+
+    def precheck(current_tools):
+        assert current_tools is tools
+        result = copy.deepcopy(archived_report)
+        result["issues"] = list(issues)
+        if not context.ready:
+            result["issues"].append({"code": "V5_REGISTRATION_NOT_READY"})
+        result["status"] = "NOT_READY" if result["issues"] else "READY"
+        return result
+
+    monkeypatch.setattr(context, "precheck", precheck)
+    return files, tools, context
 
 
 class _ForbiddenEnvironment:
@@ -448,8 +474,9 @@ def test_valid_fail_is_retained_and_later_fake_claims_complete(registered_v5, pa
 
 
 def test_free_preview_matches_fake_engine_messages_and_never_touches_paid_surfaces(
-    monkeypatch
+    monkeypatch, registered_v5
 ):
+    monkeypatch.setattr(preview, 'load_v5', lambda: registered_v5)
     captured = []
     original_complete = preview.CaptureProvider.complete
 

@@ -181,7 +181,7 @@ try {
   const require = createRequire(path.join(root, 'frontend/package.json'));
   const { chromium } = require('@playwright/test');
   temp = await fs.mkdtemp(path.join(os.tmpdir(), 'campus-visual-'));
-  server = spawn('C:/Users/liyh/.conda/envs/1/python.exe', ['-B', '-X', 'utf8', '-m', 'uvicorn', 'tests.v5.visual_ui_fixture_server:app', '--host', '127.0.0.1', '--port', '8002', '--no-access-log'], {
+  server = spawn(process.env.CAMPUS_PYTHON || process.env.PYTHON || 'python', ['-B', '-X', 'utf8', '-m', 'uvicorn', 'tests.v5.visual_ui_fixture_server:app', '--host', '127.0.0.1', '--port', '8002', '--no-access-log'], {
     cwd: root,
     env: { ...process.env, SQLITE_PATH: path.join(temp, 'game-v5.sqlite'), GAMEPLAY_VERSION: 'v5', AI_PROVIDER: 'mock', PYTHONDONTWRITEBYTECODE: '1' },
     stdio: 'ignore', windowsHide: true,

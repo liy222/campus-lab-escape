@@ -10,8 +10,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, FastAPI, Request, BackgroundTasks
 from fastapi.responses import JSONResponse, FileResponse
 from pydantic import Field, ValidationError, field_validator
-from ..domain.models import StrictModel, Identifier
-from ..domain.graybox_models import HintRequest
+from ..domain.models import AITurnRequest, StrictModel, Identifier
 from ..domain.generated import Draft, compile_level
 from ..domain.generation_observability import draft_counts, text_counts
 from ..storage.sqlite import new_id
@@ -44,6 +43,17 @@ class GenerationRequest(StrictModel):
 class LogoutRequest(StrictModel):
     pass
 
+class HintRequest(AITurnRequest):
+    hint_level: Literal[1, 2, 3] = 1
+
+    @field_validator('hint_level', mode='before')
+    @classmethod
+    def strict_level(cls, value):
+        if type(value) is not int:
+            raise ValueError('Hint level must be an integer')
+        return value
+
+
 class APIError(Exception):
     def __init__(self,status,code,message): self.status,self.code,self.message=status,code,message
 
@@ -56,8 +66,12 @@ def result_response(result):
         return failure(status,body.get('code','BAD_ARGUMENT'),body.get('message','请求未完成。'))
     return JSONResponse(body,status_code=status)
 
+def cookie_secure():
+    return os.environ.get('CAMPUS_COOKIE_SECURE', '').strip().lower() in {'1', 'true', 'yes'}
+
+
 def set_cookie(response,name,value,*,max_age):
-    response.set_cookie(name,value,max_age=max_age,httponly=True,samesite='strict',path=PREFIX,secure=False)
+    response.set_cookie(name,value,max_age=max_age,httponly=True,samesite='strict',path=PREFIX,secure=cookie_secure())
 
 def principal(request,mutate=False):
     db=request.app.state.v5_database
@@ -140,7 +154,7 @@ def csrf(request:Request):
         token=db.csrf_for(p,request.cookies.get(COOKIE))
         return success({'csrf_token':token,'auth_context':p['auth_context'],'user':{'user_id':p['user_id'],'username':p['username']}})
     existing_nonce=request.cookies.get(ANON_COOKIE)
-    nonce,token=db.anonymous(existing_nonce); response=success({'csrf_token':token,'auth_context':None,'user':None,'usernames':db.login_usernames()})
+    nonce,token=db.anonymous(existing_nonce); response=success({'csrf_token':token,'auth_context':None,'user':None})
     if nonce!=existing_nonce: set_cookie(response,ANON_COOKIE,nonce,max_age=600)
     return response
 
@@ -308,11 +322,19 @@ async def ai_turn(sid:str,request:Request):
 
 
 def install_security(app,*,dev=False):
-    allowed={'http://127.0.0.1:8001'}|({'http://127.0.0.1:5174'} if dev else set())
+    hosts = {
+        host.strip().lower()
+        for host in os.environ.get('CAMPUS_ALLOWED_HOSTS', '127.0.0.1:8001,localhost:8001').split(',')
+        if host.strip()
+    }
+    if dev:
+        hosts.update({'127.0.0.1:5174', 'localhost:5174'})
+    schemes = ('http', 'https') if cookie_secure() else ('http',)
+    allowed = {f'{scheme}://{host}' for scheme in schemes for host in hosts}
     @app.middleware('http')
     async def security(request:Request,call_next):
         if request.url.path.startswith('/api/') and not request.url.path.startswith(PREFIX+'/'): response=failure(404,'NOT_FOUND','未找到该资源。')
-        elif len(request.headers.getlist('host'))!=1 or request.headers.get('host','')!='127.0.0.1:8001': response=failure(400,'INVALID_HOST','仅支持指定本机地址。')
+        elif len(request.headers.getlist('host'))!=1 or request.headers.get('host','').lower() not in hosts: response=failure(400,'INVALID_HOST','仅支持指定本机地址。')
         elif any(name.lower()=='forwarded' or name.lower().startswith('x-forwarded-') for name in request.headers): response=failure(400,'FORWARDED_HEADERS_REJECTED','不支持转发访问。')
         elif request.headers.get('origin') is not None and (len(request.headers.getlist('origin'))!=1 or request.headers.get('origin') not in allowed): response=failure(403,'INVALID_ORIGIN','请求来源不合法。')
         elif request.method not in {'GET','HEAD','OPTIONS'} and request.headers.get('origin') not in allowed: response=failure(403,'INVALID_ORIGIN','请求来源不合法。')

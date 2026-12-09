@@ -11,7 +11,8 @@ ROOT=Path(__file__).resolve().parents[2]; sys.path.insert(0,str(ROOT))
 from jsonschema import Draft202012Validator, FormatChecker
 from contracts.v2.build_contracts import HERE, build, ref
 from backend.app.api.v5 import router
-from backend.app.domain.generated import Draft, GeneratedRules, compile_level, make_fixture
+from backend.app.domain.generated import Draft, GeneratedRules, compile_level
+from tests.v5.fixtures_generated import make_fixture
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__); parser.add_argument('--output',type=Path,required=True); args=parser.parse_args()

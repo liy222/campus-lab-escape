@@ -76,7 +76,8 @@ def comparison(row):
 
 def account_experiments():
     from fastapi.testclient import TestClient
-    from backend.app.domain.generated import make_fixture,compile_level
+    from backend.app.domain.generated import compile_level
+    from tests.v5.fixtures_generated import make_fixture
     from backend.app.api.v5 import GenerationRequest
     from backend.app.storage.sqlite import canonical
     with tempfile.TemporaryDirectory(prefix='v5-offline-experiment-') as tmp:

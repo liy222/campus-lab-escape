@@ -1,6 +1,7 @@
 """Shared, fail-closed CNY budget; no prompts, credentials or raw errors stored."""
 from __future__ import annotations
 
+import os
 import re
 import sqlite3
 import uuid
@@ -9,11 +10,23 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-PROJECT_LEDGER = PROJECT_ROOT / "data" / "ai-budget.sqlite"
-CAP_UNITS = 10_000_000_000  # One unit = 1e-9 CNY; approved project total = CNY 10.
-INPUT_MISS_UNITS = 2_000
-INPUT_HIT_UNITS = 40
-OUTPUT_UNITS = 8_000
+PROJECT_LEDGER = Path(os.environ.get("CAMPUS_AI_BUDGET_LEDGER", PROJECT_ROOT / "data" / "ai-budget.sqlite"))
+
+
+def _configured_units(name: str, default: int) -> int:
+    value = int(os.environ.get(name, default))
+    if value <= 0:
+        raise ValueError(f"{name} must be positive")
+    return value
+
+
+# One unit = 1e-9 CNY.
+CAP_UNITS = _configured_units("CAMPUS_AI_CAP_UNITS", 10_000_000_000)
+INPUT_MISS_UNITS = _configured_units("CAMPUS_AI_INPUT_MISS_UNITS", 2_000)
+INPUT_HIT_UNITS = _configured_units("CAMPUS_AI_INPUT_HIT_UNITS", 40)
+OUTPUT_UNITS = _configured_units("CAMPUS_AI_OUTPUT_UNITS", 8_000)
+PROBE_MAX_CALL_UNITS = _configured_units("CAMPUS_AI_PROBE_MAX_CALL_UNITS", 100_000_000)
+PROBE_CAP_UNITS = _configured_units("CAMPUS_AI_PROBE_CAP_UNITS", 200_000_000)
 
 
 class BudgetError(Exception):
@@ -63,7 +76,7 @@ class BudgetLedger:
                 raise BudgetError("AI_BUDGET_EXHAUSTED")
             if scope == "probe":
                 probe_charged = db.execute("SELECT COALESCE(SUM(charged),0) FROM budget_calls WHERE scope='probe'").fetchone()[0]
-                if maximum_units > 100_000_000 or probe_charged + maximum_units > 200_000_000:
+                if maximum_units > PROBE_MAX_CALL_UNITS or probe_charged + maximum_units > PROBE_CAP_UNITS:
                     raise BudgetError("PROBE_BUDGET_EXHAUSTED")
             try:
                 db.execute("INSERT INTO budget_calls(id,scope,created_at,reserved,charged,state) VALUES(?,?,?,?,?,'reserved')", (call_id, scope, datetime.now(timezone.utc).isoformat(), maximum_units, maximum_units))

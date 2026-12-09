@@ -40,7 +40,7 @@ async function startFixture() {
     tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'campus-visual-login-usernames-'));
   }
   const db = path.join(tempRoot, 'game-v5.sqlite');
-  server = spawn('C:/Users/liyh/.conda/envs/1/python.exe', ['-B', '-X', 'utf8', '-m', 'uvicorn', 'tests.v5.visual_ui_fixture_server:app', '--host', '127.0.0.1', '--port', '8002', '--no-access-log'], {
+  server = spawn(process.env.CAMPUS_PYTHON || process.env.PYTHON || 'python', ['-B', '-X', 'utf8', '-m', 'uvicorn', 'tests.v5.visual_ui_fixture_server:app', '--host', '127.0.0.1', '--port', '8002', '--no-access-log'], {
     cwd: root,
     env: {...process.env, SQLITE_PATH: db, GAMEPLAY_VERSION: 'v5', AI_PROVIDER: 'mock', PYTHONDONTWRITEBYTECODE: '1', ...(modeSwitchOnly ? {VISUAL_REUSE_TEMP: '1'} : {})},
     stdio: 'ignore', windowsHide: true,

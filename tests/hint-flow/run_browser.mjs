@@ -1,4 +1,5 @@
 // Independent desktop-only UI acceptance. No credentials or paid requests.
+import { stopOwnedProcess } from '../stop_owned_process.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,7 +21,7 @@ for(const [p,h]of Object.entries(prep.old_test_sha256))assert.equal(sha(p),h,p);
 const folder=path.join(root,'evidence/integration/hint-flow/qa',new Date().toISOString().replace(/[-:.]/g,'')+'-browser');fs.mkdirSync(folder,{recursive:true});
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'campus-hint-flow-')),children=[],commands=[],checks=[],issues=[];
 const route=read('evidence/documentation/gameplay-walkthrough-20261018/verification.json').route_steps;
-const py='C:/Users/liyh/.conda/envs/1/python.exe',node='C:/Program Files/nodejs/node.exe';
+const py=process.env.CAMPUS_PYTHON || process.env.PYTHON || 'python',node=process.execPath;
 let browser,page,state,front,back,actions=0,turns=0,paid=0;const started=new Date().toISOString();
 async function port(){return new Promise((ok,bad)=>{const s=net.createServer();s.once('error',bad);s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(e=>e?bad(e):ok(p));});});}
 function start(label,exe,args,env,cwd=root){commands.push({label,executable:exe,arguments:args,cwd,public_environment:env});const p=spawn(exe,args,{cwd,env:{...process.env,...env},windowsHide:true,stdio:'ignore'});children.push(p);p.on('error',e=>issues.push({check:label,error:e.message}));return p;}
@@ -64,7 +65,7 @@ try{
   start('built-preview',node,[path.join(root,'frontend/node_modules/vite/bin/vite.js'),'preview','--host','127.0.0.1','--port',String(fp),'--strictPort'],{CAMPUS_BACKEND_URL:back,VITE_GAMEPLAY_VERSION:'v3.4'},path.join(root,'frontend'));await Promise.all([ready(back+'/api/health'),ready(front)]);browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});await mainUI();await legacyUI();assert.deepEqual(issues,[]);
 }catch(e){code=1;issues.push({check:'runner',error:e.message,stack:String(e.stack).split('\n').filter(s=>s.trim().startsWith('at '))});if(page&&!page.isClosed())try{await page.screenshot({path:path.join(folder,'failure.png'),fullPage:true});}catch{}}
 finally{
-  if(browser)await browser.close();for(const p of children.reverse())if(p.pid&&p.exitCode===null){const r=spawnSync('taskkill',['/PID',String(p.pid),'/T','/F'],{windowsHide:true,encoding:'utf8'});checks.push({check:'stop-owned-process',exit_code:r.status});}
+  if(browser)await browser.close();for(const p of children.reverse())if(p.pid&&p.exitCode===null){const stopStatus=await stopOwnedProcess(p);checks.push({check:'stop-owned-process',exit_code:stopStatus});}
   const after=hashes();if(JSON.stringify(before)!==JSON.stringify(after)){code=1;issues.push({check:'source-changed'});}
   fs.writeFileSync(path.join(folder,'run.json'),JSON.stringify({candidate:candidatePath,command:[process.execPath,...process.argv.slice(1)],started,ended:new Date().toISOString(),exit_code:code,commands,source_sha256_before:before,source_sha256_after:after,checks,issues,desktop_viewport:{width:1280,height:900},paid_calls:0,external_requests_blocked:paid,limitations:['Public API prerequisites prepare R1-R3; this is focused desktop hint UI verification, not full visual route acceptance.','Legacy isolated Vite dev view reuses frozen source without another production build.','No real provider credentials/requests/quality, mobile or historical user DB verification.']},null,2)+'\n');console.log(JSON.stringify({evidence:folder,exit_code:code,checks:checks.length,issues:issues.length}));process.exitCode=code;
 }

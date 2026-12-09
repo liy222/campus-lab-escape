@@ -1,4 +1,5 @@
 // Focused stage UI regression. Public API fixtures are setup, never UI route coverage.
+import { stopOwnedProcess } from '../stop_owned_process.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -6,7 +7,7 @@ import os from 'node:os';
 import net from 'node:net';
 import crypto from 'node:crypto';
 import {createRequire} from 'node:module';
-import {spawn,spawnSync} from 'node:child_process';
+import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const {chromium,expect}=createRequire(path.join(root,'frontend/package.json'))('@playwright/test');
@@ -134,12 +135,12 @@ async function run(){
 let code=0;
 try{
   const bp=await port();let fp=await port();while(fp===bp)fp=await port();backendURL=`http://127.0.0.1:${bp}`;frontendURL=`http://127.0.0.1:${fp}`;
-  start('owned-mock-backend','C:/Users/liyh/.conda/envs/1/python.exe',['-B','-X','utf8','-m','uvicorn','backend.app.main:app','--host','127.0.0.1','--port',String(bp),'--no-access-log'],{AI_PROVIDER:'mock',PYTHONUTF8:'1',GAMEPLAY_VERSION:'v3.4',SQLITE_PATH:path.join(temp,'stage.sqlite')});
+  start('owned-mock-backend',process.env.CAMPUS_PYTHON || process.env.PYTHON || 'python',['-B','-X','utf8','-m','uvicorn','backend.app.main:app','--host','127.0.0.1','--port',String(bp),'--no-access-log'],{AI_PROVIDER:'mock',PYTHONUTF8:'1',GAMEPLAY_VERSION:'v3.4',SQLITE_PATH:path.join(temp,'stage.sqlite')});
   start('built-preview',process.execPath,[path.join(root,'frontend/node_modules/vite/bin/vite.js'),'preview','--host','127.0.0.1','--port',String(fp),'--strictPort'],{CAMPUS_BACKEND_URL:backendURL,VITE_GAMEPLAY_VERSION:'v3.4'},path.join(root,'frontend'));
   await Promise.all([ready(backendURL+'/api/health'),ready(frontendURL)]);browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});await run();assert.deepEqual(issues,[]);
 }catch(e){code=1;issues.push({check:'runner',error:e.message,stack:String(e.stack).split('\n').filter(x=>x.trim().startsWith('at '))});}
 finally{
-  if(browser)await browser.close();for(const p of children.reverse())if(p.pid&&p.exitCode===null){const r=spawnSync('taskkill',['/PID',String(p.pid),'/T','/F'],{windowsHide:true,encoding:'utf8'});checks.push({check:'stop-owned-process-tree',exit_code:r.status});}
+  if(browser)await browser.close();for(const p of children.reverse())if(p.pid&&p.exitCode===null){const stopStatus=await stopOwnedProcess(p);checks.push({check:'stop-owned-process-tree',exit_code:stopStatus});}
   const after=hashes();if(JSON.stringify(before)!==JSON.stringify(after)){code=1;issues.push({check:'source-changed'});}
   for(const [p,h] of Object.entries(protocol.immutable_sha256))if(sha(p)!==h){code=1;issues.push({check:'immutable-changed',path:p});}
   fs.writeFileSync(path.join(folder,'run.json'),JSON.stringify({candidate:candidatePath,command:[process.execPath,...process.argv.slice(1)],started,ended:new Date().toISOString(),exit_code:code,necessary_scope:only,commands,source_sha256_before:before,source_sha256_after:after,checks,issues,paid_calls:0,limitations:['Public API fixtures prepare puzzle prerequisites; this is focused UI regression, not full route or API suite.','No user historical DB/real credentials/paid provider quality/human timing.']},null,2)+'\n');

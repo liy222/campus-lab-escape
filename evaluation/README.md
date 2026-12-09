@@ -21,10 +21,10 @@ K1 使用已存在的真实 build/check 证据，判读仍为 mock 时必须标�
 在 `D:\深度能力` 使用现有指定解释器，无需安装环境或更改目标依赖：
 
 ```powershell
-& 'C:\Users\liyh\.conda\envs\1\python.exe' -B -X utf8 -m evaluation.cli precheck --release baseline_v1
-& 'C:\Users\liyh\.conda\envs\1\python.exe' -B -X utf8 -m evaluation.cli calibrate --fixture-set k1-k6-v1 --mode mock
-& 'C:\Users\liyh\.conda\envs\1\python.exe' -B -X utf8 -m evaluation.cli evaluate --release baseline_v1 --mode deterministic
-& 'C:\Users\liyh\.conda\envs\1\python.exe' -B -X utf8 -m evaluation.check
+python -B -X utf8 -m evaluation.cli precheck --release baseline_v1
+python -B -X utf8 -m evaluation.cli calibrate --fixture-set k1-k6-v1 --mode mock
+python -B -X utf8 -m evaluation.cli evaluate --release baseline_v1 --mode deterministic
+python -B -X utf8 -m evaluation.check
 ```
 
 `deterministic` 是默认模式。缺少 LLM 判读时保存确定性结果及最小补查，不替代语义通过判定。明确失败仍为 FAIL；可信 N/A 可按批准依据输出。mock 正式 Claim 默认请求真实判读，不伪装通过。

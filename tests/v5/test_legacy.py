@@ -5,7 +5,8 @@ import os
 import sqlite3
 import unittest
 import pytest
-from .conftest import Actor, rid, make_fixture, compile_level, assert_error
+from .conftest import Actor, rid, compile_level, assert_error
+from tests.v5.fixtures_generated import make_fixture
 from backend.app.storage.v5 import V5Database
 from backend.app.api.v5 import GenerationRequest
 from backend.app.main import create_app, create_v5_app

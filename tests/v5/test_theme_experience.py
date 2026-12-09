@@ -12,6 +12,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from tests.v5.conftest import Actor, CANARY, rid
+from tests.v5.fixtures_generated import model_object_names
 from tests.v5.test_blueprint_generation import synthetic_model_content
 from tests.v5.test_generation import wire_body
 from backend.app.ai.budget import BudgetLedger, cost_units
@@ -31,8 +32,9 @@ def test_original_theme_and_original_model_text_survive_one_fake_transport(tmp_p
     raw['story'] = '雨声包围天文社旧活动室，封存的观测记录留在社团的旧资料中。'
     for index, room in enumerate(raw['rooms'].values()):
         room.update(name=f'观测记录室{index + 1}', description='雨水滑过旧窗，观测笔记静静留在室内。')
-    for index, obj in enumerate(bp.objects):
-        raw['objects'][obj.object_id]['name'] = f'观测物件{index + 1}'
+    labels = {obj.object_id: f'观测物件{index + 1}' for index, obj in enumerate(bp.objects)}
+    for object_id, name in model_object_names(bp, labels).items():
+        raw['objects'][object_id]['name'] = name
     monkeypatch.setattr(content, 'select_blueprint', lambda *args, **kwargs: bp)
     sends = []
     ledger = BudgetLedger(tmp_path / 'fake-budget.sqlite')
@@ -90,10 +92,10 @@ def test_level_metadata_theme_is_owned_redacted_and_does_not_rewrite_definition(
     stored_metadata = json.loads(before[1])
     assert 'theme' not in stored_metadata
     schema = json.loads((Path(__file__).resolve().parents[2] / 'contracts/v2/api.schema.json').read_text(encoding='utf-8-sig'))
-    # Existing metadata without the optional field remains a valid contract.
-    Draft202012Validator({'$defs': schema['$defs'], '$ref': '#/$defs/level'}).validate(stored_metadata)
     public = actor.get('/levels/' + lid).json()['data']['level']
-    assert public == {**stored_metadata, 'theme': expected}
+    Draft202012Validator({'$defs': schema['$defs'], '$ref': '#/$defs/level'}).validate(public)
+    assert public == {**stored_metadata, 'theme': expected, 'sharing': public['sharing'],
+                      'calibration': public['calibration']}
     assert actor.get('/levels').json()['data']['levels'] == [public]
     assert cookie not in public['theme'] and key not in public['theme']
     if extreme:
@@ -108,4 +110,10 @@ def test_level_metadata_theme_is_owned_redacted_and_does_not_rewrite_definition(
     # An unrelated job cannot supply a theme to an otherwise owned level.
     with db.transaction() as connection:
         connection.execute('UPDATE level_generations SET level_id=? WHERE job_id=?', ('unrelated_level', job['job_id']))
-    assert actor.get('/levels/' + lid).json()['data']['level'] == stored_metadata
+    unbound = actor.get('/levels/' + lid).json()['data']['level']
+    assert 'theme' not in unbound
+    assert unbound == {**stored_metadata, 'sharing': public['sharing'], 'calibration': public['calibration']}
+    with db.transaction() as connection:
+        assert tuple(connection.execute(
+            'SELECT definition_json,metadata_json FROM generated_levels WHERE level_id=?', (lid,),
+        ).fetchone()) == before

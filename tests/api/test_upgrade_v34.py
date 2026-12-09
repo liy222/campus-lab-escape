@@ -138,9 +138,14 @@ class UpgradeV34Acceptance(HTTPFixture):
         before=self.state();stats=before['statistics']
         self.assertEqual((before['schema_version'],before['level_version']),('1.4.0','3.4.0'))
         self.assertEqual((stats['clues_total'],stats['hidden_total'],stats['hint_count'],stats['mistake_count']),(10,2,0,0));self.assertIsNone(stats['finished_at']);self.assertIsNone(before['settlement']);self.assertNotIn('elapsed_seconds',stats)
-        provider=self.install(CapturedHintProvider());data,_=self.ask(3)
-        self.assertEqual(data['status'],'no_suggestion');self.assertIsNone(data['proposal']);self.assertEqual(data['usage']['model_calls'],0);self.assertEqual(provider.contexts,[]);self.assertEqual(stable(self.state()),stable(before))
         self.clock+=timedelta(seconds=90);self.assertEqual(self.state(),before)
+        _data,provider,_request=self.accepted_hint(3)
+        self.assertIn('next_step', {option['topic'] for option in public_options(provider.contexts[0])})
+        won=self.win_route()
+        provider=self.install(CapturedHintProvider());data,_=self.ask(3)
+        self.assertEqual(data['status'],'no_suggestion');self.assertIsNone(data['proposal'])
+        self.assertEqual(data['usage']['model_calls'],0);self.assertEqual(provider.contexts,[])
+        self.assertEqual(stable(self.state()),stable(won))
 
     def test_three_levels_only_known_context_no_auto_inspect_no_private_full_solution(self):
         self.action('inspect',{'object_id':'r1_clock'});self.action('inspect',{'object_id':'r1_record'});known=self.state();answers=[]

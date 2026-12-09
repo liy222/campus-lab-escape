@@ -3,7 +3,8 @@ import copy
 import json
 import time
 import pytest
-from .conftest import Actor, CANARY, compile_level, make_fixture, replay, rid, assert_error, private_game_hash, observed_output, HASH_METHOD
+from .conftest import Actor, CANARY, compile_level, replay, rid, assert_error, private_game_hash, observed_output, HASH_METHOD
+from tests.v5.fixtures_generated import make_fixture
 from backend.app.main import create_v5_app
 from backend.app.storage.sqlite import checksum
 

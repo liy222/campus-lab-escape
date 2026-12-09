@@ -23,7 +23,8 @@ from backend.app.domain import blueprints as legacy
 from backend.app.domain import generation_content_v2 as content
 from backend.app.domain import puzzle_purpose as purpose
 from backend.app.domain import structure_variants as structures
-from backend.app.domain.generated import Draft, GeneratedRules, compile_level, make_fixture
+from backend.app.domain.generated import Draft, GeneratedRules, compile_level
+from tests.v5.fixtures_generated import make_fixture
 
 CELLS = [(n, d, seed) for n, d, *_ in SHAPES for seed in range(4)]
 

@@ -5,8 +5,6 @@ default 20/45 ceilings are asserted separately. DB edits only target owned temps
 """
 import asyncio
 import copy
-import hashlib
-import importlib.util
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 import json
@@ -64,6 +62,32 @@ class Scripted:
             if hasattr(step, '__await__'):
                 step = await step
         return step
+
+
+def create_m2_receipt_fixture(path):
+    from backend.app.storage.sqlite import Store
+
+    class M2Store(Store):
+        # Store still creates the original sessions and receipt tables before this hook.
+        def migrate_ai(self, connection):
+            pass
+
+        def invalidate_pending(self, connection, session_id):
+            # M2 had no AI proposals to invalidate on an action.
+            pass
+
+    legacy = M2Store(path)
+    status, body = legacy.create({}, True)
+    assert status == 201
+    session = body['data']
+    state = session['visible_state']
+    request = {'request_id': 'legacy-receipt', 'revision': state['revision'],
+               'generation': state['generation'], 'tool': 'inspect', 'arguments': {'object_id': 'r1_note'}}
+    status, body = legacy.action(session['session_id'], session['token'], request)
+    assert status == 200
+    with closing(sqlite3.connect(path)) as db:
+        assert 'phase' not in {row[1] for row in db.execute('PRAGMA table_info(action_receipts)')}
+    return session, request, body
 
 
 class M3Acceptance(manual_baseline.M2Acceptance):
@@ -327,9 +351,13 @@ with TestClient(create_app(sqlite_path=value['database'],provider=CrashProvider(
     client.post('/api/sessions/'+value['session_id']+'/ai/turns',headers={'X-Session-Token':value['token']},json=value['request'])
 raise SystemExit(99)
 '''
-        child = subprocess.run([sys.executable, '-c', code], input=json.dumps({'database':str(Path(self.temp.name)/'test.sqlite'),
+        environment = os.environ.copy()
+        environment.update(AI_PROVIDER='mock', GAMEPLAY_VERSION='legacy',
+                           SQLITE_PATH=str(Path(self.temp.name) / 'child-import.sqlite'))
+        child = subprocess.run([sys.executable, '-X', 'utf8', '-B', '-c', code], input=json.dumps({'database':str(Path(self.temp.name)/'test.sqlite'),
             'marker':str(marker),'session_id':self.session['session_id'],'token':self.session['token'],'request':request}),
-            text=True,capture_output=True,timeout=10,cwd=Path(__file__).resolve().parents[2])
+            encoding='utf-8', capture_output=True, timeout=10, env=environment,
+            cwd=Path(__file__).resolve().parents[2])
         self.assertEqual(child.returncode,17,'Synthetic dispatcher process did not reach hard exit')
         self.assertEqual(marker.read_text(encoding='ascii'),'1')
         self.assertEqual(child.stdout,'')
@@ -465,28 +493,15 @@ raise SystemExit(99)
         self.assertEqual(self.turn(prior)[1]['error']['code'], 'STALE_STATE')
         self.control('reset')
         self.assertEqual(self.turn(prior)[1]['error']['code'], 'STALE_GENERATION')
-        source = Path(__file__).resolve().parents[2] / 'data/integration/m2-legacy-sqlite-165a961.py'
-        self.assertEqual(hashlib.sha256(source.read_bytes()).hexdigest(), '21d992feb895ce5535c6b0b3d731887be9619171351a551935e1d10fc2bfae22')
-        spec = importlib.util.spec_from_file_location('backend.app.storage.m2_legacy', source)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
         path = Path(self.temp.name) / 'm2-real-legacy.sqlite'
-        legacy = module.Store(path)
-        status, body = legacy.create({}, True)
-        self.assertEqual(status, 201)
-        session = body['data']
+        session, request, old_body = create_m2_receipt_fixture(path)
         from tests.api.test_r1 import SECRETS
         SECRETS.add(session['token'])
-        state = session['visible_state']
-        request = {'request_id':'legacy-receipt', 'revision':state['revision'], 'generation':state['generation'],
-                   'tool':'inspect', 'arguments':{'object_id':'r1_note'}}
-        old_status, old_body = legacy.action(session['session_id'], session['token'], request)
-        self.assertEqual(old_status, 200)
-        with closing(sqlite3.connect(path)) as db:
-            self.assertNotIn('phase', [r[1] for r in db.execute('PRAGMA table_info(action_receipts)')])
         from backend.app.main import create_app
         provider = Scripted([final()])
         with TestClient(create_app(sqlite_path=path, provider=provider)) as client:
+            with closing(sqlite3.connect(path)) as db:
+                assert db.execute('SELECT phase FROM action_receipts').fetchone()[0] == 'completed'
             original, old_session = self.client, self.session
             self.client, self.session = client, session
             try:

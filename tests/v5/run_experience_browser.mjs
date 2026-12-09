@@ -176,7 +176,7 @@ try {
   else temp = await fs.mkdtemp(path.join(os.tmpdir(), 'campus-experience-'));
   const available = await new Promise(resolve => { const listener = net.createServer(); listener.once('error', () => resolve(false)); listener.listen(8002, '127.0.0.1', () => listener.close(() => resolve(true))); });
   check('owned port8002 available', { available, port: 8002 }, { available: true, port: 8002 }, available);
-  server = spawn('C:/Users/liyh/.conda/envs/1/python.exe', ['-B', '-X', 'utf8', '-m', 'uvicorn', 'tests.v5.experience_fixture_server:app', '--host', '127.0.0.1', '--port', '8002', '--no-access-log'], { cwd: root, env: { ...process.env, SQLITE_PATH: path.join(temp, 'game-v5.sqlite'), GAMEPLAY_VERSION: 'v5', AI_PROVIDER: 'mock', EXPERIENCE_REUSE_TEMP: finishAuth ? '1' : '0', PYTHONDONTWRITEBYTECODE: '1' }, stdio: 'ignore', windowsHide: true });
+  server = spawn(process.env.CAMPUS_PYTHON || process.env.PYTHON || 'python', ['-B', '-X', 'utf8', '-m', 'uvicorn', 'tests.v5.experience_fixture_server:app', '--host', '127.0.0.1', '--port', '8002', '--no-access-log'], { cwd: root, env: { ...process.env, SQLITE_PATH: path.join(temp, 'game-v5.sqlite'), GAMEPLAY_VERSION: 'v5', AI_PROVIDER: 'mock', EXPERIENCE_REUSE_TEMP: finishAuth ? '1' : '0', PYTHONDONTWRITEBYTECODE: '1' }, stdio: 'ignore', windowsHide: true });
   server.on('error', () => {}); // Readiness below reports a safe context failure, without environment/log contents.
   let readiness = false;
   for (let index = 0; index < 70; index++) {

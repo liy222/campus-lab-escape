@@ -68,8 +68,8 @@ async function create(rooms, difficulty, theme) {
 }
 function witness(rooms, difficulty) {
   // Answers belong exclusively to the deterministic synthetic fixture; kept in memory.
-  const code = `import json; from backend.app.domain.generated import make_fixture,compile_level; print(json.dumps(compile_level(make_fixture(${rooms},'${difficulty}'),${rooms},'${difficulty}').witness))`;
-  return JSON.parse(execFileSync('C:/Users/liyh/.conda/envs/1/python.exe', ['-B', '-X', 'utf8', '-c', code], { cwd: root, encoding: 'utf8', windowsHide: true, timeout: 30000 }));
+  const code = `import json; from backend.app.domain.generated import compile_level; from tests.v5.fixtures_generated import make_fixture; print(json.dumps(compile_level(make_fixture(${rooms},'${difficulty}'),${rooms},'${difficulty}').witness))`;
+  return JSON.parse(execFileSync(process.env.CAMPUS_PYTHON || process.env.PYTHON || 'python', ['-B', '-X', 'utf8', '-c', code], { cwd: root, encoding: 'utf8', windowsHide: true, timeout: 30000 }));
 }
 async function replay(steps) {
   for (const step of steps) {
@@ -177,7 +177,7 @@ try {
  await new Promise((resolve,reject)=>{const probe=net.createServer();probe.once('error',reject);probe.listen(8002,'127.0.0.1',()=>probe.close(resolve));});
  const require=createRequire(path.join(root,'frontend/package.json'));const {chromium}=require('@playwright/test');
  temp=await fs.mkdtemp(path.join(os.tmpdir(),'campus-visual-handpainted-'));
- server=spawn('C:/Users/liyh/.conda/envs/1/python.exe',['-B','-X','utf8','-m','uvicorn','tests.v5.visual_ui_fixture_server:app','--host','127.0.0.1','--port','8002','--no-access-log'],{cwd:root,env:{...process.env,SQLITE_PATH:path.join(temp,'game-v5.sqlite'),GAMEPLAY_VERSION:'v5',AI_PROVIDER:'mock'},stdio:'ignore',windowsHide:true});server.on('error',()=>{});
+ server=spawn(process.env.CAMPUS_PYTHON || process.env.PYTHON || 'python',['-B','-X','utf8','-m','uvicorn','tests.v5.visual_ui_fixture_server:app','--host','127.0.0.1','--port','8002','--no-access-log'],{cwd:root,env:{...process.env,SQLITE_PATH:path.join(temp,'game-v5.sqlite'),GAMEPLAY_VERSION:'v5',AI_PROVIDER:'mock'},stdio:'ignore',windowsHide:true});server.on('error',()=>{});
  let ready=false;for(let i=0;i<100&&!ready;i++){ready=await new Promise(resolve=>{const r=http.get({hostname:'127.0.0.1',port:8002,path:'/health',headers:{host:'127.0.0.1:8001'}},res=>{res.resume();resolve(res.headers['x-qa-synthetic-visual']==='owned-temp-only');});r.on('error',()=>resolve(false));r.setTimeout(800,()=>r.destroy());});if(!ready)await pause(100);}if(!ready)throw Error('Owned Synthetic service unavailable');
  browser=await chromium.launch({headless:true,channel:'chrome'});const context=await browser.newContext({viewport:{width:1280,height:720}});
  await context.addInitScript(()=>{window.__qaCloseupFailures=[];window.addEventListener('error',e=>{if(e.target instanceof HTMLImageElement&&e.target.closest('.v5-closeup'))window.__qaCloseupFailures.push(new URL(e.target.src).pathname);},true);});

@@ -1,6 +1,6 @@
 import { ApiError, type VisibleState, type Session, api as classicApi } from '../api';
 export type Identity = { user_id: string; username: string };
-export type Auth = { user: Identity | null; auth_context: string | null; csrf_token: string; usernames?: string[] };
+export type Auth = { user: Identity | null; auth_context: string | null; csrf_token: string };
 export type SharingState = { share_id: string | null; published: boolean; revision: number; published_at: string | null };
 export type ChallengeStatus = 'active' | 'practice' | 'finished';
 export type CalibrationSnapshot = {

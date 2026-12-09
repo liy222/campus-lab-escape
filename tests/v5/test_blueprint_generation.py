@@ -19,7 +19,8 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 # This import establishes isolated import-time database paths before main.
-from tests.v5.conftest import (Actor, CANARY, assert_error, make_fixture,
+from tests.v5.fixtures_generated import make_fixture, model_object_names
+from tests.v5.conftest import (Actor, CANARY, assert_error,
                               private_game_hash, replay, rid)
 import httpx
 import pytest
@@ -82,10 +83,11 @@ def synthetic_content(bp, alternate=False):
             parameters['extra_digits'] = list('4072')
         if 'extra_devices' in parameters:
             parameters['extra_devices'] = ['device_d', 'device_c', 'device_b', 'device_a']
+    names = model_object_names(bp, {obj.object_id: '校园记录物件' for obj in bp.objects})
     return {'content_version': '1.0.0', 'blueprint_id': bp.blueprint_id,
             'title': '合成校园档案', 'story': '雨后的校园保存着一次活动的记录。',
             'rooms': {key: {'name': '校园活动室', 'description': '桌面摆着整理后的活动材料。'} for key in bp.room_ids},
-            'objects': {obj.object_id: {'name': '校园记录物件', 'description': '请结合公开资料查看。'} for obj in bp.objects},
+            'objects': {obj.object_id: {'name': names[obj.object_id], 'description': '请结合公开资料查看。'} for obj in bp.objects},
             'parameters': parameters}
 
 
@@ -295,7 +297,13 @@ def test_internal_schema_is_reproducible_and_public_contracts_keep_their_roles()
         for rooms, difficulty, *_ in SHAPES:
             content = synthetic_content(blueprints.select_blueprint(rooms, difficulty, seed=seed))
             Draft202012Validator(artifact).validate(content)
-    assert len(json.loads((ROOT / 'contracts/v2/routes.json').read_text())['routes']) == 20
+    from backend.app.api.v5 import router
+    from contracts.v2.build_contracts import build as build_contracts
+    artifact = json.loads((ROOT / 'contracts/v2/routes.json').read_text(encoding='utf-8'))
+    assert build_contracts()['routes.json'] == artifact
+    declared = {(row['method'], row['path']) for row in artifact['routes']}
+    assert declared == {(method, route.path) for route in router.routes for method in route.methods}
+    assert len(artifact['routes']) == len(declared)
     # The sealed classic contract has 13 routes; the earlier QA expectation of 8
     # confused a historical interface count with this unchanged current artifact.
     assert len(json.loads((ROOT / 'contracts/routes.json').read_text())['routes']) == 13
@@ -314,9 +322,7 @@ def test_production_service_adapter_api_admission_witness_save_restore_and_owner
         assert args == (rooms, difficulty) and kwargs == {}
         return selected
     monkeypatch.setattr(current_content, 'select_blueprint', choose)
-    def forbidden_fixture(*args, **kwargs):
-        raise AssertionError('Production generation reached make_fixture')
-    monkeypatch.setattr(generated, 'make_fixture', forbidden_fixture)
+    assert not hasattr(generated, 'make_fixture')
     ledger = BudgetLedger(tmp_path / 'synthetic-production-budget.sqlite')
     sends = []
     def handler(request):

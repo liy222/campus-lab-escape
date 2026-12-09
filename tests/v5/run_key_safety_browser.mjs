@@ -47,7 +47,7 @@ async function startFixture() {
   const probe = net.createServer();
   await new Promise((resolve, reject) => { probe.once('error', reject); probe.listen(8002, '127.0.0.1', () => probe.close(resolve)); });
   tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'campus-experience-key-safety-'));
-  server = spawn('C:/Users/liyh/.conda/envs/1/python.exe', ['-B', '-X', 'utf8', '-m', 'uvicorn', 'tests.v5.experience_fixture_server:app', '--host', '127.0.0.1', '--port', '8002', '--no-access-log'], {
+  server = spawn(process.env.CAMPUS_PYTHON || process.env.PYTHON || 'python', ['-B', '-X', 'utf8', '-m', 'uvicorn', 'tests.v5.experience_fixture_server:app', '--host', '127.0.0.1', '--port', '8002', '--no-access-log'], {
     cwd: root,
     env: {...process.env, SQLITE_PATH: path.join(tempRoot, 'game-v5.sqlite'), GAMEPLAY_VERSION: 'v5', AI_PROVIDER: 'mock', PYTHONDONTWRITEBYTECODE: '1'},
     stdio: 'ignore', windowsHide: true,

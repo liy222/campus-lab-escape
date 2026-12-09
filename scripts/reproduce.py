@@ -175,17 +175,16 @@ def http(url: str, data=None, token=None):
 
 
 def stop(process: subprocess.Popen, ledger: list) -> None:
+    escalated = False
     if process.poll() is None:
-        if os.name == "nt":
-            killer = subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"], capture_output=True)
-            killer_exit = killer.returncode
-        else:
-            process.terminate()
-            killer_exit = None
-        process.wait(timeout=10)
-    else:
-        killer_exit = None
-    ledger.append({"event": "stop", "pid": process.pid, "exit_code": process.returncode, "taskkill_exit_code": killer_exit})
+        process.terminate()
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            escalated = True
+            process.kill()
+            process.wait(timeout=10)
+    ledger.append({"event": "stop", "pid": process.pid, "exit_code": process.returncode, "escalated": escalated})
 
 
 def service_smoke(run: Run, root: Path, database: Path, *, version: str, frontend: bool) -> dict:
@@ -210,13 +209,17 @@ def service_smoke(run: Run, root: Path, database: Path, *, version: str, fronten
         if frontend:
             front_env = dict(env)
             front_env["CAMPUS_BACKEND_URL"] = f"http://127.0.0.1:{backend_port}"
-            command = npm("--prefix", "frontend", "run", "dev", "--", "--host", "127.0.0.1",
-                          "--port", str(frontend_port), "--strictPort")
+            node = shutil.which("node")
+            if node is None:
+                raise ValueError("Node.js is unavailable; ensure node is on PATH")
+            frontend_root = root / "frontend"
+            command = [node, str(frontend_root / "node_modules/vite/bin/vite.js"),
+                       "--host", "127.0.0.1", "--port", str(frontend_port), "--strictPort"]
             stream = (run.output / "v2-frontend.txt").open("w", encoding="utf-8")
             streams.append(stream)
-            child = subprocess.Popen(command, cwd=root, env=front_env, stdout=stream, stderr=subprocess.STDOUT)
+            child = subprocess.Popen(command, cwd=frontend_root, env=front_env, stdout=stream, stderr=subprocess.STDOUT)
             children.append(child)
-            ledger.append({"event": "start", "pid": child.pid, "command": command, "cwd": str(root)})
+            ledger.append({"event": "start", "pid": child.pid, "command": command, "cwd": str(frontend_root)})
             await_health(f"http://127.0.0.1:{frontend_port}/", child, json_response=False)
             status, health = http(f"http://127.0.0.1:{frontend_port}/api/health")
             assert status == 200 and health["status"] == "ok"

@@ -14,6 +14,7 @@ import subprocess
 import sys
 import time
 
+from tests.v5.fixtures_generated import model_object_names
 from tests.v5.conftest import Actor, CANARY, FixtureGenerator, private_game_hash, rid
 import httpx
 import pytest
@@ -72,8 +73,13 @@ def model_content(bp, alternate=False):
         else:
             raw['parameters']['code_symbols'] = list('BDAC')
             raw['parameters']['digit_map'] = dict(zip('ABCD', '8264'))
-    for index, obj in enumerate(bp.objects):
-        raw['objects'][obj.object_id]['name'] = '合成' + {'item': '道具', 'clue': '资料', 'puzzle': '装置'}[obj.kind] + '甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳'[index]
+    labels = {
+        obj.object_id: '合成' + {'item': '道具', 'clue': '资料', 'puzzle': '装置'}[obj.kind]
+        + '甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳'[index]
+        for index, obj in enumerate(bp.objects)
+    }
+    for object_id, name in model_object_names(bp, labels).items():
+        raw['objects'][object_id]['name'] = name
     return raw
 
 
@@ -410,7 +416,7 @@ def test_production_same_instance_API_multimoment_restore_and_process_reopen(cel
         state = response.json()['data']['visible_state']
         assert private_game_hash(db, sid, fields) == game_hash
         assert actor.state(sid)['definition_hash'] == compiled.definition_hash
-    probe = subprocess.run([sys.executable, '-B', '-X', 'utf8', str(EPOCH / 'qa/reopen_probe.py'),
+    probe = subprocess.run([sys.executable, '-B', '-X', 'utf8', str(Path(__file__).with_name('reopen_probe.py')),
         '--db', db.path, '--owner', principal['user_id'], '--session', sid], capture_output=True, timeout=30)
     assert probe.returncode == 0
     reopened = json.loads(probe.stdout)
@@ -455,7 +461,7 @@ def test_old_complete_definitions_preserve_bytes_text_and_hash_without_selection
     assert current['objects'][0]['description'] == draft['rooms'][0]['objects'][0]['description']
     with db.transaction() as c:
         assert c.execute('SELECT definition_json FROM generated_levels WHERE level_id=?', (job['level_id'],)).fetchone()[0] == definition_before
-    probe = subprocess.run([sys.executable, '-B', '-X', 'utf8', str(EPOCH / 'qa/reopen_probe.py'),
+    probe = subprocess.run([sys.executable, '-B', '-X', 'utf8', str(Path(__file__).with_name('reopen_probe.py')),
         '--db', db.path, '--owner', principal['user_id'], '--session', sid], capture_output=True, timeout=30)
     assert probe.returncode == 0
     value = json.loads(probe.stdout)

@@ -2,6 +2,7 @@
 import copy
 import json
 import pytest
+from tests.v5.fixtures_generated import make_fixture
 from pydantic import ValidationError
 from backend.app.domain import generated as g, circuit
 from backend.app.domain.models import RuleError
@@ -9,7 +10,7 @@ from backend.app.domain.models import RuleError
 @pytest.mark.parametrize('rooms',[1,2,3])
 @pytest.mark.parametrize('difficulty',['easy','normal','hard'])
 def test_nine_definitions_actual_domain_witness(rooms,difficulty):
-    compiled=g.compile_level(g.make_fixture(rooms,difficulty),rooms,difficulty)
+    compiled=g.compile_level(make_fixture(rooms,difficulty),rooms,difficulty)
     rules=g.GeneratedRules(compiled); state=rules.initial_state()
     assert len(compiled.draft.puzzles)==min(6,rooms+{'easy':1,'normal':2,'hard':3}[difficulty])
     for action in compiled.witness:
@@ -33,10 +34,10 @@ def test_depth_size_unknown_and_unsafe_fields():
     for _ in range(35): raw=[raw]
     with pytest.raises(ValueError,match='OUTPUT_DEPTH'): g.strict_json(raw)
     with pytest.raises(ValueError,match='OUTPUT_SIZE'): g.strict_json('"'+'x'*65536+'"')
-    draft=g.make_fixture(1,'easy'); draft['answer']='private'
+    draft=make_fixture(1,'easy'); draft['answer']='private'
     with pytest.raises(ValidationError): g.compile_level(draft,1,'easy')
     for text in ['file:///tmp/x','C:\\tmp\\x','javascript:alert(1)','__import__("os")']:
-        draft=g.make_fixture(1,'easy'); draft['story']=text
+        draft=make_fixture(1,'easy'); draft['story']=text
         with pytest.raises(ValueError,match='UNSAFE_TEXT'): g.compile_level(draft,1,'easy')
 
 @pytest.mark.parametrize('mutation,code',[
@@ -45,7 +46,7 @@ def test_depth_size_unknown_and_unsafe_fields():
     ('duplicate','DUPLICATE_ID'),('answer','ANSWER_IN_PROSE'),('depth','DEPENDENCY_DEPTH'),
 ])
 def test_admission_invalid_semantics(mutation,code):
-    draft=g.make_fixture(2,'hard')
+    draft=make_fixture(2,'hard')
     if mutation=='reference': draft['puzzles'][0]['clue_ids']=['missing']
     elif mutation=='slot': draft['rooms'][0]['objects'][1]['slot']=0
     elif mutation=='selflock': draft['rooms'][0]['objects'][1]['locked_by']=['puzzle_0']
@@ -61,11 +62,11 @@ def test_admission_invalid_semantics(mutation,code):
 def test_proof_timeout_is_unknown_not_unsolvable(monkeypatch):
     ticks=iter([0,6])
     monkeypatch.setattr(g.time,'monotonic',lambda:next(ticks,6))
-    with pytest.raises(ValueError,match='PROOF_UNKNOWN'): g.compile_level(g.make_fixture(1,'easy'),1,'easy')
+    with pytest.raises(ValueError,match='PROOF_UNKNOWN'): g.compile_level(make_fixture(1,'easy'),1,'easy')
 
 @pytest.mark.parametrize('recipe',['concat','index','symbol_map'])
 def test_sequence_derivation_all_recipes_real_submission(recipe):
-    draft=g.make_fixture(3,'hard'); p=next(p for p in draft['puzzles'] if p['mechanism']=='sequence')
+    draft=make_fixture(3,'hard'); p=next(p for p in draft['puzzles'] if p['mechanism']=='sequence')
     p['recipe']=recipe
     if recipe=='concat': p['clue_ids']=['fact_source']
     elif recipe=='symbol_map':
@@ -78,7 +79,7 @@ def test_sequence_derivation_all_recipes_real_submission(recipe):
 
 def test_circuit_reciprocal_and_material_gates():
     assert not circuit.connected([0]*9)
-    compiled=g.compile_level(g.make_fixture(3,'hard'),3,'hard'); rules=g.GeneratedRules(compiled); state=rules.initial_state()
+    compiled=g.compile_level(make_fixture(3,'hard'),3,'hard'); rules=g.GeneratedRules(compiled); state=rules.initial_state()
     # A derived correct answer must not bypass material/observation prerequisites.
     with pytest.raises(RuleError,match=''):
         rules.apply_action(state,'submit_code',{'target_id':'puzzle_0','code':compiled.answers['puzzle_0']})

@@ -7,9 +7,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from backend.app.api.v5 import Credentials, SessionRequest, SharedSessionRequest, SharingRequest, GenerationRequest, LogoutRequest, router
+from backend.app.api.v5 import Credentials, SessionRequest, SharedSessionRequest, SharingRequest, GenerationRequest, LogoutRequest, HintRequest, router
 from backend.app.domain.models import ActionRequest, VersionRequest
-from backend.app.domain.graybox_models import HintRequest
 from backend.app.domain.save_models import CreateSaveRequest
 from backend.app.domain.generated import Draft, TOOL_MODELS
 
@@ -68,15 +67,33 @@ def build():
     definitions['ai_turn_data']['properties']['answer']=string(360)
     definitions['ai_turn_data']['properties']['proposal']={'type':'null'}
     definitions['auth_data']=obj({'user':nullable(obj({'user_id':sid,'username':string(24)})),'auth_context':nullable(sid),'csrf_token':string(256)})
-    # Anonymous local login convenience; existing auth response shapes stay valid.
-    definitions['auth_data']['properties']['usernames']=arr({'type':'string','minLength':3,'maxLength':24,'pattern':r'^[a-z0-9_]+$'})
     definitions['job']=obj({'job_id':sid,'status':enum('pending','generating','validating','ready','rejected','failed','unknown'),'room_count':enum(1,2,3),'difficulty':enum('easy','normal','hard'),'created_at':{'type':'number'},'updated_at':{'type':'number'},'level_id':nullable(sid),'error_code':nullable(sid)})
     definitions['level']=obj({'level_id':sid,'title':string(40),'story':string(240),'room_count':enum(1,2,3),'difficulty':enum('easy','normal','hard'),'definition_hash':string(64),'definition_version':const('1.0.0'),'rules_version':const('1.0.0'),'policy_version':enum('0.9.0','1.0.0'),'created_at':stamp})
     # Optional read projection: redaction can expand a 2000-character theme 10x.
     definitions['level']['properties']['theme']=string(20000)
     definitions['sharing_state']=obj({'share_id':nullable(sid),'published':boolean,'revision':n,'published_at':nullable(stamp)})
+    difficulty = enum('easy','normal','hard')
+    def nonempty(limit): return {**string(limit),'minLength':1}
+    calibration_fields = {
+        'calibration_id':nullable(string(200)), 'calibration_version':nonempty(64),
+        'calibrated_difficulty':nullable(difficulty), 'evidence_status':nonempty(64),
+        'calibration_confidence':enum('low','medium','high'), 'sample_window':nonempty(120),
+        'display_label':nonempty(120), 'recorded_at':nullable(stamp),
+    }
+    required_snapshot = ['calibration_version','evidence_status','calibration_confidence','sample_window','display_label']
+    definitions['attempt_calibration_snapshot']=obj(calibration_fields,required_snapshot)
+    definitions['calibration_snapshot']=obj({
+        **calibration_fields,
+        'level_id':sid,'definition_hash':string(64),'definition_hash_unchanged':boolean,
+        'requested_difficulty':difficulty,'observed_difficulty':nullable(difficulty),
+        'threshold_version':nonempty(64),'sample_size':n,'evidence_source_tier':nonempty(64),
+        'calibrated_difficulty_eligible':boolean,'explanation_reasons':arr(string(400)),
+        'structural_profile':nullable({'type':'object'}),'metrics':nullable({'type':'object'}),
+    },required_snapshot+['calibrated_difficulty_eligible'])
+    definitions['level']['properties']['calibration']=ref('calibration_snapshot')
     definitions['challenge']=obj({'attempt_id':sid,'status':enum('active','practice','finished'),'started_at':stamp,
         'finished_at':nullable(stamp),'elapsed_ms':nullable(n),'hint_count':n,'companion_count':n,'is_author':boolean})
+    definitions['challenge']['properties']['calibration_snapshot']=nullable(ref('attempt_calibration_snapshot'))
     definitions['generated_visible_state']['properties'].update(share_id=sid,challenge=ref('challenge'))
     definitions['generated_visible_state']['dependentRequired']={'share_id':['challenge'],'challenge':['share_id']}
     definitions['level']['properties']['sharing']=ref('sharing_state')
@@ -90,6 +107,9 @@ def build():
     definitions['shared_level']=shared
     definitions['leaderboard_entry']=obj({'rank':{'type':'integer','minimum':1},'attempt_id':sid,'username':string(24),
         'is_author':boolean,'elapsed_ms':n,'finished_at':stamp,'hint_count':n,'companion_count':n})
+    definitions['leaderboard_entry']['properties'].update(
+        calibration_version=nonempty(64),calibration_sample_window=nonempty(120),
+        calibration_evidence_status=nonempty(64))
     definitions['session_summary']=obj({'session_id':sid,'mode':enum('classic','generated'),'level_id':string(100),'created_at':stamp,'status':status,'room_id':sid,'revision':n,'clues_found':n,'puzzles_solved':n})
     definitions['session_summary']['properties'].update(share_id=sid,challenge_status=enum('active','practice','finished'))
     def response(name, data): definitions[name]=obj({'ok':const(True),'event_id':sid,'data':data})
@@ -101,6 +121,12 @@ def build():
     response('shared_level_response',obj({'shared_level':ref('shared_level')}))
     response('shared_levels_response',obj({'shared_levels':arr(ref('shared_level')),'page':{'type':'integer','minimum':1},'page_size':const(20),'total':n}))
     response('leaderboard_response',obj({'share_id':sid,'entries':{'type':'array','maxItems':50,'items':ref('leaderboard_entry')},'own_entry':nullable(ref('leaderboard_entry')),'total_players':n}))
+    definitions['leaderboard_response']['properties']['data']['properties'].update(
+        leaderboard_scope=nonempty(64),level_calibration=ref('calibration_snapshot'))
+    response('level_calibration_response',obj({'calibration':obj({
+        'level_id':sid,'definition_hash':string(64),'requested_difficulty':difficulty,
+        'current':ref('calibration_snapshot'),'history':arr(ref('calibration_snapshot')),
+    })}))
     for singular,plural in [('job','jobs'),('level','levels')]:
         response(singular+'_response',obj({singular:ref(singular)})); response(plural+'_response',obj({plural:arr(ref(singular))}))
     definitions['error_response']=obj({'ok':const(False),'event_id':sid,'error':obj({'code':sid,'message':string()}),'visible_state':ref('visible_state')},['ok','event_id','error'])
@@ -110,6 +136,7 @@ def build():
         ('GET','/sessions'):(None,'sessions_response'),('POST','/sessions'):('session_request','session_response'),('GET','/sessions/{sid}/state'):(None,'state_response'),('POST','/sessions/{sid}/actions'):('action_request','action_response'),('POST','/sessions/{sid}/reset'):('version_request','control_response'),
         ('GET','/sessions/{sid}/saves'):(None,'list_saves_response'),('POST','/sessions/{sid}/saves'):('create_save_request','save_slot_response'),('POST','/sessions/{sid}/saves/{save_id}/restore'):('version_request','save_slot_response'),('POST','/sessions/{sid}/saves/{save_id}/delete'):('version_request','delete_save_response'),('POST','/sessions/{sid}/ai/turns'):('hint_request','ai_turn_response'),
         ('GET','/level-generations'):(None,'jobs_response'),('POST','/level-generations'):('generation_request','job_response'),('GET','/level-generations/{job_id}'):(None,'job_response'),('GET','/levels'):(None,'levels_response'),('GET','/levels/{lid}'):(None,'level_response')}
+    pairs[('GET','/levels/{lid}/calibration')]=(None,'level_calibration_response')
     pairs.update({('POST','/levels/{lid}/sharing'):('sharing_request','sharing_response'),
         ('GET','/shared-levels'):(None,'shared_levels_response'),('GET','/shared-levels/{share_id}'):(None,'shared_level_response'),
         ('POST','/shared-levels/{share_id}/sessions'):('shared_session_request','session_response'),

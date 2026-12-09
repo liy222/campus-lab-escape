@@ -15,7 +15,7 @@ if db.name!='game-v5.sqlite' or not db.is_relative_to(Path(tempfile.gettempdir()
     raise RuntimeError('QA browser requires a fresh TEMP game-v5.sqlite')
 os.environ['GAMEPLAY_VERSION']='v5'; os.environ['AI_PROVIDER']='mock'
 from backend.app.main import create_v5_app
-from backend.app.domain.generated import make_fixture
+from tests.v5.fixtures_generated import make_fixture
 
 class SyntheticGenerator:
     async def generate(self, *,theme,room_count,difficulty,api_key,draft_schema):

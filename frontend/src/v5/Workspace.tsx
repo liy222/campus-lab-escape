@@ -30,7 +30,6 @@ export default function Workspace() {
   const client = useRef(new V5Client()).current;
   const [auth, setAuth] = useState<Auth | null>(null), [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [form, setForm] = useState({ username: '', password: '' }), [register, setRegister] = useState(false);
-  const [knownUsernames, setKnownUsernames] = useState<string[]>([]), [selectedUsername, setSelectedUsername] = useState('');
   const [levels, setLevels] = useState<Level[]>([]), [runs, setRuns] = useState<Run[]>([]), [active, setActive] = useState<Run | null>(null);
   const [workspaceView, setWorkspaceView] = useState<'mine' | 'hall' | 'joined'>('mine'), [activeShared, setActiveShared] = useState<SharedLevel | null>(null);
   const [board, setBoard] = useState<{ shareId: string; title: string } | null>(null), [sharingNotice, setSharingNotice] = useState(''), [sharedRefresh, setSharedRefresh] = useState(0);
@@ -45,9 +44,6 @@ export default function Workspace() {
   function receiveAuth(next: Auth) {
     setAuth(next);
     if (!next.user) {
-      const names = (next.usernames ?? []).filter(name => typeof name === 'string' && /^[A-Za-z0-9_]{3,24}$/.test(name));
-      setKnownUsernames(names);
-      setSelectedUsername(previous => names.includes(previous) ? previous : names[0] || '');
       setForm(previous => ({ ...previous, password: '' }));
     }
   }
@@ -191,22 +187,16 @@ export default function Workspace() {
           event.preventDefault();
           void task(async () => {
             try {
-              const username = register ? form.username : selectedUsername;
-              if (!register && (!username || !knownUsernames.includes(username))) throw new ApiError('USERNAME_REQUIRED', '请选择本机已有用户名；还没有账户请先注册。');
               if (!client.auth.csrf_token) receiveAuth(await client.csrf());
               clear();
-              const a = await client.authenticate(register ? 'register' : 'login', username, form.password);
+              const a = await client.authenticate(register ? 'register' : 'login', form.username, form.password);
               setForm({ username: '', password: '' }); receiveAuth(a); channel.current?.postMessage('identitychanged'); await refresh();
             } finally { setForm(previous => ({ ...previous, password: '' })); }
           });
         }}>
-          {register
-            ? <label>用户名（3–24位字母、数字或下划线）<input required autoComplete="username" minLength={3} maxLength={24} pattern="[A-Za-z0-9_]+" title="3–24位字母、数字或下划线" disabled={busy} value={form.username} onChange={event => setForm({ username: event.target.value, password: '' })} /></label>
-            : <><label>已有用户名<select required disabled={busy || knownUsernames.length === 0} value={selectedUsername} onChange={event => { setSelectedUsername(event.target.value); setForm(previous => ({ ...previous, password: '' })); }}>
-              {knownUsernames.length ? knownUsernames.map(username => <option key={username} value={username}>{username}</option>) : <option value="">暂无已有用户名</option>}
-            </select></label><p className="v5-auth-note">{knownUsernames.length ? '这是本机已注册用户。请选择用户名后自行填写密码。' : '本机还没有已注册用户，请先注册本地账户。'}</p></>}
+          <label>用户名（3–24位字母、数字或下划线）<input required autoComplete="username" minLength={3} maxLength={24} pattern="[A-Za-z0-9_]+" title="3–24位字母、数字或下划线" disabled={busy} value={form.username} onChange={event => setForm({ username: event.target.value, password: '' })} /></label>
           <label>密码（12–128位）<input type="password" required minLength={12} maxLength={128} autoComplete={register ? 'new-password' : 'off'} disabled={busy} value={form.password} onChange={event => setForm({ ...form, password: event.target.value })} /></label>
-          <button className="v5-primary" disabled={busy || !register && (!selectedUsername || !knownUsernames.includes(selectedUsername))}>{busy ? '正在处理…' : register ? '注册并进入' : '登录'}</button>
+          <button className="v5-primary" disabled={busy}>{busy ? '正在处理…' : register ? '注册并进入' : '登录'}</button>
         </form>
         <button className="v5-quiet" disabled={busy} onClick={() => { setRegister(!register); setForm({ username: '', password: '' }); setError(''); }}>{register ? '已有账户，返回登录' : '第一次来？注册本地账户'}</button>
       </section>

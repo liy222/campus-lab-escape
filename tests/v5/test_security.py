@@ -38,7 +38,7 @@ def test_all_private_ids_read_write_denied_without_owner_change(actor,system):
 
 @pytest.mark.parametrize('headers,status,code',[
     ({'Origin':'null'},403,'INVALID_ORIGIN'),({'Origin':'https://evil.invalid'},403,'INVALID_ORIGIN'),
-    ({'Host':'localhost:8001'},400,'INVALID_HOST'),({'Forwarded':'host=evil'},400,'FORWARDED_HEADERS_REJECTED'),
+    ({'Host':'unlisted.invalid:8001'},400,'INVALID_HOST'),({'Forwarded':'host=evil'},400,'FORWARDED_HEADERS_REJECTED'),
     ({'X-Forwarded-For':'127.0.0.1'},400,'FORWARDED_HEADERS_REJECTED'),
     ({'X-CSRF-Token':'wrong'},403,'CSRF_FAILED'),({'X-Auth-Context':'wrong'},403,'CSRF_FAILED'),
 ])

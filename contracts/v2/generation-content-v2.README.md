@@ -35,9 +35,9 @@ Host基础说明只读取可信角色、机制、配方、实际引用和合格�
 显式构建与只读检查：
 
 ```powershell
-& 'C:\Users\liyh\.conda\envs\1\python.exe' -B contracts/v2/build_generation_content_v2.py
-& 'C:\Users\liyh\.conda\envs\1\python.exe' -B contracts/v2/build_generation_content_v2.py --check
-& 'C:\Users\liyh\.conda\envs\1\python.exe' -B contracts/v2/build_generation_content.py --check
+python -B contracts/v2/build_generation_content_v2.py
+python -B contracts/v2/build_generation_content_v2.py --check
+python -B contracts/v2/build_generation_content.py --check
 ```
 
 Schema、确定性说明和合成检查不能证明任意AI语义正确。名称、故事、房间氛围仍可能误导，模板也会重复；安全与答案入文案检查继续由原编译器判定。旧真实样本及OPEN finding保留，新合同不追溯修复历史文案，不代表已真实验证质量，无新增付费授权。

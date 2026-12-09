@@ -7,7 +7,7 @@ db = Path(os.environ['SQLITE_PATH']).resolve()
 if db.name != 'game-v5.sqlite' or not db.is_relative_to(Path(tempfile.gettempdir()).resolve()) or not db.parent.name.startswith('campus-experience-') or (db.exists() and os.environ.get('EXPERIENCE_REUSE_TEMP') != '1'):
     raise RuntimeError('Fresh owned TEMP database required')
 os.environ.update(GAMEPLAY_VERSION='v5', AI_PROVIDER='mock')
-from backend.app.domain.generated import make_fixture
+from tests.v5.fixtures_generated import make_fixture
 from backend.app.main import create_v5_app
 
 

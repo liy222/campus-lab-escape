@@ -1,4 +1,5 @@
 // Independent v3.1 manual-route acceptance. Mock provider only; uses an owned DB.
+import { stopOwnedProcess } from '../stop_owned_process.mjs';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -6,7 +7,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -18,7 +19,7 @@ const evidenceRoot = path.join(root, 'evidence/upgrade/v3.1/qa');
 const folder = path.join(evidenceRoot, new Date().toISOString().replace(/[-:.]/g, '') + '-browser');
 fs.mkdirSync(folder, { recursive: true });
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'campus-upgrade-v31-'));
-const python = 'C:\\Users\\liyh\\.conda\\envs\\1\\python.exe';
+const python = process.env.CAMPUS_PYTHON || process.env.PYTHON || 'python';
 const chromePath = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const children = [], checks = [], issues = [], logs = [];
 let browser;
@@ -223,9 +224,8 @@ try {
   assert.notEqual(restored.generation, saved.generation);
   await keyCleared(page);
   // Actual OS backend restart, preserving only this runner-owned database.
-  const stopped = spawnSync('taskkill', ['/PID', String(backend.pid), '/T', '/F'], { encoding: 'utf8', windowsHide: true });
-  assert.equal(stopped.status, 0);
-  if (backend.exitCode === null && backend.signalCode === null) await new Promise(resolve => backend.once('exit', resolve));
+  const stopStatus = await stopOwnedProcess(backend);
+  assert.equal(stopStatus, 0);
   start('backend-restarted', python, backendArgs, backendEnv);
   await ready(`${backendURL}/api/health`);
   await keyInput(page);
@@ -303,8 +303,8 @@ try {
 } finally {
   await browser?.close();
   for (const child of children) if (child.pid && child.exitCode === null && child.signalCode === null) {
-    const stopped = spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { encoding: 'utf8', windowsHide: true });
-    checks.push({ stage: 'stop-owned-process-tree', pid: child.pid, exit_code: stopped.status });
+    const stopStatus = await stopOwnedProcess(child);
+    checks.push({ stage: 'stop-owned-process-tree', pid: child.pid, exit_code: stopStatus });
   }
   try {
     const resolved = fs.realpathSync(temp), tempRoot = fs.realpathSync(os.tmpdir());

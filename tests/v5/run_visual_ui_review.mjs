@@ -64,8 +64,8 @@ async function create(rooms, difficulty, theme) {
 }
 function witness(rooms, difficulty) {
   // Answers belong exclusively to the deterministic synthetic fixture; kept in memory.
-  const code = `import json; from backend.app.domain.generated import make_fixture,compile_level; print(json.dumps(compile_level(make_fixture(${rooms},'${difficulty}'),${rooms},'${difficulty}').witness))`;
-  return JSON.parse(execFileSync('C:/Users/liyh/.conda/envs/1/python.exe', ['-B', '-X', 'utf8', '-c', code], { cwd: root, encoding: 'utf8', windowsHide: true, timeout: 30000 }));
+  const code = `import json; from backend.app.domain.generated import compile_level; from tests.v5.fixtures_generated import make_fixture; print(json.dumps(compile_level(make_fixture(${rooms},'${difficulty}'),${rooms},'${difficulty}').witness))`;
+  return JSON.parse(execFileSync(process.env.CAMPUS_PYTHON || process.env.PYTHON || 'python', ['-B', '-X', 'utf8', '-c', code], { cwd: root, encoding: 'utf8', windowsHide: true, timeout: 30000 }));
 }
 async function replay(steps) {
   for (const step of steps) {
@@ -135,7 +135,7 @@ try {
   const require = createRequire(path.join(root, 'frontend/package.json'));
   const { chromium } = require('@playwright/test');
   temp = await fs.mkdtemp(path.join(os.tmpdir(), 'campus-visual-review-'));
-  server = spawn('C:/Users/liyh/.conda/envs/1/python.exe', ['-B', '-X', 'utf8', '-m', 'uvicorn', 'tests.v5.visual_ui_fixture_server:app', '--host', '127.0.0.1', '--port', '8002', '--no-access-log'], { cwd: root, env: { ...process.env, SQLITE_PATH: path.join(temp, 'game-v5.sqlite'), GAMEPLAY_VERSION: 'v5', AI_PROVIDER: 'mock' }, stdio: 'ignore', windowsHide: true });
+  server = spawn(process.env.CAMPUS_PYTHON || process.env.PYTHON || 'python', ['-B', '-X', 'utf8', '-m', 'uvicorn', 'tests.v5.visual_ui_fixture_server:app', '--host', '127.0.0.1', '--port', '8002', '--no-access-log'], { cwd: root, env: { ...process.env, SQLITE_PATH: path.join(temp, 'game-v5.sqlite'), GAMEPLAY_VERSION: 'v5', AI_PROVIDER: 'mock' }, stdio: 'ignore', windowsHide: true });
   server.on('error', () => {});
   let ready = false;
   for (let i = 0; i < 100 && !ready; i++) {

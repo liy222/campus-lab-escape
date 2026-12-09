@@ -11,6 +11,8 @@ import copy
 import hashlib
 import json
 import os
+from contextlib import ExitStack
+from itertools import count
 from pathlib import Path
 import re
 from types import SimpleNamespace
@@ -21,15 +23,19 @@ import pytest
 from backend.app.domain.difficulty_calibration import (
     CALIBRATION_ALGORITHM_VERSION,
     THRESHOLD_VERSION,
+    ObjectRuleCheck,
+    SemanticAuditSubject,
     aggregate_cohorts,
     audit_level_semantics,
     calibrate_level,
     calibrate_room_group,
     extract_structural_profile,
     protocol_spec,
+    summarize_attempt_rows,
 )
 from scripts.run_difficulty_holdout_eval import build_full_report
-from .conftest import Actor, FixtureGenerator, compile_level, make_fixture, rid
+from .conftest import Actor, FixtureGenerator, compile_level, private_game_hash, rid
+from tests.v5.fixtures_generated import make_fixture
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_FIXTURES_DIR = REPO_ROOT / "tests" / "v5" / "fixtures" / "peer_challenge_20261204"
@@ -155,13 +161,36 @@ def test_ch01_ac02_structural_proxy_not_sufficient_and_4puzzle_boundary(peer_pac
     assert cal["definition_hash_unchanged"] is True
 
 
+def _adapt_peer_fixture_to_subject(fixture):
+    objects = tuple(
+        ObjectRuleCheck(
+            object_id, fixture.get("object_names", {}).get(object_id, object_id), description,
+            required_for_completion=(
+                "key" in object_id and fixture.get("actual_rules", {}).get("key_required_for_door", False)
+            ),
+        )
+        for object_id, description in fixture.get("descriptions", {}).items()
+    )
+    operations = fixture.get("missing_story_operation")
+    hint = fixture.get("hint_target")
+    tools = fixture.get("generated_tools_available")
+    return SemanticAuditSubject(
+        story=fixture.get("story", ""),
+        objects=objects,
+        visible_object_names=tuple(fixture.get("visible_object_names", ())),
+        hint_targets=(hint,) if hint else (),
+        unimplemented_story_operations=(operations,) if operations else (),
+        **({"available_tools": frozenset(tools)} if tools is not None else {}),
+    )
+
+
 def test_ch01_ac03_and_bb02_ambiguity_and_semantic_mismatch_are_defects(peer_pack):
     """CH01-AC03 & BB-02: missing story operations, misleading prose, hidden hint targets -> defect, never healthy hard."""
     ambig_level = copy.deepcopy(peer_pack.json["level-ambiguous-hard.json"])
     ambig_before = copy.deepcopy(ambig_level)
     ambig_tel = peer_pack.json["telemetry-hard-ambiguous.json"]
 
-    audit = audit_level_semantics(ambig_level, telemetry=ambig_tel)
+    audit = audit_level_semantics(_adapt_peer_fixture_to_subject(ambig_level), telemetry=ambig_tel)
     assert audit["healthy"] is False
     assert audit["health_status"] == "content_or_hint_defect"
     assert audit["can_classify_as_healthy_hard"] is False
@@ -185,7 +214,7 @@ def test_ch01_ac03_and_bb02_ambiguity_and_semantic_mismatch_are_defects(peer_pac
 
     mismatch_level = copy.deepcopy(peer_pack.json["level-semantic-mismatch.json"])
     mismatch_before = copy.deepcopy(mismatch_level)
-    mismatch_audit = audit_level_semantics(mismatch_level)
+    mismatch_audit = audit_level_semantics(_adapt_peer_fixture_to_subject(mismatch_level))
     assert mismatch_audit["healthy"] is False
     assert mismatch_audit["health_status"] == "content_or_hint_defect"
     assert any(f["code"] == "object_prose_conflicts_with_rule" for f in mismatch_audit["findings"])
@@ -242,7 +271,12 @@ def test_ch01_ac06_low_confidence_and_mismatch_explicit_uncalibrated(peer_pack):
     cal = calibrate_level(
         requested_difficulty=fixture["requested_difficulty"],
         structural_profile=fixture,
-        telemetry=fixture,
+        telemetry={
+            "sample_size": fixture["sample_size"],
+            "median_first_clear_seconds": fixture["observed_median_first_clear_seconds"],
+            "unaided_first_clear_rate": fixture["observed_unaided_first_clear_rate"],
+            "any_hint_rate": fixture["observed_any_hint_rate"],
+        },
         evidence_source_tier="synthetic_fixture",
     )
     assert cal["requested_difficulty"] == "hard"
@@ -342,8 +376,8 @@ def test_ch01_ac05_and_bb04_persistence_recalibration_reload_and_saves(tmp_path,
         author.client.close()
 
 
-def test_dq01_real_9cell_matrix_and_independent_holdout():
-    """DQ-01 & BB-01: real 9-cell V5 blueprint matrix + frozen-threshold independent synthetic holdout."""
+def test_dq01_real_9cell_matrix_and_deterministic_algorithm_cases():
+    """DQ-01 & BB-01: real 9-cell V5 blueprint matrix + deterministic calibration cases."""
     report = build_full_report()
     matrix = report["real_blueprint_matrix"]
     assert len(matrix) == 9
@@ -356,9 +390,10 @@ def test_dq01_real_9cell_matrix_and_independent_holdout():
     assert by_cell[(2, "normal")]["structural_predicted_difficulty"] == "normal"
     assert by_cell[(3, "easy")]["structural_predicted_difficulty"] == "easy"
 
-    # Independent synthetic holdout must meet pre-registered target and flag drift honestly.
-    ho = report["synthetic_holdout"]
-    assert ho["total_holdout_cases"] == 18
+    # Preserve the deterministic checks for tier agreement and excessive drift.
+    ho = report["deterministic_algorithm_cases"]
+    assert ho["total_cases"] == 18
+    assert ho["statistical_validity"] == "none_deterministic_algorithm_check_only"
     assert ho["target_met"] is True
     assert ho["within_one_tier_rate"] >= protocol_spec()["holdout_target_within_one_tier_rate"]
     assert ho["flagged_over_one_tier_drift_count"] == 1
@@ -463,6 +498,183 @@ def test_dq02_live_recalibration_during_active_shared_challenge(tmp_path, monkey
     finally:
         for actor in (author, player_a, player_b):
             actor.client.close()
+
+
+def test_live_attempt_summary_uses_terminal_start_order_and_disjoint_cohorts():
+    def attempt(aid, user, *, status="finished", elapsed=1500, hints=None, companions=None):
+        return {
+            "attempt_id": aid, "user_id": user, "started_ms": 1000,
+            "status": status, "elapsed_ms": elapsed, "hint_count": hints,
+            "companion_count": companions, "settlement_rating": "S",
+        }
+
+    rows = [
+        attempt("f", "first"),
+        attempt("e", "assisted"),
+        attempt("d", "author", hints=1),
+        attempt("c", "assisted", companions=1),
+        attempt("b", "another"),
+        attempt("a", "first", status="practice", elapsed=None),
+    ]
+    report = summarize_attempt_rows(rows, author_id="author")
+    cohorts = report["cohorts"]
+    assert [cohorts[key]["records"] for key in (
+        "first_time_non_author_unaided", "assisted", "repeat", "author",
+    )] == [2, 1, 2, 1]
+    summary = report["unaided_first_clear_summary"]
+    assert summary["sample_size"] == 2
+    assert summary["unaided_first_clear_rate"] == summary["abandon_rate"] == 0.5
+    assert summary["median_first_clear_seconds"] == 1.5
+    assert report["settlement_rating_ignored"] is True
+
+
+def test_live_calibration_refreshes_on_finish_and_before_new_attempt(tmp_path):
+    from backend.app.main import create_v5_app
+
+    compiled = compile_level(make_fixture(1, "easy"), 1, "easy")
+    generator = FixtureGenerator()
+    generator.output = compiled.draft.model_dump()
+    app = create_v5_app(tmp_path / "game-v5.sqlite", generation_service=generator)
+    author = Actor(app).authenticate("live_author")
+    finisher = Actor(app).authenticate("live_finisher")
+    restarter = Actor(app).authenticate("live_restarter")
+    try:
+        lid = author.generate(1, "easy")["level_id"]
+        share = author.post(f"/levels/{lid}/sharing", {"published": True, "revision": 0}).json()["data"]["sharing"]
+        endpoint = f'/shared-levels/{share["share_id"]}/sessions'
+        state = finisher.post(endpoint, {"request_id": rid()}).json()["data"]["visible_state"]
+        for step in compiled.witness:
+            state = finisher.action(state, step["tool"], step["arguments"]).json()["data"]["visible_state"]
+        assert state["challenge"]["calibration_snapshot"]["calibration_version"] == "0.0.0-rule"
+        joined = restarter.post(endpoint, {"request_id": rid()}).json()["data"]["visible_state"]
+        assert joined["challenge"]["calibration_snapshot"]["calibration_version"] == "live-1"
+        reset_url = f'/sessions/{joined["session_id"]}/reset'
+        reset = restarter.post(reset_url, restarter.versioned(joined)).json()["data"]["visible_state"]
+        assert reset["challenge"]["calibration_snapshot"]["calibration_version"] == "live-2"
+        restarter.post(reset_url, restarter.versioned(reset))
+        history = author.get(f"/levels/{lid}/calibration").json()["data"]["calibration"]["history"]
+        assert [(row["calibration_version"], row["sample_size"]) for row in history] == [
+            ("live-1", 1), ("live-2", 2),
+        ]
+        assert all(row["definition_hash"] == compiled.definition_hash for row in history)
+    finally:
+        for actor in (author, finisher, restarter):
+            actor.client.close()
+
+
+def test_production_live_shared_finish_writes_calibration(tmp_path, monkeypatch):
+    from backend.app.main import create_v5_app
+    from backend.app.storage import sharing
+    from .test_sharing import action, finish, join, publication, save
+
+    clock = count(1_800_000_000_000, 1000)
+    monkeypatch.setattr(sharing, "now_ms", lambda: next(clock))
+    compiled = compile_level(make_fixture(1, "easy"), 1, "easy")
+    generator = FixtureGenerator()
+    generator.output = compiled.draft.model_dump()
+    app = create_v5_app(tmp_path / "game-v5.sqlite", generation_service=generator)
+    db = app.state.v5_database
+
+    with ExitStack() as actors:
+        addresses = count(1)
+
+        def account(name):
+            # Model distinct client addresses while leaving the registration limit active.
+            player = Actor(app, client=(f"192.0.2.{next(addresses)}", 50000))
+            actors.callback(player.client.close)
+            return player.authenticate(name)
+
+        author = account("cal_live_author")
+        lid = author.generate(1, "easy")["level_id"]
+        share = publication(author, lid)["share_id"]
+
+        def current():
+            return author.get(f"/levels/{lid}/calibration").json()["data"]["calibration"]["current"]
+
+        author_state = finish(author, join(author, share), compiled)
+        assert author_state["challenge"]["is_author"] and current()["sample_size"] == 0
+        assisted = account("cal_live_assisted")
+        state = join(assisted, share)
+        response = assisted.post(f'/sessions/{state["session_id"]}/ai/turns',
+                                 assisted.versioned(state, message="请给公开方向", hint_level=1))
+        assert response.status_code == 200
+        state = finish(assisted, response.json()["data"]["visible_state"], compiled)
+        assert state["challenge"]["hint_count"] == 1 and current()["sample_size"] == 0
+
+        first = account("cal_live_first")
+        early = join(first, share)
+        sid = early["session_id"]
+        initial_challenge = early["challenge"]
+        partial = action(first, early, compiled.witness[0])
+        save_id, partial = save(first, partial)
+        principal = first.auth["user"]
+        fields = db.owned(principal, sid).rules.game_fields
+        saved_game = private_game_hash(db, sid, fields)
+        with db.transaction() as connection:
+            stored_save = tuple(connection.execute(
+                "SELECT snapshot_json,metadata_json FROM save_slots WHERE save_id=?", (save_id,),
+            ).fetchone())
+
+        won = finish(first, partial, compiled, compiled.witness[1:])
+        assert won["challenge"]["calibration_snapshot"] == initial_challenge["calibration_snapshot"]
+        insufficient = current()
+        assert insufficient["sample_size"] == 1
+        assert insufficient["evidence_status"] == "insufficient_human_samples"
+        assert insufficient["calibrated_difficulty"] is None
+        assert insufficient["calibrated_difficulty_eligible"] is False
+
+        reset = first.post(f"/sessions/{sid}/reset", first.versioned(won))
+        assert reset.status_code == 200
+        repeated = finish(first, reset.json()["data"]["visible_state"], compiled)
+        assert repeated["challenge"]["attempt_id"] != initial_challenge["attempt_id"]
+        assert current() == insufficient
+
+        for number in range(2, 11):
+            player = account(f"cal_live_{number}")
+            finish(player, join(player, share), compiled)
+            snapshot = current()
+            assert snapshot["sample_size"] == number
+            if number < 10:
+                assert snapshot["evidence_status"] == "insufficient_human_samples"
+                assert snapshot["calibrated_difficulty"] is None
+                assert snapshot["calibrated_difficulty_eligible"] is False
+
+        assert snapshot["evidence_status"] == "calibrated"
+        assert snapshot["calibrated_difficulty"] == "easy"
+        assert snapshot["calibrated_difficulty_eligible"] is True
+        assert snapshot["calibration_confidence"] == "medium"
+
+        restored = first.post(f"/sessions/{sid}/saves/{save_id}/restore", first.versioned(repeated))
+        assert restored.status_code == 200
+        assert restored.json()["data"]["visible_state"]["status"] == "playing"
+        assert private_game_hash(db, sid, fields) == saved_game
+        with db.transaction() as connection:
+            assert tuple(connection.execute(
+                "SELECT snapshot_json,metadata_json FROM save_slots WHERE save_id=?", (save_id,),
+            ).fetchone()) == stored_save
+            payload = json.loads(connection.execute(
+                "SELECT payload_json FROM level_calibrations WHERE calibration_id=?",
+                (snapshot["calibration_id"],),
+            ).fetchone()[0])
+            cohorts = payload["cohort_summary"]["cohorts"]
+            assert {key: cohorts[key]["records"] for key in ("author", "assisted", "repeat")} == {
+                "author": 1, "assisted": 1, "repeat": 1,
+            }
+            early_snapshot = connection.execute(
+                "SELECT calibration_version,sample_window FROM challenge_attempt_calibrations WHERE attempt_id=?",
+                (initial_challenge["attempt_id"],),
+            ).fetchone()
+            assert tuple(early_snapshot) == (
+                initial_challenge["calibration_snapshot"]["calibration_version"],
+                initial_challenge["calibration_snapshot"]["sample_window"],
+            )
+
+        board = first.get(f"/shared-levels/{share}/leaderboard").json()["data"]
+        assert board["level_calibration"] == snapshot
+        level = author.get(f"/levels/{lid}").json()["data"]["level"]
+        assert level["definition_hash"] == compiled.definition_hash
+        assert level["difficulty"] == "easy"
+        assert len(generator.calls) == 1
 
 
 def test_appendix_launcher_portability_and_ui_difficulty_semantics():

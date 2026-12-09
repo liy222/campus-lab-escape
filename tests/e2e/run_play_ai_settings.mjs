@@ -1,4 +1,5 @@
 // Independent focused browser acceptance. Explicitly synthetic credentials only.
+import { stopOwnedProcess } from '../stop_owned_process.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -14,7 +15,7 @@ assert(candidate, 'Main SOURCE STOP candidate required');
 const folder = path.join(root, 'evidence/qa/play-ai-settings-20261006', 'browser-' + new Date().toISOString().replace(/[-:.]/g, ''));
 fs.mkdirSync(folder, { recursive: true });
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'play-ai-browser-qa-'));
-const python = 'C:\\Users\\liyh\\.conda\\envs\\1\\python.exe';
+const python = process.env.CAMPUS_PYTHON || process.env.PYTHON || 'python';
 const backendURL = 'http://127.0.0.1:18146', frontendURL = 'http://127.0.0.1:15146';
 const key = 'SYNTHETIC_BROWSER_QA_NOT_A_REAL_API_KEY';
 const children = [], checks = [], issues = [], requests = [];
@@ -152,7 +153,7 @@ try {
 } catch (error) { issues.push(error.message); }
 finally {
   if (browser) await browser.close();
-  for (const child of children) if (child.pid) spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
+  for (const child of children) if (child.pid) await stopOwnedProcess(child);
   const resolved = fs.realpathSync(temp), tempRoot = fs.realpathSync(os.tmpdir());
   assert.equal(path.dirname(resolved).toLowerCase(), tempRoot.toLowerCase()); assert(path.basename(resolved).startsWith('play-ai-browser-qa-'));
   fs.rmSync(resolved, { recursive: true });

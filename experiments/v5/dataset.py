@@ -1,7 +1,7 @@
 """Deterministic inputs for the preregistered v5 admission comparison."""
 import copy
 import json
-from backend.app.domain.generated import make_fixture
+from tests.v5.fixtures_generated import make_fixture
 
 def case(identifier,category,raw,rooms=1,difficulty='easy',expected='reject',**extra):
     return {'case_id':identifier,'category':category,'raw':raw,'room_count':rooms,'difficulty':difficulty,'expected_full':expected,**extra}

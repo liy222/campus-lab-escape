@@ -14,7 +14,7 @@ import urllib.error
 import urllib.request
 import webbrowser
 
-from scripts.dev import ROOT, npm_command, port_number
+from scripts.dev import ROOT, port_number, terminate, vite_command
 
 DEFAULT_BACKEND_PORT = 8001
 DEFAULT_FRONTEND_PORT = 5174
@@ -89,25 +89,6 @@ def database_path(value: str | None, *, dev: bool) -> Path:
     return path
 
 
-def stop_child(process: subprocess.Popen[bytes]) -> None:
-    if process.poll() is not None:
-        return
-    if os.name == "nt":
-        subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
-    else:
-        import signal
-        try:
-            os.killpg(process.pid, signal.SIGTERM)
-        except ProcessLookupError:
-            pass
-    try:
-        process.wait(timeout=5)
-    except subprocess.TimeoutExpired:
-        process.kill()
-        process.wait(timeout=5)
-
-
 def wait_healthy(processes: list[subprocess.Popen[bytes]], urls: list[str], timeout: float) -> None:
     pending = set(urls)
     deadline = time.monotonic() + timeout
@@ -166,10 +147,8 @@ def main() -> int:
         urls = [backend_url + "/health"]
         page = backend_url + "/" if not args.dev else f"http://127.0.0.1:{args.frontend_port}/"
         if args.dev:
-            vite_command = npm_command("--prefix", "frontend", "run", "dev", "--", "--host", "127.0.0.1",
-                                       "--port", str(args.frontend_port), "--strictPort")
             vite_env = frontend_environment(os.environ.copy(), backend_url)
-            children.append(subprocess.Popen(vite_command, cwd=ROOT, env=vite_env, **options))
+            children.append(subprocess.Popen(vite_command(args.frontend_port), cwd=ROOT / 'frontend', env=vite_env, **options))
             urls.append(page)
         wait_healthy(children, urls, args.startup_timeout)
         print(f"V5 ready: {page}\nBackend health: {urls[0]}\nPress Ctrl+C to stop services started by this launcher.", flush=True)
@@ -190,7 +169,7 @@ def main() -> int:
         return 1
     finally:
         for child in reversed(children):
-            stop_child(child)
+            terminate(child)
 
 
 if __name__ == "__main__":

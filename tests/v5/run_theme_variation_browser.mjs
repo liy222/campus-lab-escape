@@ -284,7 +284,7 @@ async function browserAudit(newAssets, packs, probe) {
   await new Promise((resolve, reject) => { port.once('error', reject); port.listen(8002, '127.0.0.1', () => port.close(resolve)); });
   browserTemp = await fs.mkdtemp(path.join(os.tmpdir(), 'campus-visual-theme-variation-'));
   const db = path.join(browserTemp, 'game-v5.sqlite');
-  server = spawn('C:/Users/liyh/.conda/envs/1/python.exe', ['-B', '-X', 'utf8', '-m', 'uvicorn', 'tests.v5.theme_variation_fixture_server:app', '--host', '127.0.0.1', '--port', '8002', '--no-access-log'], {cwd: root, env: {...process.env, SQLITE_PATH: db, GAMEPLAY_VERSION: 'v5', AI_PROVIDER: 'mock', PYTHONDONTWRITEBYTECODE: '1'}, stdio: 'ignore', windowsHide: true});
+  server = spawn(process.env.CAMPUS_PYTHON || process.env.PYTHON || 'python', ['-B', '-X', 'utf8', '-m', 'uvicorn', 'tests.v5.theme_variation_fixture_server:app', '--host', '127.0.0.1', '--port', '8002', '--no-access-log'], {cwd: root, env: {...process.env, SQLITE_PATH: db, GAMEPLAY_VERSION: 'v5', AI_PROVIDER: 'mock', PYTHONDONTWRITEBYTECODE: '1'}, stdio: 'ignore', windowsHide: true});
   let ready = false;
   for (let i = 0; i < 100 && !ready; i++) {
     ready = await new Promise(resolve => { const req = http.get({hostname: '127.0.0.1', port: 8002, path: '/health', headers: {host: '127.0.0.1:8001'}}, res => {res.resume(); resolve(res.statusCode === 200);}); req.on('error', () => resolve(false)); req.setTimeout(700, () => req.destroy()); });

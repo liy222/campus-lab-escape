@@ -8,7 +8,8 @@ import time
 from pathlib import Path
 import httpx
 import pytest
-from .conftest import Actor, CANARY, rid, assert_error, make_fixture
+from .conftest import Actor, CANARY, rid, assert_error
+from tests.v5.fixtures_generated import make_fixture
 from backend.app.ai.v5 import GenerationService, CompanionService, ServiceError
 from backend.app.ai.provider import DeepSeekProvider, DeepSeekConfig, CallLimits, GenerationLimits, V5CompanionLimits, ProviderError
 from backend.app.ai.budget import BudgetLedger

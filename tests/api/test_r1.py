@@ -6,6 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 import uuid
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator, FormatChecker
@@ -46,8 +47,10 @@ def sanitize(value):
 class HTTPFixture(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix='campus-qa-r1-')
-        os.environ['AI_PROVIDER'] = 'mock'
-        os.environ['SQLITE_PATH'] = str(Path(self.temp.name) / 'default.sqlite')
+        self.enterContext(patch.dict(os.environ, {
+            'AI_PROVIDER': 'mock', 'GAMEPLAY_VERSION': 'legacy',
+            'SQLITE_PATH': str(Path(self.temp.name) / 'default.sqlite'),
+        }))
         from backend.app.main import create_app
         self.client = TestClient(create_app(sqlite_path=Path(self.temp.name) / 'test.sqlite'), raise_server_exceptions=False)
         self.client.__enter__()

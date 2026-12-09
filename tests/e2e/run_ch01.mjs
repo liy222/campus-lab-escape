@@ -1,11 +1,12 @@
 // T18 independent real browser interactions. Only deterministic mock AI.
+import { stopOwnedProcess } from '../stop_owned_process.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {createRequire} from 'node:module';
-import {spawn, spawnSync} from 'node:child_process';
+import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const requireFrontend = createRequire(path.join(root,'frontend/package.json'));
@@ -16,7 +17,7 @@ const folder = path.join(root,'evidence/qa','T30-'+new Date().toISOString().repl
 fs.mkdirSync(folder,{recursive:true});
 const temp = fs.mkdtempSync(path.join(os.tmpdir(),'campus-qa-CH01-browser-'));
 const checks=[], issues=[], children=[], logs=[];
-const python='C:\\Users\\liyh\\.conda\\envs\\1\\python.exe';
+const python=process.env.CAMPUS_PYTHON || process.env.PYTHON || 'python';
 const backendPort=18130, frontendPort=15130;
 const backendURL=`http://127.0.0.1:${backendPort}`, frontendURL=`http://127.0.0.1:${frontendPort}`;
 const browsers=[['chrome','C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'],['edge','C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe']].filter(([name,executable])=>fs.existsSync(executable));
@@ -157,7 +158,7 @@ try{
   scan(path.join(root,'frontend/dist'));checks.push({stage:'A18-targeted-built-scan',files:built,passed:true});
 }catch(error){issues.push({stage:'runner',error:error.message});}
 finally{
-  for(const child of children)if(child.pid){const r=spawnSync('taskkill',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,encoding:'utf8'});checks.push({stage:'stop-owned-child',pid:child.pid,exit_code:r.status});}
+  for(const child of children)if(child.pid){const stopStatus=await stopOwnedProcess(child);checks.push({stage:'stop-owned-child',pid:child.pid,exit_code:stopStatus});}
   const resolved=fs.realpathSync(temp), tempRoot=fs.realpathSync(os.tmpdir());
   assert.equal(path.dirname(resolved).toLowerCase(),tempRoot.toLowerCase());assert(path.basename(resolved).startsWith('campus-qa-CH01-browser-'));assert.equal(path.resolve(temp).toLowerCase(),resolved.toLowerCase());
   fs.rmSync(resolved,{recursive:true});

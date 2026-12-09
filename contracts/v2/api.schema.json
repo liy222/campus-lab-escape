@@ -8101,15 +8101,6 @@
         "csrf_token": {
           "type": "string",
           "maxLength": 256
-        },
-        "usernames": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 3,
-            "maxLength": 24,
-            "pattern": "^[a-z0-9_]+$"
-          }
         }
       },
       "required": [
@@ -8253,11 +8244,11 @@
           "type": "string",
           "maxLength": 20000
         },
-        "sharing": {
-          "$ref": "#/$defs/sharing_state"
-        },
         "calibration": {
           "$ref": "#/$defs/calibration_snapshot"
+        },
+        "sharing": {
+          "$ref": "#/$defs/sharing_state"
         }
       },
       "required": [
@@ -8315,6 +8306,237 @@
         "published",
         "revision",
         "published_at"
+      ],
+      "additionalProperties": false
+    },
+    "attempt_calibration_snapshot": {
+      "type": "object",
+      "properties": {
+        "calibration_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "calibration_version": {
+          "type": "string",
+          "maxLength": 64,
+          "minLength": 1
+        },
+        "calibrated_difficulty": {
+          "anyOf": [
+            {
+              "enum": [
+                "easy",
+                "normal",
+                "hard"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence_status": {
+          "type": "string",
+          "maxLength": 64,
+          "minLength": 1
+        },
+        "calibration_confidence": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        "sample_window": {
+          "type": "string",
+          "maxLength": 120,
+          "minLength": 1
+        },
+        "display_label": {
+          "type": "string",
+          "maxLength": 120,
+          "minLength": 1
+        },
+        "recorded_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "calibration_version",
+        "evidence_status",
+        "calibration_confidence",
+        "sample_window",
+        "display_label"
+      ],
+      "additionalProperties": false
+    },
+    "calibration_snapshot": {
+      "type": "object",
+      "properties": {
+        "calibration_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "calibration_version": {
+          "type": "string",
+          "maxLength": 64,
+          "minLength": 1
+        },
+        "calibrated_difficulty": {
+          "anyOf": [
+            {
+              "enum": [
+                "easy",
+                "normal",
+                "hard"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence_status": {
+          "type": "string",
+          "maxLength": 64,
+          "minLength": 1
+        },
+        "calibration_confidence": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        "sample_window": {
+          "type": "string",
+          "maxLength": 120,
+          "minLength": 1
+        },
+        "display_label": {
+          "type": "string",
+          "maxLength": 120,
+          "minLength": 1
+        },
+        "recorded_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "level_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "definition_hash": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "definition_hash_unchanged": {
+          "type": "boolean"
+        },
+        "requested_difficulty": {
+          "enum": [
+            "easy",
+            "normal",
+            "hard"
+          ]
+        },
+        "observed_difficulty": {
+          "anyOf": [
+            {
+              "enum": [
+                "easy",
+                "normal",
+                "hard"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "threshold_version": {
+          "type": "string",
+          "maxLength": 64,
+          "minLength": 1
+        },
+        "sample_size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "evidence_source_tier": {
+          "type": "string",
+          "maxLength": 64,
+          "minLength": 1
+        },
+        "calibrated_difficulty_eligible": {
+          "type": "boolean"
+        },
+        "explanation_reasons": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 400
+          }
+        },
+        "structural_profile": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "metrics": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "calibration_version",
+        "evidence_status",
+        "calibration_confidence",
+        "sample_window",
+        "display_label",
+        "calibrated_difficulty_eligible"
       ],
       "additionalProperties": false
     },
@@ -8449,6 +8671,9 @@
           "type": "string",
           "maxLength": 20000
         },
+        "calibration": {
+          "$ref": "#/$defs/calibration_snapshot"
+        },
         "share_id": {
           "type": "string",
           "minLength": 1,
@@ -8512,9 +8737,6 @@
               "type": "null"
             }
           ]
-        },
-        "calibration": {
-          "$ref": "#/$defs/calibration_snapshot"
         }
       },
       "required": [
@@ -8578,18 +8800,18 @@
         },
         "calibration_version": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 64
+          "maxLength": 64,
+          "minLength": 1
         },
         "calibration_sample_window": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 120
+          "maxLength": 120,
+          "minLength": 1
         },
         "calibration_evidence_status": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 64
+          "maxLength": 64,
+          "minLength": 1
         }
       },
       "required": [
@@ -8995,8 +9217,8 @@
             },
             "leaderboard_scope": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 64
+              "maxLength": 64,
+              "minLength": 1
             },
             "level_calibration": {
               "$ref": "#/$defs/calibration_snapshot"
@@ -9007,6 +9229,74 @@
             "entries",
             "own_entry",
             "total_players"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "ok",
+        "event_id",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "level_calibration_response": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "const": true
+        },
+        "event_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "calibration": {
+              "type": "object",
+              "properties": {
+                "level_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[A-Za-z0-9_-]+$"
+                },
+                "definition_hash": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "requested_difficulty": {
+                  "enum": [
+                    "easy",
+                    "normal",
+                    "hard"
+                  ]
+                },
+                "current": {
+                  "$ref": "#/$defs/calibration_snapshot"
+                },
+                "history": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/calibration_snapshot"
+                  }
+                }
+              },
+              "required": [
+                "level_id",
+                "definition_hash",
+                "requested_difficulty",
+                "current",
+                "history"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "calibration"
           ],
           "additionalProperties": false
         }
@@ -9141,303 +9431,6 @@
           },
           "required": [
             "levels"
-          ],
-          "additionalProperties": false
-        }
-      },
-      "required": [
-        "ok",
-        "event_id",
-        "data"
-      ],
-      "additionalProperties": false
-    },
-    "calibration_snapshot": {
-      "type": "object",
-      "properties": {
-        "calibration_id": {
-          "anyOf": [
-            {
-              "type": "string",
-              "maxLength": 200
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "level_id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 100
-        },
-        "definition_hash": {
-          "type": "string",
-          "maxLength": 64
-        },
-        "definition_hash_unchanged": {
-          "type": "boolean"
-        },
-        "requested_difficulty": {
-          "enum": [
-            "easy",
-            "normal",
-            "hard"
-          ]
-        },
-        "observed_difficulty": {
-          "anyOf": [
-            {
-              "enum": [
-                "easy",
-                "normal",
-                "hard"
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "calibrated_difficulty": {
-          "anyOf": [
-            {
-              "enum": [
-                "easy",
-                "normal",
-                "hard"
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "calibration_confidence": {
-          "enum": [
-            "low",
-            "medium",
-            "high"
-          ]
-        },
-        "calibration_version": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64
-        },
-        "threshold_version": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64
-        },
-        "sample_window": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120
-        },
-        "sample_size": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "evidence_status": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64
-        },
-        "evidence_source_tier": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64
-        },
-        "calibrated_difficulty_eligible": {
-          "type": "boolean"
-        },
-        "display_label": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120
-        },
-        "explanation_reasons": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "maxLength": 400
-          }
-        },
-        "structural_profile": {
-          "anyOf": [
-            {
-              "type": "object"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "metrics": {
-          "anyOf": [
-            {
-              "type": "object"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "recorded_at": {
-          "anyOf": [
-            {
-              "type": "string",
-              "format": "date-time"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        }
-      },
-      "required": [
-        "calibration_version",
-        "calibration_confidence",
-        "evidence_status",
-        "calibrated_difficulty_eligible",
-        "display_label",
-        "sample_window"
-      ],
-      "additionalProperties": false
-    },
-    "attempt_calibration_snapshot": {
-      "type": "object",
-      "properties": {
-        "calibration_id": {
-          "anyOf": [
-            {
-              "type": "string",
-              "maxLength": 200
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "calibration_version": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64
-        },
-        "calibrated_difficulty": {
-          "anyOf": [
-            {
-              "enum": [
-                "easy",
-                "normal",
-                "hard"
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "evidence_status": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64
-        },
-        "calibration_confidence": {
-          "enum": [
-            "low",
-            "medium",
-            "high"
-          ]
-        },
-        "sample_window": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120
-        },
-        "display_label": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120
-        },
-        "recorded_at": {
-          "anyOf": [
-            {
-              "type": "string",
-              "format": "date-time"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        }
-      },
-      "required": [
-        "calibration_version",
-        "evidence_status",
-        "calibration_confidence",
-        "sample_window",
-        "display_label"
-      ],
-      "additionalProperties": false
-    },
-    "level_calibration_response": {
-      "type": "object",
-      "properties": {
-        "ok": {
-          "const": true
-        },
-        "event_id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 100,
-          "pattern": "^[A-Za-z0-9_-]+$"
-        },
-        "data": {
-          "type": "object",
-          "properties": {
-            "calibration": {
-              "type": "object",
-              "properties": {
-                "level_id": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 100
-                },
-                "definition_hash": {
-                  "type": "string",
-                  "maxLength": 64
-                },
-                "requested_difficulty": {
-                  "enum": [
-                    "easy",
-                    "normal",
-                    "hard"
-                  ]
-                },
-                "current": {
-                  "$ref": "#/$defs/calibration_snapshot"
-                },
-                "history": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/$defs/calibration_snapshot"
-                  }
-                }
-              },
-              "required": [
-                "level_id",
-                "definition_hash",
-                "requested_difficulty",
-                "current",
-                "history"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "required": [
-            "calibration"
           ],
           "additionalProperties": false
         }

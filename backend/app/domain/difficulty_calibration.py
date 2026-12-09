@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 import copy
+from dataclasses import dataclass
 import math
 import statistics
 from typing import Any
@@ -39,7 +40,7 @@ PROVISIONAL_THRESHOLDS: dict[str, dict[str, Any]] = {
         "any_hint_rate_max": 0.30,
     },
     "normal": {
-        "unaided_first_clear_rate_range": (0.40, 0.70),
+        "unaided_first_clear_rate_range": (0.45, 0.70),
         "relative_median_seconds_min_vs_easy": 1.25,
     },
     "hard": {
@@ -58,6 +59,25 @@ _UNIMPLEMENTED_STORY_VERBS = (
     ("放回档案袋", "return_item"),
     ("交还道具", "return_item"),
 )
+
+
+@dataclass(frozen=True)
+class ObjectRuleCheck:
+    object_id: str
+    name: str
+    description: str
+    required_for_completion: bool = False
+
+
+@dataclass(frozen=True)
+class SemanticAuditSubject:
+    story: str
+    available_tools: frozenset[str] = frozenset(TOOL_MODELS.keys())
+    objects: tuple[ObjectRuleCheck, ...] = ()
+    visible_object_names: tuple[str, ...] = ()
+    hint_targets: tuple[str, ...] = ()
+    unimplemented_story_operations: tuple[str, ...] = ()
+    reported_critical_ambiguities: int = 0
 
 
 def protocol_spec() -> dict[str, Any]:
@@ -121,7 +141,7 @@ def _estimate_guess_space_bits(compiled: CompiledLevel) -> float:
 
 
 def audit_level_semantics(
-    level_or_dict: CompiledLevel | Mapping[str, Any],
+    subject: CompiledLevel | SemanticAuditSubject,
     *,
     telemetry: Mapping[str, Any] | None = None,
     protocol: Mapping[str, Any] | None = None,
@@ -134,102 +154,45 @@ def audit_level_semantics(
     min_post_hint = float(thresholds.get("all_levels", {}).get("post_full_hint_completion_rate_min", 0.85))
     findings: list[dict[str, str]] = []
     post_full_hint_possible = True
-    declared_ambiguities = 0
-
-    if isinstance(level_or_dict, CompiledLevel):
-        draft = level_or_dict.draft
-        available_tools = set(TOOL_MODELS.keys())
-        story = draft.story or ""
-        for phrase, implied_tool in _UNIMPLEMENTED_STORY_VERBS:
-            if phrase in story and implied_tool not in available_tools:
-                findings.append(
-                    {
-                        "code": "story_operation_unavailable",
-                        "detail": f"故事承诺“{phrase}”需要工具 {implied_tool}，但当前真实可用工具集不支持。",
-                    }
-                )
+    if isinstance(subject, CompiledLevel):
+        draft = subject.draft
         required_items = {
             puzzle.required_item_id
             for puzzle in draft.puzzles
             if puzzle.mechanism == "item" and puzzle.required_item_id
         }
-        for room in draft.rooms:
-            for obj in room.objects:
-                if obj.kind == "item" and obj.item_id in required_items:
-                    if any(token in obj.description for token in _MISLEADING_KEY_PATTERNS):
-                        findings.append(
-                            {
-                                "code": "object_prose_conflicts_with_rule",
-                                "detail": f"必需道具 {obj.object_id}（{obj.name}）的说明暗示无需带走，与实际关卡规则冲突。",
-                            }
-                        )
-    elif isinstance(level_or_dict, Mapping):
-        available_tools = set(level_or_dict.get("generated_tools_available") or TOOL_MODELS.keys())
-        missing_op = level_or_dict.get("missing_story_operation")
-        if missing_op and str(missing_op) not in available_tools:
-            findings.append(
-                {
-                    "code": "story_operation_unavailable",
-                    "detail": f"故事要求关键操作 {missing_op}，但可用工具列表 {sorted(available_tools)} 中不存在该工具。",
-                }
-            )
-        story = str(level_or_dict.get("story") or "")
-        for phrase, implied_tool in _UNIMPLEMENTED_STORY_VERBS:
-            if phrase in story and implied_tool not in available_tools and not any(
-                f["code"] == "story_operation_unavailable" for f in findings
-            ):
-                findings.append(
-                    {
-                        "code": "story_operation_unavailable",
-                        "detail": f"故事承诺“{phrase}”没有对应可用动作 {implied_tool}。",
-                    }
-                )
+        subject = SemanticAuditSubject(
+            story=draft.story or "",
+            objects=tuple(
+                ObjectRuleCheck(obj.object_id, obj.name, obj.description,
+                                obj.kind == "item" and obj.item_id in required_items)
+                for room in draft.rooms for obj in room.objects
+            ),
+        )
+    if not isinstance(subject, SemanticAuditSubject):
+        raise TypeError("subject must be CompiledLevel or SemanticAuditSubject")
 
-        # Check hint target visibility against visible objects
-        hint_target = level_or_dict.get("hint_target")
-        visible_names = level_or_dict.get("visible_object_names")
-        if isinstance(hint_target, str) and hint_target.strip() and isinstance(visible_names, Sequence):
-            visible_list = [str(name) for name in visible_names if str(name).strip()]
-            if visible_list and not any(name in hint_target for name in visible_list):
-                findings.append(
-                    {
-                        "code": "hint_target_not_visible",
-                        "detail": f"提示目标“{hint_target}”未命中任何当前可见物件（可见：{', '.join(visible_list)}）。",
-                    }
-                )
-
-        # Check object descriptions vs actual rules (e.g. key prose contradiction)
-        descriptions = level_or_dict.get("descriptions")
-        actual_rules = level_or_dict.get("actual_rules")
-        if isinstance(descriptions, Mapping) and isinstance(actual_rules, Mapping):
-            key_required = bool(actual_rules.get("key_required_for_door"))
-            if key_required:
-                for obj_id, desc in descriptions.items():
-                    if "key" in str(obj_id).lower() and any(
-                        token in str(desc) for token in _MISLEADING_KEY_PATTERNS
-                    ):
-                        findings.append(
-                            {
-                                "code": "object_prose_conflicts_with_rule",
-                                "detail": f"物件 {obj_id} 描述“{desc}”与真实规则 key_required_for_door=true 冲突。",
-                            }
-                        )
-
-        expected_health = level_or_dict.get("expected_health")
-        if isinstance(expected_health, Mapping):
-            if expected_health.get("post_full_hint_completion_possible") is False:
-                post_full_hint_possible = False
-                findings.append(
-                    {
-                        "code": "post_full_hint_blocked",
-                        "detail": "完整提示后仍无法继续推进，属于内容或提示缺陷而非健康困难。",
-                    }
-                )
-            declared_ambiguities = max(declared_ambiguities, int(expected_health.get("critical_ambiguities") or 0))
-        if "critical_ambiguities" in level_or_dict:
-            declared_ambiguities = max(declared_ambiguities, int(level_or_dict.get("critical_ambiguities") or 0))
-    else:
-        raise TypeError("level_or_dict must be CompiledLevel or Mapping")
+    operations = set(subject.unimplemented_story_operations)
+    operations.update(tool for phrase, tool in _UNIMPLEMENTED_STORY_VERBS if phrase in subject.story)
+    for operation in sorted(operations - subject.available_tools):
+        findings.append({
+            "code": "story_operation_unavailable",
+            "detail": f"故事需要操作 {operation}，但当前工具集不支持。",
+        })
+    visible_names = tuple(name for name in subject.visible_object_names if name.strip())
+    for target in subject.hint_targets:
+        if visible_names and not any(name in target for name in visible_names):
+            findings.append({
+                "code": "hint_target_not_visible",
+                "detail": f"提示目标“{target}”未命中任何当前可见物件。",
+            })
+    for obj in subject.objects:
+        if obj.required_for_completion and any(token in obj.description for token in _MISLEADING_KEY_PATTERNS):
+            findings.append({
+                "code": "object_prose_conflicts_with_rule",
+                "detail": f"必需物件 {obj.object_id}（{obj.name}）的说明暗示无需带走，与关卡规则冲突。",
+            })
+    declared_ambiguities = subject.reported_critical_ambiguities
 
     if isinstance(telemetry, Mapping):
         post_rate = telemetry.get("post_full_hint_completion_rate")
@@ -421,7 +384,7 @@ def _summarize_record_bucket(records: Sequence[Mapping[str, Any]]) -> dict[str, 
         }
     completed = [r for r in records if r.get("completed", True)]
     times = sorted(float(r["elapsed_seconds"]) for r in completed if r.get("elapsed_seconds") is not None)
-    mistakes = [float(r.get("mistakes", 0)) for r in records]
+    mistakes = [float(r["mistakes"]) for r in records if r.get("mistakes") is not None]
     hinted = [r for r in records if (r.get("hint_count", 0) > 0 or r.get("companion_count", 0) > 0 or r.get("assisted"))]
     abandoned = [r for r in records if r.get("abandoned")]
     post_hint_pool = [r for r in records if r.get("post_full_hint_completed") is not None]
@@ -545,6 +508,27 @@ def aggregate_cohorts(telemetry_payload: Mapping[str, Any]) -> dict[str, Any]:
     raise ValueError("telemetry_payload must contain 'cohorts' or 'records'")
 
 
+def summarize_attempt_rows(rows: Sequence[Mapping[str, Any]], *, author_id: str) -> dict[str, Any]:
+    """Summarize terminal attempts in start order, ignoring settlement ratings."""
+    seen_users: set[str] = set()
+    records = []
+    for row in sorted(rows, key=lambda row: (row["started_ms"], row["attempt_id"])):
+        user_id = row["user_id"]
+        elapsed_ms = row["elapsed_ms"]
+        completed = row["status"] == "finished" and elapsed_ms is not None
+        records.append({
+            "is_author": user_id == author_id,
+            "repeat_attempt": user_id in seen_users,
+            "hint_count": row["hint_count"] or 0,
+            "companion_count": row["companion_count"] or 0,
+            "completed": completed,
+            "abandoned": row["status"] == "practice",
+            "elapsed_seconds": elapsed_ms / 1000.0 if completed else None,
+        })
+        seen_users.add(user_id)
+    return aggregate_cohorts({"records": records})
+
+
 def infer_observed_difficulty(
     telemetry: Mapping[str, Any],
     *,
@@ -552,43 +536,35 @@ def infer_observed_difficulty(
     protocol: Mapping[str, Any] | None = None,
 ) -> str | None:
     """Classify observed difficulty from pre-registered metrics (never settlement rating)."""
-    explicit = telemetry.get("observed_difficulty")
-    if isinstance(explicit, str) and explicit in TIER_INDEX:
-        return explicit
-
-    rate = telemetry.get("unaided_first_clear_rate", telemetry.get("observed_unaided_first_clear_rate"))
-    hint_rate = telemetry.get("any_hint_rate", telemetry.get("observed_any_hint_rate"))
-    median_s = telemetry.get("median_first_clear_seconds", telemetry.get("observed_median_first_clear_seconds"))
+    rate = telemetry.get("unaided_first_clear_rate")
+    hint_rate = telemetry.get("any_hint_rate")
+    median_s = telemetry.get("median_first_clear_seconds")
     if rate is None:
         return None
-    rate_f = float(rate)
-    hint_f = float(hint_rate) if hint_rate is not None else 0.0
-    thresholds = (protocol or PROVISIONAL_THRESHOLDS).get("provisional_thresholds", protocol or PROVISIONAL_THRESHOLDS)
-    easy_min = float(thresholds["easy"]["unaided_first_clear_rate_min"])
-    easy_hint_max = float(thresholds["easy"]["any_hint_rate_max"])
-    normal_low, normal_high = thresholds["normal"]["unaided_first_clear_rate_range"]
-    hard_low, hard_high = thresholds["hard"]["unaided_first_clear_rate_range"]
 
-    if rate_f >= easy_min and hint_f <= easy_hint_max:
-        return "easy"
-    if rate_f <= float(hard_high) and (
-        rate_f < float(normal_low)
-        or (
-            room_baseline
-            and median_s is not None
-            and room_baseline.get("normal")
-            and float(median_s) >= float(room_baseline["normal"]) * float(
-                thresholds["hard"]["relative_median_seconds_min_vs_normal"]
-            )
-        )
-        or hint_f >= 0.60
-    ):
-        return "hard"
-    if float(normal_low) <= rate_f < float(normal_high) or rate_f >= easy_min:
-        return "normal"
-    if rate_f >= float(hard_low):
-        return "hard"
-    return "hard"
+    thresholds = (protocol or PROVISIONAL_THRESHOLDS).get("provisional_thresholds", protocol or PROVISIONAL_THRESHOLDS)
+    rate = float(rate)
+    easy_min = float(thresholds["easy"]["unaided_first_clear_rate_min"])
+    if rate >= easy_min:
+        if hint_rate is not None and float(hint_rate) <= thresholds["easy"]["any_hint_rate_max"]:
+            return "easy"
+        return None
+
+    # The hard upper endpoint is exclusive, including for older protocols with overlapping ranges.
+    hard_high = thresholds["hard"]["unaided_first_clear_rate_range"][1]
+    normal_low, normal_high = thresholds["normal"]["unaided_first_clear_rate_range"]
+    if rate < hard_high:
+        tier, baseline_tier = "hard", "normal"
+    elif max(normal_low, hard_high) <= rate < normal_high:
+        tier, baseline_tier = "normal", "easy"
+    else:
+        return None
+
+    baseline_s = (room_baseline or {}).get(baseline_tier)
+    ratio = thresholds[tier][f"relative_median_seconds_min_vs_{baseline_tier}"]
+    if baseline_s and (median_s is None or float(median_s) < baseline_s * ratio):
+        return None
+    return tier
 
 
 def calibrate_room_group(
@@ -713,7 +689,7 @@ def calibrate_level(
         if semantic_audit is not None
         else (
             audit_level_semantics(
-                {"critical_ambiguities": profile.get("critical_ambiguities", 0)} if profile else {},
+                SemanticAuditSubject(story="", reported_critical_ambiguities=profile["critical_ambiguities"] if profile else 0),
                 telemetry=effective_telemetry,
                 protocol=protocol,
             )
@@ -791,7 +767,7 @@ def calibrate_level(
 
     metrics_snapshot = (
         {
-            metric: effective_telemetry.get(metric, effective_telemetry.get(f"observed_{metric}"))
+            metric: effective_telemetry.get(metric)
             for metric in PRIMARY_METRICS
         }
         if isinstance(effective_telemetry, Mapping)

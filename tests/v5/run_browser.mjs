@@ -16,7 +16,7 @@ const afterTakeFix=process.argv.includes('--after-take-fix')||process.env.V5_QA_
 const remaining=finalPhase||afterTakeFix||process.argv.includes('--remaining')||process.env.V5_QA_BROWSER_REMAINING==='1';
 if(!output||output==='--output')throw Error('--output directory required');
 await fs.mkdir(output,{recursive:true});
-const base='http://127.0.0.1:8001', python='C:/Users/liyh/.conda/envs/1/python.exe';
+const base='http://127.0.0.1:8001', python=process.env.CAMPUS_PYTHON || process.env.PYTHON || 'python';
 const temp=await fs.mkdtemp(path.join(os.tmpdir(),'campus-v5-browser-'));
 const env={...process.env,SQLITE_PATH:path.join(temp,'game-v5.sqlite'),AI_PROVIDER:'mock',GAMEPLAY_VERSION:'v5',PYTHONUTF8:'1',PYTHONDONTWRITEBYTECODE:'1'};
 const records=[],issues=[],errors=[],assetFailures=[];let server,browser,page;

@@ -58,7 +58,7 @@ const plans={};
 for(const rooms of [1,3]){const name=`R${rooms}.json`, bytes=await fs.readFile(path.join(index.directory,name));if(digest(bytes)!==index.files_sha256[name])throw Error('Synthetic fixture hash mismatch');plans[rooms]=JSON.parse(bytes);if(!plans[rooms].synthetic_only)throw Error('Not a synthetic fixture');}
 await fs.mkdir(output,{recursive:false});
 const privateDir=path.join(output,'raw-sensitive');await fs.mkdir(privateDir);
-const base='http://127.0.0.1:8001', python='C:/Users/liyh/.conda/envs/1/python.exe';
+const base='http://127.0.0.1:8001', python=process.env.CAMPUS_PYTHON || process.env.PYTHON || 'python';
 const records=[], issues=[], pageErrors=[], assetFailures=[];
 const report={kind:'SD3 real Canvas with explicitly injected synthetic generator',actor:'Independent AI QA agent',candidate_sha256:digest(candidateBytes),source_count:Object.keys(expected).length,source_bundle_sha256:candidate.source_bundle_sha256,source_before_match:true,build_receipt_sha256:digest(await fs.readFile(buildPath)),build_reused_without_new_execution:buildReceipt.kind==='derived_build_reuse_no_execution',fixture_index_sha256:digest(await fs.readFile(fixtureIndex)),reused_R1_first_result_sha256:firstRunSHA,route_scope:remainingR3?'Only unfinished R3 desktop; R1 passed first run reused':'Initial R1/R3 desktop',started_utc:new Date().toISOString(),records,issues,real_model_calls:0,paid_calls:0};
 const check=(condition,label,facts={})=>{records.push({label,pass:!!condition,...facts});if(!condition)throw Error(label);};

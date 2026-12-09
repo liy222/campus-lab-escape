@@ -1,4 +1,5 @@
 // Independent browser QA against a frozen local candidate. Never records tokens/headers.
+import { stopOwnedProcess } from '../stop_owned_process.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -16,7 +17,7 @@ const suite = process.env.QA_SUITE || 'r1';
 if (!candidate) throw new Error('Explicit Main-frozen candidate ID is required');
 const folder = path.join(root, 'evidence/qa', new Date().toISOString().replace(/[-:.]/g, '') + '-' + suite + '-browser');
 fs.mkdirSync(folder, { recursive: true });
-const python = 'C:\\Users\\liyh\\.conda\\envs\\1\\python.exe';
+const python = process.env.CAMPUS_PYTHON || process.env.PYTHON || 'python';
 const browserPath = process.env.QA_BROWSER_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const backendPort = Number(process.env.QA_BACKEND_PORT || 18108);
 const frontendPort = Number(process.env.QA_FRONTEND_PORT || 15108);
@@ -288,8 +289,8 @@ try {
 finally {
   await browser?.close();
   for (const child of children) if (child.pid) {
-    const result = spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { encoding: 'utf8', windowsHide: true });
-    checks.push({ stage: 'stop_QA_owned_process_tree', pid: child.pid, exit_code: result.status });
+    const stopStatus = await stopOwnedProcess(child);
+    checks.push({ stage: 'stop_QA_owned_process_tree', pid: child.pid, exit_code: stopStatus });
   }
   try {
     const resolvedTemp = fs.realpathSync(temp);

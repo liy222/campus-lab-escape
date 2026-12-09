@@ -9,7 +9,8 @@ import json
 from types import SimpleNamespace
 import time
 import pytest
-from .conftest import Actor,PASSWORD,BASE,assert_error,observed_output,make_fixture
+from .conftest import Actor, PASSWORD, BASE, assert_error, observed_output
+from tests.v5.fixtures_generated import make_fixture
 from backend.app.domain import generated as g
 from backend.app.storage import v5 as storage
 

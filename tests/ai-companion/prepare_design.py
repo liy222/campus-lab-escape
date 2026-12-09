@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 out = ROOT / 'evidence/integration/ai-companion/qa'
@@ -19,7 +20,7 @@ payload = {
     'old_test_sha256': {p: digest(p) for p in sorted(tests)},
     'report': 'review/findings/ai-companion.md',
     'report_sha256': digest('review/findings/ai-companion.md'),
-    'command': ['C:/Users/liyh/.conda/envs/1/python.exe', '-B', '-X', 'utf8', 'tests/ai-companion/prepare_design.py'],
+    'command': [sys.executable, '-B', '-X', 'utf8', 'tests/ai-companion/prepare_design.py'],
     'exit_code': 0,
     'formal_tests': 0, 'builds': 0, 'browser_runs': 0, 'paid_calls': 0, 'product_changes': 0,
     'limitations': ['Snapshot can precede concurrent Owner implementation; this is not a frozen formal candidate.', 'Read-only source review does not certify runtime behavior, semantic safety or real-model quality.'],

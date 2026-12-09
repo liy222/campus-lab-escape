@@ -1,4 +1,5 @@
 // Independent v4.1 R1/R2 visual adapter; complete prior route/assertions retained, owned mock DBs.
+import { stopOwnedProcess } from '../stop_owned_process.mjs';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -18,7 +19,7 @@ const candidate = JSON.parse(fs.readFileSync(path.resolve(root, candidatePath), 
 const folder = path.join(root, 'evidence/upgrade/v4.1/qa', new Date().toISOString().replace(/[-:.]/g, '') + '-browser');
 fs.mkdirSync(folder, { recursive: true });
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'campus-visual-v41-browser-'));
-const python = 'C:\\Users\\liyh\\.conda\\envs\\1\\python.exe';
+const python = process.env.CAMPUS_PYTHON || process.env.PYTHON || 'python';
 const chromePath = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const children = [], checks = [], issues = [], commands = [], serviceOutput = [];
 const started = new Date().toISOString();
@@ -70,10 +71,9 @@ async function ready(url) {
 }
 async function stop(child) {
   if (!child.pid || child.exitCode !== null || child.signalCode !== null) return;
-  const result = spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { encoding: 'utf8', windowsHide: true });
-  checks.push({ check: 'stop-owned-process-tree', pid: child.pid, exit_code: result.status });
-  assert.equal(result.status, 0);
-  if (child.exitCode === null && child.signalCode === null) await new Promise(resolve => child.once('exit', resolve));
+  const stopStatus = await stopOwnedProcess(child);
+  checks.push({ check: 'stop-owned-process-tree', pid: child.pid, exit_code: stopStatus });
+  assert.equal(stopStatus, 0);
 }
 async function pair(version) {
   const backendPort = await freePort(); let frontendPort = await freePort();
