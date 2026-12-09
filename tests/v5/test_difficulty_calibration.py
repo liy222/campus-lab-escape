@@ -528,8 +528,10 @@ def test_live_attempt_summary_uses_terminal_start_order_and_disjoint_cohorts():
     assert report["settlement_rating_ignored"] is True
 
 
-def test_live_calibration_refreshes_on_finish_and_before_new_attempt(tmp_path):
+def test_live_calibration_refreshes_after_finish_and_reset_commit(tmp_path, monkeypatch):
+    from contextlib import closing
     from backend.app.main import create_v5_app
+    from backend.app.storage import calibration
 
     compiled = compile_level(make_fixture(1, "easy"), 1, "easy")
     generator = FixtureGenerator()
@@ -541,6 +543,27 @@ def test_live_calibration_refreshes_on_finish_and_before_new_attempt(tmp_path):
     try:
         lid = author.generate(1, "easy")["level_id"]
         share = author.post(f"/levels/{lid}/sharing", {"published": True, "revision": 0}).json()["data"]["sharing"]
+        db = app.state.v5_database
+        original_profile = calibration.extract_structural_profile
+        terminal_statuses = []
+
+        def check_profile(level, **kwargs):
+            assert level.definition_hash == compiled.definition_hash
+            with closing(db.base.connect()) as probe:
+                probe.execute("PRAGMA busy_timeout=0")
+                probe.execute("BEGIN IMMEDIATE")
+                terminal_statuses.append(sorted(row["status"] for row in probe.execute(
+                    "SELECT status FROM challenge_attempts WHERE share_id=? AND status != 'active'",
+                    (share["share_id"],),
+                )))
+                probe.rollback()
+            return original_profile(level, **kwargs)
+
+        def unexpected_compile(*args, **kwargs):
+            pytest.fail("Live refresh must reuse the compiled challenge definition")
+
+        monkeypatch.setattr(calibration, "extract_structural_profile", check_profile)
+        monkeypatch.setattr(calibration, "compile_level", unexpected_compile)
         endpoint = f'/shared-levels/{share["share_id"]}/sessions'
         state = finisher.post(endpoint, {"request_id": rid()}).json()["data"]["visible_state"]
         for step in compiled.witness:
@@ -550,13 +573,31 @@ def test_live_calibration_refreshes_on_finish_and_before_new_attempt(tmp_path):
         assert joined["challenge"]["calibration_snapshot"]["calibration_version"] == "live-1"
         reset_url = f'/sessions/{joined["session_id"]}/reset'
         reset = restarter.post(reset_url, restarter.versioned(joined)).json()["data"]["visible_state"]
-        assert reset["challenge"]["calibration_snapshot"]["calibration_version"] == "live-2"
-        restarter.post(reset_url, restarter.versioned(reset))
+        assert reset["challenge"]["calibration_snapshot"]["calibration_version"] == "live-1"
+        restarted = restarter.post(reset_url, restarter.versioned(reset)).json()["data"]["visible_state"]
+        assert restarted["challenge"]["calibration_snapshot"]["calibration_version"] == "live-2"
+        assert terminal_statuses == [["finished"], ["finished", "practice"], ["finished", "practice", "practice"]]
         history = author.get(f"/levels/{lid}/calibration").json()["data"]["calibration"]["history"]
         assert [(row["calibration_version"], row["sample_size"]) for row in history] == [
             ("live-1", 1), ("live-2", 2),
         ]
         assert all(row["definition_hash"] == compiled.definition_hash for row in history)
+
+        sql = []
+        connect = db.base.connect
+
+        def trace_connect():
+            connection = connect()
+            connection.set_trace_callback(sql.append)
+            return connection
+
+        with monkeypatch.context() as patch:
+            patch.setattr(calibration, "extract_structural_profile", original_profile)
+            patch.setattr(db.base, "connect", trace_connect)
+            assert calibration.refresh_live_calibration_post_commit(
+                db, share["share_id"], compiled=compiled,
+            ) is None
+        assert not any(statement.startswith("BEGIN IMMEDIATE") for statement in sql)
     finally:
         for actor in (author, finisher, restarter):
             actor.client.close()

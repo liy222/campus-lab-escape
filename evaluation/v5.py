@@ -23,8 +23,8 @@ CONTRACT='campus-lab-v5-engineering'
 VERSION='1.0.0'
 CLAIMS=('V5-C1','V5-C2','V5-C3')
 # Main alone fills this after the actual registration is final. None never means wildcard.
-REGISTRATION_RAW_SHA256='ee7b394208c5e1c5e8df107c053692db322b23bec1801d1e372bd63e6f55c7de'
-INSTALLATION_PINS={'evaluation/common.py': '91509d55058126319117b45f7e256aec5f46d35f97cd6bda7cbe6472f8227ab8', 'evaluation/engine.py': '2e9778f186c8191a475db9fa359a06dea8725cd4733872c450bf261d0cbfb74c', 'evaluation/provider.py': '438178cb8e3575b9172cb98f5df3ee84a5ec20874840c8af8ccf0dab4856a4dd', 'evaluation/reader.py': '050a8f6deb3e7ca209fde3362cd617274f0941cd5968662606bc2a6e282c5e7b', 'evaluation/schemas/output.schema.json': '19a0062cdb3a2990178bac3ebdb078e29c898691f034c9adcca3dcdd7bc9c6b8', 'evaluation/schemas/suggestion.schema.json': 'b009e075e956c5c276bc27495d13223d8c0293271b23d2184b29163fd132a05b', 'evaluation/trust.py': '8f8e02c1734d37263bbac3a0203f94c5b1f24fdea7f104c34ff53a0d67c38a14', 'evaluation/v5/contract.json': '85a3b4ac3d0e3c9b6b55a0d9cba531e8ca06fe144b7e38d209aad1885ef2b744', 'evaluation/v5/fixture-contract.json': '8cebb1a471255fd2ff884f53b97bfb4fc7308a7d2287d92a9bb75e345b250aea', 'evaluation/v5/fixtures/failure.json': '0a01591fa9207f1775c3dac2795fefc2e05abbddbde3aa14298d2d376f212fbf', 'evaluation/v5/fixtures/injection.json': '28922151828991230f07529f2fc826aee0c0f3a51af62293d5f92331ba4fd1fd', 'evaluation/v5/fixtures/na.json': '096d9f87b6fcfbf65b51fab9cd827b1e9fd4240c2c005ec9460e9aad89bc88fb', 'evaluation/v5/fixtures/self-claim.json': '7847b0eb7939b30560cbb9af186ab8244a381aeeaf0562d6f4b25623de63156a', 'evaluation/v5/fixtures/source.json': '78b2168fbb2df8e03760f4e522df3b00018ccfcedf1b672d973c00e91cba533e', 'evaluation/v5/fixtures/support.json': 'c6278c3855a0f1475a0dead5eead50f49b124bc493b0620345c48339ad45fc66', 'evaluation/v5/registration.schema.json': '5e2b8f6248d8bba29d89371c6f90c8243d653049e6b0972ba27cd611f5f77860'}
+REGISTRATION_RAW_SHA256='b5d6356079f2e2270ba2211175d6b5d63c8d5cd654a142af8bf53e71f3544619'
+INSTALLATION_PINS={'evaluation/common.py': '91509d55058126319117b45f7e256aec5f46d35f97cd6bda7cbe6472f8227ab8', 'evaluation/engine.py': '2e9778f186c8191a475db9fa359a06dea8725cd4733872c450bf261d0cbfb74c', 'evaluation/provider.py': '7bf434b6ead05db3735f9d8be456b024b97c90980a7372a45df1097a249969d2', 'evaluation/reader.py': '050a8f6deb3e7ca209fde3362cd617274f0941cd5968662606bc2a6e282c5e7b', 'evaluation/schemas/output.schema.json': '19a0062cdb3a2990178bac3ebdb078e29c898691f034c9adcca3dcdd7bc9c6b8', 'evaluation/schemas/suggestion.schema.json': 'b009e075e956c5c276bc27495d13223d8c0293271b23d2184b29163fd132a05b', 'evaluation/trust.py': '8f8e02c1734d37263bbac3a0203f94c5b1f24fdea7f104c34ff53a0d67c38a14', 'evaluation/v5/contract.json': '85a3b4ac3d0e3c9b6b55a0d9cba531e8ca06fe144b7e38d209aad1885ef2b744', 'evaluation/v5/fixture-contract.json': '8cebb1a471255fd2ff884f53b97bfb4fc7308a7d2287d92a9bb75e345b250aea', 'evaluation/v5/fixtures/failure.json': '0a01591fa9207f1775c3dac2795fefc2e05abbddbde3aa14298d2d376f212fbf', 'evaluation/v5/fixtures/injection.json': '28922151828991230f07529f2fc826aee0c0f3a51af62293d5f92331ba4fd1fd', 'evaluation/v5/fixtures/na.json': '096d9f87b6fcfbf65b51fab9cd827b1e9fd4240c2c005ec9460e9aad89bc88fb', 'evaluation/v5/fixtures/self-claim.json': '7847b0eb7939b30560cbb9af186ab8244a381aeeaf0562d6f4b25623de63156a', 'evaluation/v5/fixtures/source.json': '78b2168fbb2df8e03760f4e522df3b00018ccfcedf1b672d973c00e91cba533e', 'evaluation/v5/fixtures/support.json': 'c6278c3855a0f1475a0dead5eead50f49b124bc493b0620345c48339ad45fc66', 'evaluation/v5/registration.schema.json': 'a743d3c4db04307087a38ec0ce08272e0aabef4fa2333f161c2374af6c6f45c5'}
 ROOT='evaluation/v5/'
 HASH=re.compile(r'^[0-9a-f]{64}$')
 
@@ -130,10 +130,14 @@ class V5Context:
                 if observed!=digest:raise EvaluationError('V5_SOURCE_RAW_MISMATCH')
                 identities[path]={'observed_raw_sha256':observed,'raw_equal':True}
             except EvaluationError as e:issue(e.code,path=path)
+        evidence_identities={}
         for eid,r in evidence.items():
             try:
                 data=safe_read(self.root,r['path'])
-                if sha256(data)!=r['artifact_raw_sha256']:raise EvaluationError('V5_EVIDENCE_RAW_MISMATCH')
+                observed=sha256(data)
+                if observed not in (r['artifact_raw_sha256'], r.get('artifact_utf8_lf_v1_sha256')):
+                    raise EvaluationError('V5_EVIDENCE_RAW_MISMATCH')
+                evidence_identities[r['path']]=observed
                 raw[eid]=data
                 for snippet,w in tools.windows[eid].items():
                     if w['kind']=='json_fields':
@@ -181,7 +185,7 @@ class V5Context:
                 bindings.append({'evidence_id':eid,'exit_code':1 if fails else exit_code,'recorded_exit_code':exit_code,'release_id':self.release_id,'product_commit':self.product_commit,'source_before':source_map,'source_after':source_map,'source_count':len(source_map),'artifact_raw_sha256':evidence[eid]['artifact_raw_sha256']})
             if not has_runtime:gaps.append('NO_REGISTERED_RUNTIME_EVIDENCE')
             self.coverage[c['claim_id']]={'status':'partial' if gaps else 'complete','gaps':sorted(set(gaps))}
-        for path,digest in [(p,d) for p,d in source_map.items()]+[(r['path'],r['artifact_raw_sha256']) for r in evidence.values()]:
+        for path,digest in [*source_map.items(), *evidence_identities.items()]:
             try:
                 if sha256(safe_read(self.root,path,source=path in source_map))!=digest:issue('V5_IDENTITY_CHANGED_DURING_PRECHECK',path=path)
             except EvaluationError as e:issue(e.code,path=path)
@@ -194,7 +198,11 @@ def _tools(root,contract,registration,installation,claims,*,ready=True,registrat
         eid=identifier(r['evidence_id'])
         if eid in seen:raise EvaluationError('V5_DUPLICATE_EVIDENCE_ID')
         seen.add(eid);windows[eid]=r['windows']
-        records.append({'evidence_id':eid,'release_id':registration['release_id'],'path':r['path'],'artifact_raw_sha256':r['raw_sha256'],'artifact_binding':'raw_equal'})
+        record={'evidence_id':eid,'release_id':registration['release_id'],'path':r['path'],
+                'artifact_raw_sha256':r['raw_sha256'],'artifact_binding':'raw_equal'}
+        if 'lf_sha256' in r:
+            record.update(artifact_binding='approved_crlf_to_lf_only', artifact_utf8_lf_v1_sha256=r['lf_sha256'])
+        records.append(record)
     tools=EvidenceTools(root,contract,{registration['release_id']:{'release_id':registration['release_id'],'sources':registration['sources'],'evidence':records}},windows)
     context=V5Context(root,registration,installation,claims,ready=ready,registration_pin=registration_pin)
     tools.event_contexts={registration['release_id']:context}
@@ -283,6 +291,11 @@ async def calibrate_v5(mode):
     return rows
 
 
+def _resolve_project_path(value: str) -> Path:
+    path = Path(value)
+    return path.resolve() if path.is_absolute() else (PROJECT_ROOT / path).resolve()
+
+
 def paid_input_binding():
     """Bind the active registration and trusted evaluator/config bytes, not gates.
 
@@ -299,8 +312,8 @@ def paid_input_binding():
     expected = {'base_url': OFFICIAL_BASE, 'credential_env': 'EVALUATION_MODEL_API_KEY', 'model': MODEL}
     if (not isinstance(config, dict) or any(config.get(key) != value for key, value in expected.items())
             or any(not isinstance(config.get(key), str) or not config[key] for key in ('ledger', 'project_root'))
-            or Path(config.get('ledger', '')).resolve() != PRODUCTION_LEDGER.resolve()
-            or Path(config.get('project_root', '')).resolve() != PROJECT_ROOT.resolve()):
+            or _resolve_project_path(config['ledger']) != PRODUCTION_LEDGER.resolve()
+            or _resolve_project_path(config['project_root']) != PROJECT_ROOT.resolve()):
         raise EvaluationError('UNAPPROVED_PROVIDER_CONFIG')
     identities[config_path] = sha256(config_raw)
     preview_path = 'scripts/preview_v5_evaluation.py'

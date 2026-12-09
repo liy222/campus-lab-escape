@@ -1,4 +1,4 @@
-"""Difficulty label calibration, structural profiling, semantic health audit, and cohort isolation.
+"""Difficulty label calibration, structural profiling, deterministic consistency checks, and cohort isolation.
 
 Pure domain module with zero database, network, credential, or paid-model dependencies.
 Never mutates frozen level definitions, definition hashes, answers, saves, or historical scores.
@@ -146,7 +146,7 @@ def audit_level_semantics(
     telemetry: Mapping[str, Any] | None = None,
     protocol: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Audit story-to-tool consistency, object prose vs rules, hint visibility, and post-hint feasibility.
+    """Run deterministic rule checks for story tools, object prose, hint targets, and post-hint telemetry.
 
     Read-only: never modifies the supplied level definition or invents missing tools/prose.
     """

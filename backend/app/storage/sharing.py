@@ -171,15 +171,17 @@ def after_mutation(connection, session_id, operation, before, after, save_id=Non
         if row['status'] != 'finished':
             connection.execute("UPDATE challenge_attempts SET status='practice',finished_at=? WHERE attempt_id=?", (timestamp(now_ms()), aid))
             audit(connection, 'challenge_practice', session_id=session_id, share_id=row['share_id'], attempt_id=aid, status='practice', hint_count=row['hint_count'], companion_count=row['companion_count'])
-            calibration.refresh_live_calibration(connection, row['share_id'])
         new_attempt(connection, session_id)
+        if row['status'] == 'active':
+            return row['share_id']
     elif operation == 'action' and before.status == 'playing' and after.status == 'won' and row['status'] == 'active':
         instant = now_ms()
         connection.execute("UPDATE challenge_attempts SET status='finished',finished_at=?,elapsed_ms=? WHERE attempt_id=? AND status='active'",
                            (timestamp(instant), max(0, instant-row['started_ms']), aid))
         audit(connection, 'challenge_finish', session_id=session_id, share_id=row['share_id'], attempt_id=aid, status='finished', elapsed_ms=max(0,instant-row['started_ms']), hint_count=row['hint_count'], companion_count=row['companion_count'])
-        calibration.refresh_live_calibration(connection, row['share_id'])
         LOG.info('V5_SHARED_CHALLENGE_FINISHED')
+        return row['share_id']
+    return None
 
 
 def count_assistance(connection, session_id, *, hint=False, companion=False):

@@ -70,6 +70,10 @@ def cookie_secure():
     return os.environ.get('CAMPUS_COOKIE_SECURE', '').strip().lower() in {'1', 'true', 'yes'}
 
 
+def trust_proxy():
+    return os.environ.get('CAMPUS_TRUST_PROXY', '').strip().lower() in {'1', 'true', 'yes'}
+
+
 def set_cookie(response,name,value,*,max_age):
     response.set_cookie(name,value,max_age=max_age,httponly=True,samesite='strict',path=PREFIX,secure=cookie_secure())
 
@@ -329,13 +333,14 @@ def install_security(app,*,dev=False):
     }
     if dev:
         hosts.update({'127.0.0.1:5174', 'localhost:5174'})
+    allow_forwarded = trust_proxy()
     schemes = ('http', 'https') if cookie_secure() else ('http',)
     allowed = {f'{scheme}://{host}' for scheme in schemes for host in hosts}
     @app.middleware('http')
     async def security(request:Request,call_next):
         if request.url.path.startswith('/api/') and not request.url.path.startswith(PREFIX+'/'): response=failure(404,'NOT_FOUND','未找到该资源。')
         elif len(request.headers.getlist('host'))!=1 or request.headers.get('host','').lower() not in hosts: response=failure(400,'INVALID_HOST','仅支持指定本机地址。')
-        elif any(name.lower()=='forwarded' or name.lower().startswith('x-forwarded-') for name in request.headers): response=failure(400,'FORWARDED_HEADERS_REJECTED','不支持转发访问。')
+        elif not allow_forwarded and any(name.lower()=='forwarded' or name.lower().startswith('x-forwarded-') for name in request.headers): response=failure(400,'FORWARDED_HEADERS_REJECTED','不支持转发访问。')
         elif request.headers.get('origin') is not None and (len(request.headers.getlist('origin'))!=1 or request.headers.get('origin') not in allowed): response=failure(403,'INVALID_ORIGIN','请求来源不合法。')
         elif request.method not in {'GET','HEAD','OPTIONS'} and request.headers.get('origin') not in allowed: response=failure(403,'INVALID_ORIGIN','请求来源不合法。')
         elif request.method not in {'GET','HEAD','OPTIONS'} and request.headers.get('content-type','').split(';')[0].strip().lower()!='application/json': response=failure(415,'UNSUPPORTED_MEDIA_TYPE','请求必须使用 JSON。')

@@ -1,6 +1,6 @@
 """Independent event/archive/relay QA; no target code, credentials or paid calls."""
 from __future__ import annotations
-import argparse, asyncio, gc, hashlib, importlib.abc, importlib.util, json, os, socket, sqlite3, sys, tempfile
+import argparse, ast, asyncio, gc, hashlib, importlib.abc, importlib.util, json, os, socket, sqlite3, sys, tempfile
 from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
@@ -282,6 +282,12 @@ def fake_db(path):
 def relay_checks(out,check,base):
     utility=ROOT/'evidence/integration/run_paid_evaluation.py'
     spec=importlib.util.spec_from_file_location('synthetic_relay',utility);u=importlib.util.module_from_spec(spec);spec.loader.exec_module(u)
+    # Read the archived relay's original guard path for this synthetic fixture.
+    legacy_root, = (
+        node.args[0].value for node in ast.walk(ast.parse(utility.read_text(encoding='utf-8-sig')))
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == 'Path'
+        and node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str)
+    )
     results=[];serial=0
     def setup():
         nonlocal serial
@@ -302,7 +308,7 @@ def relay_checks(out,check,base):
             if child_fault:raise RuntimeError('Synthetic child interrupted before HTTP')
             return SimpleNamespace(returncode=child_exit)
         err=None;code=None
-        def root_path(value):return root if str(value)=='D:/深度能力' else Path(value)
+        def root_path(value):return root if str(value)==legacy_root else Path(value)
         with (patch.object(u,'ROOT',root),patch.object(u,'Path',root_path),
               patch.object(u.os,'environ',dict(SAFE='yes',MODEL_API_KEY='SYNTHETIC_PARENT_KEY',OTHER_TOKEN='SYNTHETIC_TOKEN',OPENAI_X='SYNTHETIC_UNUSED')),
               patch.object(u.subprocess,'run',child),patch.object(sys,'argv',[str(utility),'--approval-id','QA-relay','--action','calibrate'])):

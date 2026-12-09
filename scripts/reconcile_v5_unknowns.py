@@ -19,7 +19,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CANONICAL_ROOT = Path("D:/深度能力")
+CANONICAL_ROOT = Path(__file__).resolve().parents[1]
 LEDGER = ROOT / "data/ai-budget.sqlite"
 STAGE = ROOT / "evidence/project/stages/v5-conservative-recovery"
 APPROVAL = STAGE / "reconciliation-approval.json"

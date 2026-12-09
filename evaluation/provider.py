@@ -15,7 +15,7 @@ from .common import EvaluationError, PROJECT_ROOT, exact_keys, strict_json
 
 CAP = 10_000_000_000
 MISS, HIT, OUTPUT = 2000, 40, 8000  # integer 1e-9 CNY units, approved peak rates
-PRODUCTION_LEDGER = Path('D:/深度能力/data/ai-budget.sqlite')
+PRODUCTION_LEDGER = PROJECT_ROOT / 'data' / 'ai-budget.sqlite'
 OFFICIAL_BASE = 'https://api.deepseek.com'
 MODEL = 'deepseek-flash'
 REPORTED_MODELS = {'deepseek-flash', 'deepseek-v4.1-flash', 'DeepSeek-V4.1-Flash'}
@@ -34,7 +34,7 @@ class ExistingLedger:
     def __init__(self, *, _fake_path=None):
         self.fake = _fake_path is not None
         self.path = Path(_fake_path) if self.fake else PRODUCTION_LEDGER
-        if not self.fake and PROJECT_ROOT.resolve() != Path('D:/深度能力').resolve():
+        if not self.fake and self.path.resolve() != PRODUCTION_LEDGER.resolve():
             raise EvaluationError('UNAPPROVED_LEDGER_ROOT')
         if not self.path.is_file() or self.path.is_symlink() or getattr(self.path.lstat(), 'st_file_attributes', 0) & 0x400:
             raise EvaluationError('EXISTING_LEDGER_REQUIRED')

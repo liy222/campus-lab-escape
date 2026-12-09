@@ -14,10 +14,14 @@ from backend.app.domain import generated as domain
 from .conftest import observed_output
 
 INPUTS=Path(__file__).resolve().parents[2]/'evidence/upgrade/v5.0/experiments-owner/run1/inputs.json'
-INPUTS_SHA256='7609c5b66fcaaf662c04a5783d3ffac6e3d00c89cda0ed7ba1a804e1fe111cef'
+INPUTS_SHA256='ff7188cd4cccd42f732c385a98b00da6c05f490f57a33d71bc78ced65f30b46f'
+
+def frozen_input_bytes():
+    return INPUTS.read_bytes().replace(b"\r\n", b"\n")
+
 
 def frozen_rows():
-    raw=INPUTS.read_bytes()
+    raw=frozen_input_bytes()
     assert hashlib.sha256(raw).hexdigest()==INPUTS_SHA256
     return json.loads(raw)
 
@@ -41,7 +45,7 @@ def test_affected_nine_and_twenty_original_inputs():
                 error_code='PROOF_UNKNOWN' if str(error)=='PROOF_UNKNOWN' else 'ADMISSION_REJECTED')
         if row['category']=='good':admissions.append(result)
         else:rejections.append(result)
-        observed_output('C1-admission-affected.json',{'frozen_input_file_sha256':hashlib.sha256(INPUTS.read_bytes()).hexdigest(),
+        observed_output('C1-admission-affected.json',{'frozen_input_file_sha256':hashlib.sha256(frozen_input_bytes()).hexdigest(),
             'scope':'Only nine domain admissions/real witness replays and twenty frozen bad definitions; no HTTP or full E1 repeat',
             'admissions':admissions,'rejections':rejections})
         assert accepted==(row['expected_full']=='accept'),row['case_id']

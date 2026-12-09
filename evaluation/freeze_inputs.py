@@ -101,7 +101,7 @@ def main():
              'fixtures/calibration-manifest.json':{'release_id':'calibration_v1','sources':{},'evidence':records,'synthetic_calibration':True},
              'fixtures/cases.json':{'fixture_set':'k1-k6-v1','cases':cases,'expected_not_sent_to_model':True},
              'trusted/paid-gates.json':{'approvals':[],'note':'No evaluator paid call approved. Main must explicitly hand off a finite pinned gate.'},
-             'trusted/root-config.json':{'project_root':'D:/深度能力','ledger':'D:/深度能力/data/ai-budget.sqlite','base_url':'https://api.deepseek.com','model':'deepseek-flash','credential_env':'EVALUATION_MODEL_API_KEY','pricing_evidence':'evidence/integration/pricing-check-20261002T120000Z.json'},
+             'trusted/root-config.json':{'project_root':'.','ledger':'data/ai-budget.sqlite','base_url':'https://api.deepseek.com','model':'deepseek-flash','credential_env':'EVALUATION_MODEL_API_KEY','pricing_evidence':'evidence/integration/pricing-check-20261002T120000Z.json'},
              'trusted/main-pins.json':{'manifest':{'path':MAIN_MANIFEST[0],'raw_sha256':MAIN_MANIFEST[1]},'addendum':{'path':MAIN_ADDENDUM[0],'raw_sha256':MAIN_ADDENDUM[1]},'original_superseded_id':'baseline_v1:E012'}}
     text={'type':'string','minLength':1,'maxLength':4000}
     suggestion={'type':'object','additionalProperties':False,'required':['claim_id','release_id','status','evidence_refs','reason','missing_check'],

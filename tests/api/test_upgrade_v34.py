@@ -134,7 +134,12 @@ class UpgradeV34Acceptance(HTTPFixture):
         self.action('submit_sequence',{'target_id':'r3_panel','device_ids':derived});self.route32(43)
         self.assertEqual(self.state()['status'],'won');return self.state()
 
-    def test_initial_fixed_statistics_no_future_boards_and_no_hint_paid_request(self):
+    def test_initial_fixed_statistics_next_step_hint_and_post_win_no_paid_request(self):
+        """The hint-flow suite requires next_step while playing, including at entry.
+
+        Once won, no hint is available: no_suggestion, zero model calls and no
+        provider contexts.
+        """
         before=self.state();stats=before['statistics']
         self.assertEqual((before['schema_version'],before['level_version']),('1.4.0','3.4.0'))
         self.assertEqual((stats['clues_total'],stats['hidden_total'],stats['hint_count'],stats['mistake_count']),(10,2,0,0));self.assertIsNone(stats['finished_at']);self.assertIsNone(before['settlement']);self.assertNotIn('elapsed_seconds',stats)

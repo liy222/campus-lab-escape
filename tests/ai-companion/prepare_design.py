@@ -14,7 +14,7 @@ tests = [p.replace('\\', '/') for p in subprocess.check_output(['rg', '--files',
 digest = lambda p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest()
 payload = {
     'recorded_at': datetime.now(timezone.utc).isoformat(),
-    'head': subprocess.check_output(['git', '-c', 'safe.directory=D:/深度能力', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
+    'head': subprocess.check_output(['git', '-c', f'safe.directory={ROOT.as_posix()}', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
     'status': 'Design review only; formal waits Main SOURCE STOP candidate GO.',
     'source_sha256_at_review_snapshot': {p: digest(p) for p in paths},
     'old_test_sha256': {p: digest(p) for p in sorted(tests)},

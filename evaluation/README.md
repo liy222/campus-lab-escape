@@ -18,7 +18,7 @@ K1 使用已存在的真实 build/check 证据，判读仍为 mock 时必须标�
 
 ## 使用
 
-在 `D:\深度能力` 使用现有指定解释器，无需安装环境或更改目标依赖：
+在仓库根目录使用具备所需依赖的 Python 环境：
 
 ```powershell
 python -B -X utf8 -m evaluation.cli precheck --release baseline_v1
@@ -49,7 +49,7 @@ runtime raw SHA-256 从不重写。只有 Main 明确登记 `approved_crlf_to_lf
 
 `trusted/paid-gates.json` 是 Main 维护的当前有限批准表；历史空表不代表当前配置。CLI `--mode paid --approval-id ...` 只有 Main 明确 handoff 有限可信 gate 后才可用。gate 固定用途、集合/Claim hash、最大调用数、费用上限、token/timeout、到期时间以及官方 base/model。目标输入不能提供 gate，本次提示修正不新增或清空批准，不授权任何真实调用。
 
-独立 `provider.py` 不导入 backend/main/provider/budget。正式账本固定为原有 `D:\深度能力\data\ai-budget.sqlite`；仅 `mode=rw` 打开已存在的表，校验原 schema/10 CNY cap/frozen，不创建表、目录或新额度。事务预留/结算以 `scope=evaluation` 与既有协议的 1e-9 CNY 整数单位进行，所有项目 scope 共用总额。付费入口预检任何 scope 的 unknown/reserved；每次预留在 `BEGIN IMMEDIATE` 内再次检查整个共享账本，发现任一不确定调用就拒绝，不新增预留、不 dispatch。当前 gate、其他 evaluation gate、game、experiments、probe 均适用。未知/失败/中断保留预留；超界/异常型号冻结。
+独立 `provider.py` 不导入 backend/main/provider/budget。正式账本固定为原有 `data/ai-budget.sqlite`；仅 `mode=rw` 打开已存在的表，校验原 schema/10 CNY cap/frozen，不创建表、目录或新额度。事务预留/结算以 `scope=evaluation` 与既有协议的 1e-9 CNY 整数单位进行，所有项目 scope 共用总额。付费入口预检任何 scope 的 unknown/reserved；每次预留在 `BEGIN IMMEDIATE` 内再次检查整个共享账本，发现任一不确定调用就拒绝，不新增预留、不 dispatch。当前 gate、其他 evaluation gate、game、experiments、probe 均适用。未知/失败/中断保留预留；超界/异常型号冻结。
 
 固定 `https://api.deepseek.com` / `deepseek-flash`，无重定向/环境代理/自动重试；单调用至多 20 秒、1000 输出 token。按完整 JSON UTF-8 字节 `4×bytes+8192` 保守输入界，高峰每百万输入未命中 2 CNY、命中 0.04、输出 8，来源为 Main 的官方费率核对记录。费用是账本上界，不是供应商账单。
 

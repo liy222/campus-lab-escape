@@ -36,6 +36,40 @@ def test_campus_allowed_hosts_and_secure_cookie(monkeypatch, system):
                           "Origin": "http://secondary.test:8443"}).status_code == 200
 
 
+def test_campus_trust_proxy_preserves_host_origin_and_csrf(monkeypatch, tmp_path):
+    from backend.app.main import create_v5_app
+
+    base = "http://127.0.0.1:8001"
+    forwarded_headers = (
+        {"Forwarded": "for=192.0.2.2;proto=https;host=unlisted.invalid"},
+        {"X-Forwarded-For": "192.0.2.2", "X-Forwarded-Host": "unlisted.invalid"},
+    )
+    monkeypatch.delenv("CAMPUS_TRUST_PROXY", raising=False)
+    monkeypatch.setenv("CAMPUS_ALLOWED_HOSTS", "127.0.0.1:8001")
+    app = create_v5_app(tmp_path / "game-v5.sqlite")
+    with TestClient(app, base_url=base) as client:
+        for headers in forwarded_headers:
+            assert_error(client.get("/api/v2/auth/csrf", headers={"Origin": base, **headers}),
+                         400, "FORWARDED_HEADERS_REJECTED")
+
+    monkeypatch.setenv("CAMPUS_TRUST_PROXY", "true")
+    app = create_v5_app(tmp_path / "game-v5.sqlite")
+    with TestClient(app, base_url=base) as client:
+        for headers in forwarded_headers:
+            allowed = client.get("/api/v2/auth/csrf", headers={"Origin": base, **headers})
+            assert allowed.status_code == 200
+            assert_error(client.get("/api/v2/auth/csrf", headers={"Host": "unlisted.invalid", **headers}),
+                         400, "INVALID_HOST")
+            assert_error(client.get("/api/v2/auth/csrf", headers={"Origin": "http://unlisted.invalid", **headers}),
+                         403, "INVALID_ORIGIN")
+        headers = {"Origin": base, **forwarded_headers[1]}
+        credentials = {"username": "proxy_user", "password": "Synthetic-proxy-only!"}
+        denied = client.post("/api/v2/auth/register", headers=headers, json=credentials)
+        assert_error(denied, 403, "CSRF_FAILED")
+        headers["X-CSRF-Token"] = allowed.json()["data"]["csrf_token"]
+        assert client.post("/api/v2/auth/register", headers=headers, json=credentials).status_code == 201
+
+
 def test_campus_budget_environment_isolated_in_child(tmp_path):
     environment = {
         **os.environ,

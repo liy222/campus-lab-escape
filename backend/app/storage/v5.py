@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import logging
 import secrets
 import sqlite3
 import threading
@@ -16,6 +17,8 @@ from . import sharing
 from . import calibration
 from ..domain.generated import compile_level, GeneratedRules
 from ..domain.generation_observability import STAGES, safe_counts, safe_reason, source_snapshot, text_counts
+
+LOG = logging.getLogger(__name__)
 
 PASSWORD_HASHER=PasswordHasher(time_cost=2,memory_cost=19456,parallelism=1,hash_len=32,salt_len=16)
 HASH_SLOTS=threading.BoundedSemaphore(2)
@@ -316,6 +319,8 @@ class BoundStore(Store):
     def __init__(self,database,principal,rules,metadata):
         self.path=database.path; self.rules=rules; self.principal=dict(principal); self.metadata=metadata
         self.runtime_owner=database.base.runtime_owner
+        self.database = database
+        self._calibration_share_id = None
     def authenticate(self,c,session_id,token=None):
         row=c.execute('SELECT s.state_json FROM sessions s JOIN session_owners o ON o.session_id=s.session_id JOIN auth_sessions a ON a.user_id=o.user_id WHERE s.session_id=? AND o.user_id=? AND a.auth_id=? AND a.revoked=0 AND a.last_seen>? AND a.created_at>?',(session_id,self.principal['user_id'],self.principal['auth_id'],time.time()-1800,time.time()-28800)).fetchone()
         return self.parse_state(row['state_json']) if row else None
@@ -326,9 +331,26 @@ class BoundStore(Store):
             result.update(share_id=self.metadata['share_id'],challenge=sharing.challenge_projection(c,session_id))
         return result
 
+    def execute(self, session_id, token, operation, raw, parsed=True):
+        self._calibration_share_id = None
+        try:
+            result = super().execute(session_id, token, operation, raw, parsed)
+            share_id = self._calibration_share_id
+        finally:
+            self._calibration_share_id = None
+        if share_id is not None:
+            try:
+                calibration.refresh_live_calibration_post_commit(
+                    self.database, share_id, compiled=self.rules.compiled,
+                )
+            except (sqlite3.Error, ValueError) as error:
+                # The action and receipt are already committed. Keep their response authoritative.
+                LOG.warning("V5_LIVE_CALIBRATION_REFRESH_FAILED %s", type(error).__name__)
+        return result
+
     def after_mutation(self,c,session_id,operation,before,after,save_id=None):
         if self.metadata['mode']=='shared':
-            sharing.after_mutation(c,session_id,operation,before,after,save_id)
+            self._calibration_share_id = sharing.after_mutation(c,session_id,operation,before,after,save_id)
 
     def begin_v5_ai(self,session_id,request,provider):
         from ..domain.models import validate_generation
