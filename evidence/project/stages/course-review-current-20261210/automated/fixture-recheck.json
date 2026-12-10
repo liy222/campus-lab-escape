@@ -1,0 +1,25 @@
+{
+  "base_commit": "f8bfa11fbd7fff1b6ea365ed2d5c42d422eb7ef1",
+  "checkout_mode": "git archive --worktree-attributes with core.autocrlf=true",
+  "gitattributes_sha256_normalized_lf": "9eed4e6c3146f839d3a180dfc411a18ce6d29fae780d8347edf5a1d0904c5ba1",
+  "manifest_entries_verified": 13,
+  "historical_evidence_in_test_snapshot": false,
+  "command": [
+    "python",
+    "-X",
+    "utf8",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "-p",
+    "no:cacheprovider",
+    "tests/v5/test_difficulty_calibration.py::test_peer_fixture_manifest_sha256_integrity",
+    "tests/v5/test_difficulty_calibration.py::test_dq02_live_recalibration_during_active_shared_challenge"
+  ],
+  "started_utc": "2026-12-10T02:29:37.472713+00:00",
+  "ended_utc": "2026-12-10T02:29:42.844902+00:00",
+  "exit_code": 0,
+  "paid_calls": 0,
+  "log": "pytest-fixture-recheck.txt"
+}

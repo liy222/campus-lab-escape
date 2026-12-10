@@ -1,6 +1,27 @@
 # 课程评阅与评分材料索引
 
-本项目为《逃离校园实验室》。开发者为用户本人，AI参与实现、检查及材料整理；没有虚构其他组员、同伴验收或教师评分。当前代码在 `main`，最新功能实现 `cd0c238` 为共享与排行榜，11月5日本人检查于 `eea8e97` 归档。本索引只组织已有材料，不代表新的测试或评分。
+《逃离校园实验室》由用户本人开发，AI 参与实现、检查及材料整理。12 月 9–10 日的 `main` 增加难度标签、共享挑战快照隔离和便携启动，并同步契约及跨平台测试。外部复审基线为 `f8bfa11`。本次交付的自动运行见[实际结果](../evidence/project/stages/course-review-current-20261210/README.md)，共享玩法的本人检查见 `eea8e97` 归档。
+
+## 快速复现
+
+在仓库根目录使用已安装 [Python 锁定依赖](../backend/requirements.lock.txt)的解释器。下列命令检查共享挑战的难度快照隔离，使用仓库合成夹具和 pytest 临时数据库。
+
+```powershell
+python -m pytest -q tests/v5/test_difficulty_calibration.py::test_dq02_live_recalibration_during_active_shared_challenge
+```
+
+预期 1 项通过。先开赛的玩家保留旧快照，后开赛的玩家拿到新版本，关卡定义和旧尝试记录可以对照。 [快照规约](v5-difficulty-calibration-protocol.md#33-并发时序保证玩家-a-挑战中--后台升版-110--玩家-b-加入--玩家-a-结算) · [测试入口](../tests/v5/test_difficulty_calibration.py) · [本次验证日志](../evidence/project/stages/course-review-current-20261210/automated/pytest-fixture-recheck.txt)
+
+## 12 月外部复审核对
+
+| 外部复审发现 | 当前核对结论 | 凭据 |
+|---|---|---|
+| 生成结构有限，难度缺少真人数据 | 四种单链变体仍是当前结构边界。DQ-01 区分 9 格自动结构、18 条合成算例和待采集的真人样本 | [结构选择](../backend/app/domain/structure_variants.py#L61) · [难度报告](../evidence/project/stages/course-review-current-20261210/automated/difficulty.json) |
+| 旧登记摘要漂移 | 以 `f8bfa11` 的 Git 文件字节复算，71 项中 29 项不同。11 月 2 日 C1–C3 结论绑定原源码与证据 | [历史评价登记](../evaluation/v5/registration.json) · [摘要核对](../evidence/project/stages/course-review-current-20261210/automated/repository-audit.json) |
+| 生成任务缺少全局限额 | 现有事务限制全局 2 个、每账号 1 个在途任务。进程重启时在途任务仍会中断，并按阶段留下失败或未知状态 | [并发和重启处理](../backend/app/storage/v5.py) |
+| V2 契约检查退出 2 | 复审命令漏传必填的 `--output`。按正常入口执行退出 0，核查 26 条路由和 196 个生成状态 | [检查入口](../contracts/v2/check_contracts.py) · [实际结果](../evidence/project/stages/course-review-current-20261210/automated/contract-v2.json) |
+| 测试依赖证据目录，部分断言太宽 | 原空字符串断言改为检查 `PRECONDITION_FAILED`。当前 pytest 从本地夹具读取输入，定向检查在省去历史证据目录的临时源码副本运行。Windows 导出引起的夹具换行问题已通过原始字节复测 | [测试夹具与来源](../tests/v5/fixtures/review-fixtures.md) · [运行范围](../evidence/project/stages/course-review-current-20261210/README.md) |
+| 历史手绘包存在重复图片 | 逐字节相同的副本共 85 份、约 157 MiB。制作包、验收路径及运行资源均可按清单核查 | [文件对应表](../evidence/project/stages/course-review-current-20261210/automated/art-duplicates.csv) · [历史手绘包验收](../output/art-concepts/asset-pack/accepted.json) |
 
 ## 建议阅读顺序
 
@@ -29,7 +50,7 @@
 
 | 主题 | 自动执行/评价 | 本人核验及范围 |
 |---|---|---|
-| 最新共享与排行榜 | [交付](../evidence/project/stages/v5-sharing-leaderboard/reviews/delivery.md)、[独立QA](../evidence/project/stages/v5-sharing-leaderboard/reviews/qa.md)、[阶段元数据](../evidence/project/stages/v5-sharing-leaderboard/stage.json) | [11月5日原话、9张不同原图及10附件来源](../evidence/project/human-reviews/v5-sharing-leaderboard/round-01/review.md)：同轮读档继续计时、跨轮练习、排行及取消后的访问等；未自动扩为整版接受 |
+| 共享与排行榜 | [交付](../evidence/project/stages/v5-sharing-leaderboard/reviews/delivery.md)、[独立QA](../evidence/project/stages/v5-sharing-leaderboard/reviews/qa.md)、[阶段元数据](../evidence/project/stages/v5-sharing-leaderboard/stage.json) | [11月5日原话、9张不同原图及10附件来源](../evidence/project/human-reviews/v5-sharing-leaderboard/round-01/review.md)：同轮读档继续计时、跨轮练习、排行及取消后的访问等；未自动扩为整版接受 |
 | 账号与私有数据隔离 | [API及桌面检查](../evidence/project/stages/v5-login-usernames/reviews/qa.md) | [错误密码拒绝、跨账号关卡/存档隔离及本人截图](../evidence/project/human-reviews/v5-login-usernames/round-01/review.md) |
 | Key临时使用及清空 | [专项实际结果](../evidence/project/stages/v5-key-safety/reviews/qa.md) | [本人反馈及自动辅助图来源](../evidence/project/human-reviews/v5-key-safety/round-01/review.md)，自动图不冒充本人截图 |
 | 生成可靠性 | [六次获批真实样本](../evidence/project/stages/v5-generation-reliability/evaluation/real-summary.json)、[交付边界](../evidence/project/stages/v5-generation-reliability/reviews/delivery.md) | [本人定性反馈](../evidence/project/human-reviews/v5-generation-reliability/round-01/review.md)；六次成功不外推总体成功率 |

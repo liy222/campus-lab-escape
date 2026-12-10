@@ -1,0 +1,97 @@
+{
+  "operator": "Codex，受用户委托执行当前评阅交付检查",
+  "base_commit": "f8bfa11fbd7fff1b6ea365ed2d5c42d422eb7ef1",
+  "snapshot": "git archive scoped to runtime, contracts, scripts, tests and frontend source, plus the review test overlays",
+  "overlay_sha256_normalized_lf": {
+    "tests/v5/test_blueprint_generation.py": "bf3f64ce08ca6236d3d057239397a5820d47960dccc4f58e13e6418cb01c7ca6",
+    "tests/v5/test_blueprint_item_context.py": "8b20110bc35d832d1b7a2f72e534484a6da81ce1878ea9081e1af162d1f9bdd2",
+    "tests/v5/test_generation_text_authority.py": "556c40c7848f7b53ffcf9f8456710947a0ff4842d8ac98c6f96d0b544213a20a",
+    "tests/v5/test_narrative_guard.py": "c4ec2c497cd71aa1aeafbbc07594d569cb58c8dc173b328ad35f4554326477ba",
+    "tests/v5/test_observability_independent.py": "3e15b55925a31204c37416283958ce384aa8d99b6ddcfd48f5eb80cd31c7faeb",
+    "tests/v5/test_round2_ai_fixed.py": "2cf42cdb4e19a2911be51e14bcb92ad18839a5adb6f0284a3259084d8df8e4ef",
+    "tests/v5/test_sharing.py": "8cfe3c6700ddfdd117c441bd96077995f950a4357fa275c260af62911d24d381",
+    "tests/v5/test_structure_variants.py": "9995d1e6bf9dc6a802ce357099b6d2c4ab150dcb2ebc036f21b37eb58f1c6194",
+    "tests/v5/test_kernel.py": "71dba4301a0268e38069c5f4cb5641fc27a8c1e11ae5b6c6104a6553ba23387d",
+    "tests/v5/test_difficulty_calibration.py": "ae412046a910c24f07e198b4e270ad5fac90a2f2460f42c6b03ff72d72af7bde",
+    "tests/v5/conftest.py": "d82f15e80b813f315bc35e5b0dda500cb5146018f3ea516c80045a2c3fe033d1",
+    "tests/v5/fixtures/narrative_guard_examples.json": "40b6941619e437bbb93a4fcda059be4e96c63bf93a662b20bdc76d30838518cc",
+    "tests/v5/fixtures/round2_public_companion.json": "97faee55d7f98d02a44a25be9e8248a214517727aa28c8ade61781dd4a469159"
+  },
+  "historical_evidence_in_test_snapshot": false,
+  "python": "3.14.7",
+  "observation_outputs_in_scratch": {
+    "blueprint": 23,
+    "item-context": 4,
+    "text-authority": 26,
+    "narrative": 23,
+    "observability": 1,
+    "round2": 3,
+    "sharing": 1,
+    "structure": 41
+  },
+  "real_model_calls": 0,
+  "paid_calls": 0,
+  "full_product_suite_rerun": false,
+  "runs": [
+    {
+      "check": "pytest",
+      "command": [
+        "<python-env>\\python.exe",
+        "-X",
+        "utf8",
+        "-B",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/v5/test_blueprint_generation.py",
+        "tests/v5/test_blueprint_item_context.py",
+        "tests/v5/test_generation_text_authority.py",
+        "tests/v5/test_narrative_guard.py",
+        "tests/v5/test_observability_independent.py",
+        "tests/v5/test_round2_ai_fixed.py",
+        "tests/v5/test_sharing.py",
+        "tests/v5/test_structure_variants.py",
+        "tests/v5/test_kernel.py",
+        "tests/v5/test_difficulty_calibration.py"
+      ],
+      "started_utc": "2026-12-10T02:12:35.830259+00:00",
+      "ended_utc": "2026-12-10T02:13:22.486423+00:00",
+      "exit_code": 1,
+      "log": "pytest.txt"
+    },
+    {
+      "check": "contract-v2",
+      "command": [
+        "<python-env>\\python.exe",
+        "-X",
+        "utf8",
+        "-B",
+        "contracts/v2/check_contracts.py",
+        "--output",
+        "<scratch>\\contract.json"
+      ],
+      "started_utc": "2026-12-10T02:13:22.486485+00:00",
+      "ended_utc": "2026-12-10T02:13:25.109629+00:00",
+      "exit_code": 0,
+      "log": "contract-v2.txt"
+    },
+    {
+      "check": "difficulty",
+      "command": [
+        "<python-env>\\python.exe",
+        "-X",
+        "utf8",
+        "-B",
+        "scripts/run_difficulty_holdout_eval.py",
+        "--output",
+        "<scratch>\\difficulty.json"
+      ],
+      "started_utc": "2026-12-10T02:13:25.109714+00:00",
+      "ended_utc": "2026-12-10T02:13:26.049857+00:00",
+      "exit_code": 0,
+      "log": "difficulty.txt"
+    }
+  ]
+}

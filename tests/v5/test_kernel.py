@@ -81,8 +81,9 @@ def test_circuit_reciprocal_and_material_gates():
     assert not circuit.connected([0]*9)
     compiled=g.compile_level(make_fixture(3,'hard'),3,'hard'); rules=g.GeneratedRules(compiled); state=rules.initial_state()
     # A derived correct answer must not bypass material/observation prerequisites.
-    with pytest.raises(RuleError,match=''):
+    with pytest.raises(RuleError) as error:
         rules.apply_action(state,'submit_code',{'target_id':'puzzle_0','code':compiled.answers['puzzle_0']})
+    assert error.value.code=='PRECONDITION_FAILED'
     state,_=rules.apply_action(state,'inspect',{'object_id':'obj_puzzle_0'})
     with pytest.raises(RuleError) as error: rules.apply_action(state,'submit_code',{'target_id':'puzzle_0','code':compiled.answers['puzzle_0']})
     assert error.value.code=='PRECONDITION_FAILED'

@@ -15,7 +15,7 @@ import sys
 import time
 
 from tests.v5.fixtures_generated import model_object_names
-from tests.v5.conftest import Actor, CANARY, FixtureGenerator, private_game_hash, rid
+from tests.v5.conftest import Actor, CANARY, FixtureGenerator, observation_directory, private_game_hash, rid
 import httpx
 import pytest
 from jsonschema import Draft202012Validator
@@ -50,11 +50,9 @@ def digest(value):
 
 
 def observe(name, value):
-    directory = os.environ.get('STRUCTURE_QA_OUTPUT')
-    if not directory:
+    target = observation_directory('STRUCTURE_QA_OUTPUT', EPOCH / 'qa')
+    if target is None:
         return
-    target = Path(directory).resolve()
-    target.relative_to((EPOCH / 'qa').resolve())
     assert Path(name).name == name and name.endswith('.json')
     target.mkdir(parents=True, exist_ok=True)
     with (target / name).open('x', encoding='utf-8') as stream:

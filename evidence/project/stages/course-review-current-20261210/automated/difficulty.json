@@ -1,0 +1,795 @@
+{
+  "schema_version": "1.0.0",
+  "protocol": {
+    "schema_version": "1.0.0",
+    "calibration_version": "1.0.0",
+    "threshold_version": "1.0.0",
+    "min_sample_size": 10,
+    "high_confidence_sample_size": 20,
+    "holdout_target_within_one_tier_rate": 0.85,
+    "difficulty_semantics": {
+      "room_count": "scale",
+      "difficulty": "reasoning_complexity_within_same_room_count"
+    },
+    "sample_rules": {
+      "population": "first_time_non_author_unaided",
+      "exclude_author_from_unaided": true,
+      "exclude_repeat_attempts_from_unaided": true,
+      "exclude_external_walkthrough": true,
+      "assisted_records": "separate_cohort",
+      "settlement_rating_is_not_difficulty": true
+    },
+    "primary_metrics": [
+      "unaided_first_clear_rate",
+      "median_first_clear_seconds",
+      "p75_first_clear_seconds",
+      "any_hint_rate",
+      "median_mistakes",
+      "abandon_rate",
+      "post_full_hint_completion_rate"
+    ],
+    "optional_subjective_metric": "subjective_difficulty",
+    "provisional_thresholds": {
+      "easy": {
+        "unaided_first_clear_rate_min": 0.7,
+        "any_hint_rate_max": 0.3
+      },
+      "normal": {
+        "unaided_first_clear_rate_range": [
+          0.45,
+          0.7
+        ],
+        "relative_median_seconds_min_vs_easy": 1.25
+      },
+      "hard": {
+        "unaided_first_clear_rate_range": [
+          0.15,
+          0.45
+        ],
+        "relative_median_seconds_min_vs_normal": 1.25
+      },
+      "all_levels": {
+        "post_full_hint_completion_rate_min": 0.85,
+        "critical_ambiguities_max": 0
+      }
+    },
+    "freeze_rule": "Thresholds are frozen prior to holdout evaluation and may not be edited post-hoc."
+  },
+  "data_tiering": {
+    "real_blueprint_matrix": "executed_offline_real_v5_compiler",
+    "deterministic_algorithm_cases": "executed_offline_18_deterministic_cases",
+    "human_small_sample": "not_collected_pending_human_playtest"
+  },
+  "real_blueprint_matrix": [
+    {
+      "blueprint_id": "position_v1-r1-easy",
+      "room_count": 1,
+      "requested_difficulty": "easy",
+      "structural_predicted_difficulty": "easy",
+      "structural_complexity_score": 9.7,
+      "puzzle_count": 2,
+      "combination_puzzles": 1,
+      "max_dependency_depth": 2,
+      "cross_room_dependencies": 0,
+      "minimal_required_actions": 8,
+      "distinct_mechanisms": 2,
+      "critical_ambiguities": 0,
+      "definition_hash": "19ff438bb096f92a3dd593d9d6fd6fb910f1abef7552e4a59a0d4fd16e120bbc"
+    },
+    {
+      "blueprint_id": "position_v1-r1-normal",
+      "room_count": 1,
+      "requested_difficulty": "normal",
+      "structural_predicted_difficulty": "normal",
+      "structural_complexity_score": 17.65,
+      "puzzle_count": 3,
+      "combination_puzzles": 2,
+      "max_dependency_depth": 3,
+      "cross_room_dependencies": 0,
+      "minimal_required_actions": 11,
+      "distinct_mechanisms": 3,
+      "critical_ambiguities": 0,
+      "definition_hash": "e3f746893a06ead200d86e0e069318e7e36560608df9018e3cc07a2cf4a685ec"
+    },
+    {
+      "blueprint_id": "position_v1-r1-hard",
+      "room_count": 1,
+      "requested_difficulty": "hard",
+      "structural_predicted_difficulty": "hard",
+      "structural_complexity_score": 24.45,
+      "puzzle_count": 4,
+      "combination_puzzles": 2,
+      "max_dependency_depth": 4,
+      "cross_room_dependencies": 0,
+      "minimal_required_actions": 23,
+      "distinct_mechanisms": 4,
+      "critical_ambiguities": 0,
+      "definition_hash": "2de48086646e780e2f0f7f67fafad538c1771fd732a83e9e0289ee783e26b866"
+    },
+    {
+      "blueprint_id": "position_v1-r2-easy",
+      "room_count": 2,
+      "requested_difficulty": "easy",
+      "structural_predicted_difficulty": "easy",
+      "structural_complexity_score": 16.4,
+      "puzzle_count": 3,
+      "combination_puzzles": 2,
+      "max_dependency_depth": 3,
+      "cross_room_dependencies": 2,
+      "minimal_required_actions": 12,
+      "distinct_mechanisms": 3,
+      "critical_ambiguities": 0,
+      "definition_hash": "d1fbc8e8c5668c7112b600f168f686bc24569a377734b22dec0b967a0505c426"
+    },
+    {
+      "blueprint_id": "position_v1-r2-normal",
+      "room_count": 2,
+      "requested_difficulty": "normal",
+      "structural_predicted_difficulty": "normal",
+      "structural_complexity_score": 22.3,
+      "puzzle_count": 4,
+      "combination_puzzles": 2,
+      "max_dependency_depth": 4,
+      "cross_room_dependencies": 2,
+      "minimal_required_actions": 24,
+      "distinct_mechanisms": 4,
+      "critical_ambiguities": 0,
+      "definition_hash": "f38a2b40e331c114f9b7800a658ad00132d3380f4c40be1597e9fb9eeb77cc8d"
+    },
+    {
+      "blueprint_id": "position_v1-r2-hard",
+      "room_count": 2,
+      "requested_difficulty": "hard",
+      "structural_predicted_difficulty": "hard",
+      "structural_complexity_score": 29.1,
+      "puzzle_count": 5,
+      "combination_puzzles": 3,
+      "max_dependency_depth": 5,
+      "cross_room_dependencies": 2,
+      "minimal_required_actions": 28,
+      "distinct_mechanisms": 4,
+      "critical_ambiguities": 0,
+      "definition_hash": "a206bfc3ffc48e2d92b44335f698296537a9a2772bcf5b95fc504436505b5857"
+    },
+    {
+      "blueprint_id": "position_v1-r3-easy",
+      "room_count": 3,
+      "requested_difficulty": "easy",
+      "structural_predicted_difficulty": "easy",
+      "structural_complexity_score": 20.5,
+      "puzzle_count": 4,
+      "combination_puzzles": 2,
+      "max_dependency_depth": 4,
+      "cross_room_dependencies": 3,
+      "minimal_required_actions": 25,
+      "distinct_mechanisms": 4,
+      "critical_ambiguities": 0,
+      "definition_hash": "59904438ce2db9d69ac545e3663adc62724ad45bbd553d123a211735bfecee83"
+    },
+    {
+      "blueprint_id": "position_v1-r3-normal",
+      "room_count": 3,
+      "requested_difficulty": "normal",
+      "structural_predicted_difficulty": "normal",
+      "structural_complexity_score": 27.2,
+      "puzzle_count": 5,
+      "combination_puzzles": 3,
+      "max_dependency_depth": 5,
+      "cross_room_dependencies": 3,
+      "minimal_required_actions": 29,
+      "distinct_mechanisms": 4,
+      "critical_ambiguities": 0,
+      "definition_hash": "1f722d4351ffe24792f60c6ae73eaf7bea568480daa2c3b9b484600816e3b6ef"
+    },
+    {
+      "blueprint_id": "position_v1-r3-hard",
+      "room_count": 3,
+      "requested_difficulty": "hard",
+      "structural_predicted_difficulty": "hard",
+      "structural_complexity_score": 33.9,
+      "puzzle_count": 6,
+      "combination_puzzles": 4,
+      "max_dependency_depth": 6,
+      "cross_room_dependencies": 3,
+      "minimal_required_actions": 33,
+      "distinct_mechanisms": 4,
+      "critical_ambiguities": 0,
+      "definition_hash": "7715307e124f2f2a344550550997b1919c013b1cd13abb918a3bfefda4fbca85"
+    }
+  ],
+  "deterministic_algorithm_cases": {
+    "evidence_source_tier": "deterministic_algorithm_cases",
+    "statistical_validity": "none_deterministic_algorithm_check_only",
+    "disclaimer": "这 18 条合成用例仅用于确定性校准算法边界校验，不是统计意义上的独立留出集。",
+    "total_cases": 18,
+    "exact_match_count": 15,
+    "exact_match_rate": 0.8333,
+    "within_one_tier_count": 17,
+    "within_one_tier_rate": 0.9444,
+    "pre_registered_target_rate": 0.85,
+    "target_met": true,
+    "flagged_over_one_tier_drift_count": 1,
+    "room_group_monotonicity": {
+      "1_room": {
+        "room_count": 1,
+        "calibration_version": "1.0.0",
+        "threshold_version": "1.0.0",
+        "monotonic_order_valid": true,
+        "systematic_inversion": false,
+        "median_ratios": {
+          "normal_over_easy": 1.662,
+          "hard_over_normal": 1.422
+        },
+        "tiers": {
+          "easy": {
+            "requested_difficulty": "easy",
+            "observed_difficulty": "easy",
+            "sample_size": 34,
+            "metrics": {
+              "unaided_first_clear_rate": 0.79,
+              "median_first_clear_seconds": 192.5,
+              "p75_first_clear_seconds": 257.5,
+              "any_hint_rate": 0.21,
+              "median_mistakes": 0.75,
+              "abandon_rate": 0.0,
+              "post_full_hint_completion_rate": 1.0
+            },
+            "subjective_difficulty": 1.95
+          },
+          "normal": {
+            "requested_difficulty": "normal",
+            "observed_difficulty": "normal",
+            "sample_size": 33,
+            "metrics": {
+              "unaided_first_clear_rate": 0.515,
+              "median_first_clear_seconds": 320.0,
+              "p75_first_clear_seconds": 437.5,
+              "any_hint_rate": 0.485,
+              "median_mistakes": 2.25,
+              "abandon_rate": 0.065,
+              "post_full_hint_completion_rate": 0.935
+            },
+            "subjective_difficulty": 3.15
+          },
+          "hard": {
+            "requested_difficulty": "hard",
+            "observed_difficulty": "hard",
+            "sample_size": 36,
+            "metrics": {
+              "unaided_first_clear_rate": 0.37,
+              "median_first_clear_seconds": 455.0,
+              "p75_first_clear_seconds": 625.0,
+              "any_hint_rate": 0.63,
+              "median_mistakes": 3.5,
+              "abandon_rate": 0.08,
+              "post_full_hint_completion_rate": 0.92
+            },
+            "subjective_difficulty": 4.0
+          }
+        },
+        "violations": []
+      },
+      "2_room": {
+        "room_count": 2,
+        "calibration_version": "1.0.0",
+        "threshold_version": "1.0.0",
+        "monotonic_order_valid": true,
+        "systematic_inversion": false,
+        "median_ratios": {
+          "normal_over_easy": 1.445,
+          "hard_over_normal": 1.492
+        },
+        "tiers": {
+          "easy": {
+            "requested_difficulty": "easy",
+            "observed_difficulty": "easy",
+            "sample_size": 32,
+            "metrics": {
+              "unaided_first_clear_rate": 0.71,
+              "median_first_clear_seconds": 320.0,
+              "p75_first_clear_seconds": 432.5,
+              "any_hint_rate": 0.29,
+              "median_mistakes": 1.25,
+              "abandon_rate": 0.035,
+              "post_full_hint_completion_rate": 0.965
+            },
+            "subjective_difficulty": 2.3
+          },
+          "normal": {
+            "requested_difficulty": "normal",
+            "observed_difficulty": "normal",
+            "sample_size": 36,
+            "metrics": {
+              "unaided_first_clear_rate": 0.53,
+              "median_first_clear_seconds": 462.5,
+              "p75_first_clear_seconds": 630.0,
+              "any_hint_rate": 0.47,
+              "median_mistakes": 2.0,
+              "abandon_rate": 0.055,
+              "post_full_hint_completion_rate": 0.945
+            },
+            "subjective_difficulty": 3.05
+          },
+          "hard": {
+            "requested_difficulty": "hard",
+            "observed_difficulty": "hard",
+            "sample_size": 35,
+            "metrics": {
+              "unaided_first_clear_rate": 0.29,
+              "median_first_clear_seconds": 690.0,
+              "p75_first_clear_seconds": 935.0,
+              "any_hint_rate": 0.71,
+              "median_mistakes": 3.75,
+              "abandon_rate": 0.14,
+              "post_full_hint_completion_rate": 0.885
+            },
+            "subjective_difficulty": 4.25
+          }
+        },
+        "violations": []
+      },
+      "3_room": {
+        "room_count": 3,
+        "calibration_version": "1.0.0",
+        "threshold_version": "1.0.0",
+        "monotonic_order_valid": true,
+        "systematic_inversion": false,
+        "median_ratios": {
+          "normal_over_easy": 1.6,
+          "hard_over_normal": 1.5
+        },
+        "tiers": {
+          "easy": {
+            "requested_difficulty": "easy",
+            "observed_difficulty": "easy",
+            "sample_size": 38,
+            "metrics": {
+              "unaided_first_clear_rate": 0.735,
+              "median_first_clear_seconds": 437.5,
+              "p75_first_clear_seconds": 602.5,
+              "any_hint_rate": 0.265,
+              "median_mistakes": 1.0,
+              "abandon_rate": 0.03,
+              "post_full_hint_completion_rate": 0.97
+            },
+            "subjective_difficulty": 2.15
+          },
+          "normal": {
+            "requested_difficulty": "normal",
+            "observed_difficulty": "normal",
+            "sample_size": 36,
+            "metrics": {
+              "unaided_first_clear_rate": 0.47,
+              "median_first_clear_seconds": 700.0,
+              "p75_first_clear_seconds": 960.0,
+              "any_hint_rate": 0.53,
+              "median_mistakes": 2.25,
+              "abandon_rate": 0.055,
+              "post_full_hint_completion_rate": 0.945
+            },
+            "subjective_difficulty": 3.3
+          },
+          "hard": {
+            "requested_difficulty": "hard",
+            "observed_difficulty": "hard",
+            "sample_size": 20,
+            "metrics": {
+              "unaided_first_clear_rate": 0.25,
+              "median_first_clear_seconds": 1050.0,
+              "p75_first_clear_seconds": 1460.0,
+              "any_hint_rate": 0.75,
+              "median_mistakes": 4.0,
+              "abandon_rate": 0.15,
+              "post_full_hint_completion_rate": 0.9
+            },
+            "subjective_difficulty": 4.5
+          }
+        },
+        "violations": []
+      }
+    },
+    "cases": [
+      {
+        "id": "HO-R1-E1",
+        "room_count": 1,
+        "requested_difficulty": "easy",
+        "structural_predicted_difficulty": "easy",
+        "observed_difficulty": "easy",
+        "calibrated_difficulty": "easy",
+        "calibration_confidence": "medium",
+        "evidence_status": "calibrated",
+        "calibrated_difficulty_eligible": true,
+        "tier_error": 0,
+        "metrics": {
+          "unaided_first_clear_rate": 0.83,
+          "median_first_clear_seconds": 180,
+          "p75_first_clear_seconds": 245,
+          "any_hint_rate": 0.17,
+          "median_mistakes": 0.5,
+          "abandon_rate": 0.0,
+          "post_full_hint_completion_rate": 1.0
+        },
+        "subjective_difficulty": 1.8
+      },
+      {
+        "id": "HO-R1-E2",
+        "room_count": 1,
+        "requested_difficulty": "easy",
+        "structural_predicted_difficulty": "easy",
+        "observed_difficulty": "easy",
+        "calibrated_difficulty": "easy",
+        "calibration_confidence": "medium",
+        "evidence_status": "calibrated",
+        "calibrated_difficulty_eligible": true,
+        "tier_error": 0,
+        "metrics": {
+          "unaided_first_clear_rate": 0.75,
+          "median_first_clear_seconds": 205,
+          "p75_first_clear_seconds": 270,
+          "any_hint_rate": 0.25,
+          "median_mistakes": 1.0,
+          "abandon_rate": 0.0,
+          "post_full_hint_completion_rate": 1.0
+        },
+        "subjective_difficulty": 2.1
+      },
+      {
+        "id": "HO-R1-N1",
+        "room_count": 1,
+        "requested_difficulty": "normal",
+        "structural_predicted_difficulty": "normal",
+        "observed_difficulty": "normal",
+        "calibrated_difficulty": "normal",
+        "calibration_confidence": "medium",
+        "evidence_status": "calibrated",
+        "calibrated_difficulty_eligible": true,
+        "tier_error": 0,
+        "metrics": {
+          "unaided_first_clear_rate": 0.56,
+          "median_first_clear_seconds": 300,
+          "p75_first_clear_seconds": 410,
+          "any_hint_rate": 0.44,
+          "median_mistakes": 2.0,
+          "abandon_rate": 0.06,
+          "post_full_hint_completion_rate": 0.94
+        },
+        "subjective_difficulty": 3.0
+      },
+      {
+        "id": "HO-R1-N2",
+        "room_count": 1,
+        "requested_difficulty": "normal",
+        "structural_predicted_difficulty": "normal",
+        "observed_difficulty": "normal",
+        "calibrated_difficulty": "normal",
+        "calibration_confidence": "medium",
+        "evidence_status": "calibrated",
+        "calibrated_difficulty_eligible": true,
+        "tier_error": 0,
+        "metrics": {
+          "unaided_first_clear_rate": 0.47,
+          "median_first_clear_seconds": 340,
+          "p75_first_clear_seconds": 465,
+          "any_hint_rate": 0.53,
+          "median_mistakes": 2.5,
+          "abandon_rate": 0.07,
+          "post_full_hint_completion_rate": 0.93
+        },
+        "subjective_difficulty": 3.3
+      },
+      {
+        "id": "HO-R1-H1",
+        "room_count": 1,
+        "requested_difficulty": "hard",
+        "structural_predicted_difficulty": "hard",
+        "observed_difficulty": "hard",
+        "calibrated_difficulty": "hard",
+        "calibration_confidence": "high",
+        "evidence_status": "calibrated",
+        "calibrated_difficulty_eligible": true,
+        "tier_error": 0,
+        "metrics": {
+          "unaided_first_clear_rate": 0.3,
+          "median_first_clear_seconds": 480,
+          "p75_first_clear_seconds": 660,
+          "any_hint_rate": 0.7,
+          "median_mistakes": 4.0,
+          "abandon_rate": 0.1,
+          "post_full_hint_completion_rate": 0.9
+        },
+        "subjective_difficulty": 4.2
+      },
+      {
+        "id": "HO-R1-H2",
+        "room_count": 1,
+        "requested_difficulty": "hard",
+        "structural_predicted_difficulty": "hard",
+        "observed_difficulty": "hard",
+        "calibrated_difficulty": "hard",
+        "calibration_confidence": "medium",
+        "evidence_status": "calibrated",
+        "calibrated_difficulty_eligible": true,
+        "tier_error": 0,
+        "metrics": {
+          "unaided_first_clear_rate": 0.44,
+          "median_first_clear_seconds": 430,
+          "p75_first_clear_seconds": 590,
+          "any_hint_rate": 0.56,
+          "median_mistakes": 3.0,
+          "abandon_rate": 0.06,
+          "post_full_hint_completion_rate": 0.94
+        },
+        "subjective_difficulty": 3.8
+      },
+      {
+        "id": "HO-R2-E1",
+        "room_count": 2,
+        "requested_difficulty": "easy",
+        "structural_predicted_difficulty": "easy",
+        "observed_difficulty": "easy",
+        "calibrated_difficulty": "easy",
+        "calibration_confidence": "medium",
+        "evidence_status": "calibrated",
+        "calibrated_difficulty_eligible": true,
+        "tier_error": 0,
+        "metrics": {
+          "unaided_first_clear_rate": 0.78,
+          "median_first_clear_seconds": 290,
+          "p75_first_clear_seconds": 395,
+          "any_hint_rate": 0.22,
+          "median_mistakes": 1.0,
+          "abandon_rate": 0.0,
+          "post_full_hint_completion_rate": 1.0
+        },
+        "subjective_difficulty": 2.0
+      },
+      {
+        "id": "HO-R2-E2",
+        "room_count": 2,
+        "requested_difficulty": "easy",
+        "structural_predicted_difficulty": "easy",
+        "observed_difficulty": "normal",
+        "calibrated_difficulty": "normal",
+        "calibration_confidence": "medium",
+        "evidence_status": "calibrated",
+        "calibrated_difficulty_eligible": true,
+        "tier_error": 1,
+        "metrics": {
+          "unaided_first_clear_rate": 0.64,
+          "median_first_clear_seconds": 350,
+          "p75_first_clear_seconds": 470,
+          "any_hint_rate": 0.36,
+          "median_mistakes": 1.5,
+          "abandon_rate": 0.07,
+          "post_full_hint_completion_rate": 0.93
+        },
+        "subjective_difficulty": 2.6
+      },
+      {
+        "id": "HO-R2-N1",
+        "room_count": 2,
+        "requested_difficulty": "normal",
+        "structural_predicted_difficulty": "normal",
+        "observed_difficulty": "normal",
+        "calibrated_difficulty": "normal",
+        "calibration_confidence": "high",
+        "evidence_status": "calibrated",
+        "calibrated_difficulty_eligible": true,
+        "tier_error": 0,
+        "metrics": {
+          "unaided_first_clear_rate": 0.5,
+          "median_first_clear_seconds": 470,
+          "p75_first_clear_seconds": 640,
+          "any_hint_rate": 0.5,
+          "median_mistakes": 2.0,
+          "abandon_rate": 0.05,
+          "post_full_hint_completion_rate": 0.95
+        },
+        "subjective_difficulty": 3.1
+      },
+      {
+        "id": "HO-R2-N2",
+        "room_count": 2,
+        "requested_difficulty": "normal",
+        "structural_predicted_difficulty": "normal",
+        "observed_difficulty": "normal",
+        "calibrated_difficulty": "normal",
+        "calibration_confidence": "medium",
+        "evidence_status": "calibrated",
+        "calibrated_difficulty_eligible": true,
+        "tier_error": 0,
+        "metrics": {
+          "unaided_first_clear_rate": 0.56,
+          "median_first_clear_seconds": 455,
+          "p75_first_clear_seconds": 620,
+          "any_hint_rate": 0.44,
+          "median_mistakes": 2.0,
+          "abandon_rate": 0.06,
+          "post_full_hint_completion_rate": 0.94
+        },
+        "subjective_difficulty": 3.0
+      },
+      {
+        "id": "HO-R2-H1",
+        "room_count": 2,
+        "requested_difficulty": "hard",
+        "structural_predicted_difficulty": "hard",
+        "observed_difficulty": "hard",
+        "calibrated_difficulty": "hard",
+        "calibration_confidence": "high",
+        "evidence_status": "calibrated",
+        "calibrated_difficulty_eligible": true,
+        "tier_error": 0,
+        "metrics": {
+          "unaided_first_clear_rate": 0.25,
+          "median_first_clear_seconds": 710,
+          "p75_first_clear_seconds": 960,
+          "any_hint_rate": 0.75,
+          "median_mistakes": 4.0,
+          "abandon_rate": 0.15,
+          "post_full_hint_completion_rate": 0.9
+        },
+        "subjective_difficulty": 4.4
+      },
+      {
+        "id": "HO-R2-H2",
+        "room_count": 2,
+        "requested_difficulty": "hard",
+        "structural_predicted_difficulty": "hard",
+        "observed_difficulty": "hard",
+        "calibrated_difficulty": "hard",
+        "calibration_confidence": "medium",
+        "evidence_status": "calibrated",
+        "calibrated_difficulty_eligible": true,
+        "tier_error": 0,
+        "metrics": {
+          "unaided_first_clear_rate": 0.33,
+          "median_first_clear_seconds": 670,
+          "p75_first_clear_seconds": 910,
+          "any_hint_rate": 0.67,
+          "median_mistakes": 3.5,
+          "abandon_rate": 0.13,
+          "post_full_hint_completion_rate": 0.87
+        },
+        "subjective_difficulty": 4.1
+      },
+      {
+        "id": "HO-R3-E1",
+        "room_count": 3,
+        "requested_difficulty": "easy",
+        "structural_predicted_difficulty": "easy",
+        "observed_difficulty": "easy",
+        "calibrated_difficulty": "easy",
+        "calibration_confidence": "high",
+        "evidence_status": "calibrated",
+        "calibrated_difficulty_eligible": true,
+        "tier_error": 0,
+        "metrics": {
+          "unaided_first_clear_rate": 0.75,
+          "median_first_clear_seconds": 430,
+          "p75_first_clear_seconds": 590,
+          "any_hint_rate": 0.25,
+          "median_mistakes": 1.0,
+          "abandon_rate": 0.0,
+          "post_full_hint_completion_rate": 1.0
+        },
+        "subjective_difficulty": 2.1
+      },
+      {
+        "id": "HO-R3-E2",
+        "room_count": 3,
+        "requested_difficulty": "easy",
+        "structural_predicted_difficulty": "easy",
+        "observed_difficulty": "easy",
+        "calibrated_difficulty": "easy",
+        "calibration_confidence": "medium",
+        "evidence_status": "calibrated",
+        "calibrated_difficulty_eligible": true,
+        "tier_error": 0,
+        "metrics": {
+          "unaided_first_clear_rate": 0.72,
+          "median_first_clear_seconds": 445,
+          "p75_first_clear_seconds": 615,
+          "any_hint_rate": 0.28,
+          "median_mistakes": 1.0,
+          "abandon_rate": 0.06,
+          "post_full_hint_completion_rate": 0.94
+        },
+        "subjective_difficulty": 2.2
+      },
+      {
+        "id": "HO-R3-N1",
+        "room_count": 3,
+        "requested_difficulty": "normal",
+        "structural_predicted_difficulty": "normal",
+        "observed_difficulty": "normal",
+        "calibrated_difficulty": "normal",
+        "calibration_confidence": "high",
+        "evidence_status": "calibrated",
+        "calibrated_difficulty_eligible": true,
+        "tier_error": 0,
+        "metrics": {
+          "unaided_first_clear_rate": 0.5,
+          "median_first_clear_seconds": 680,
+          "p75_first_clear_seconds": 940,
+          "any_hint_rate": 0.5,
+          "median_mistakes": 2.0,
+          "abandon_rate": 0.05,
+          "post_full_hint_completion_rate": 0.95
+        },
+        "subjective_difficulty": 3.2
+      },
+      {
+        "id": "HO-R3-N2",
+        "room_count": 3,
+        "requested_difficulty": "normal",
+        "structural_predicted_difficulty": "normal",
+        "observed_difficulty": "hard",
+        "calibrated_difficulty": "hard",
+        "calibration_confidence": "medium",
+        "evidence_status": "calibrated",
+        "calibrated_difficulty_eligible": true,
+        "tier_error": 1,
+        "metrics": {
+          "unaided_first_clear_rate": 0.44,
+          "median_first_clear_seconds": 720,
+          "p75_first_clear_seconds": 980,
+          "any_hint_rate": 0.56,
+          "median_mistakes": 2.5,
+          "abandon_rate": 0.06,
+          "post_full_hint_completion_rate": 0.94
+        },
+        "subjective_difficulty": 3.4
+      },
+      {
+        "id": "HO-R3-H1",
+        "room_count": 3,
+        "requested_difficulty": "hard",
+        "structural_predicted_difficulty": "hard",
+        "observed_difficulty": "hard",
+        "calibrated_difficulty": "hard",
+        "calibration_confidence": "high",
+        "evidence_status": "calibrated",
+        "calibrated_difficulty_eligible": true,
+        "tier_error": 0,
+        "metrics": {
+          "unaided_first_clear_rate": 0.25,
+          "median_first_clear_seconds": 1050,
+          "p75_first_clear_seconds": 1460,
+          "any_hint_rate": 0.75,
+          "median_mistakes": 4.0,
+          "abandon_rate": 0.15,
+          "post_full_hint_completion_rate": 0.9
+        },
+        "subjective_difficulty": 4.5
+      },
+      {
+        "id": "HO-R3-H2-DRIFT",
+        "room_count": 3,
+        "requested_difficulty": "hard",
+        "structural_predicted_difficulty": "hard",
+        "observed_difficulty": "easy",
+        "calibrated_difficulty": "easy",
+        "calibration_confidence": "low",
+        "evidence_status": "label_mismatch_exceeds_one_tier",
+        "calibrated_difficulty_eligible": false,
+        "tier_error": 2,
+        "metrics": {
+          "unaided_first_clear_rate": 0.75,
+          "median_first_clear_seconds": 460,
+          "p75_first_clear_seconds": 620,
+          "any_hint_rate": 0.25,
+          "median_mistakes": 1.0,
+          "abandon_rate": 0.0,
+          "post_full_hint_completion_rate": 1.0
+        },
+        "subjective_difficulty": 2.1
+      }
+    ]
+  },
+  "human_small_sample": {
+    "status": "not_collected_pending_human_playtest",
+    "sample_size": 0,
+    "note": "当前阶段尚未开展独立盲测真人样本采集；严禁将自动结构矩阵或确定性算法校验结果外推为真人难度通过。"
+  }
+}

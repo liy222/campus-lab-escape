@@ -24,13 +24,12 @@ from backend.app.ai.budget import BudgetLedger, cost_units
 from backend.app.ai.provider import DeepSeekConfig, DeepSeekProvider, GenerationLimits
 from backend.app.domain.blueprints import content_schema, request_manifest, select_blueprint
 from backend.app.domain import generation_content_v2 as current_content
+from tests.v5.conftest import observation_directory
 
 EPOCH = ROOT / 'evidence/upgrade/v5.0/blueprint-item-context'
 def observe(name, value):
-    output = os.environ.get('ITEM_CONTEXT_QA_OUTPUT')
-    if output:
-        directory = Path(output).resolve()
-        directory.relative_to((EPOCH / 'qa').resolve())
+    directory = observation_directory('ITEM_CONTEXT_QA_OUTPUT', EPOCH / 'qa')
+    if directory is not None:
         assert Path(name).name == name and name.endswith('.json')
         directory.mkdir(parents=True, exist_ok=True)
         (directory / name).write_text(json.dumps(value, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')

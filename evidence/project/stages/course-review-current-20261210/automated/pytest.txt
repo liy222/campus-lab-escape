@@ -1,0 +1,30 @@
+........................................................................ [ 25%]
+........................................................................ [ 50%]
+........................................................................ [ 76%]
+.......................................................F............     [100%]
+================================== FAILURES ===================================
+_________________ test_peer_fixture_manifest_sha256_integrity _________________
+
+peer_pack = namespace(manifest={'schema_version': '1.0.0', 'challenge_pack_id': 'peer-challenge-campus-lab-escape-20261204', 'base...ds': 1440, 'any_hint_rate': 0.7, 'median_mistakes': 4, 'abandon_rate': 0.12, 'post_full_hint_completion_rate': 0.9}}}})
+
+    def test_peer_fixture_manifest_sha256_integrity(peer_pack):
+        """Pre-check: all 13 peer fixtures match fixtures/MANIFEST.json byte-for-byte."""
+        expected_entries = {entry["path"]: entry for entry in peer_pack.manifest["files"]}
+        assert len(expected_entries) == 13
+        assert set(peer_pack.raw_files.keys()) == set(expected_entries.keys())
+        for rel_path, entry in expected_entries.items():
+            raw = peer_pack.raw_files[rel_path]
+>           assert len(raw) == entry["bytes"]
+E           assert 1353 == 1310
+E            +  where 1353 = len(b'{\r\n  "schema_version": "1.0.0",\r\n  "target_project": "campus-lab-escape-main",\r\n  "difficulty_semantics": {\r\...": "Thresholds must be frozen before holdout evaluation and may not be changed after seeing holdout results."\r\n}\r\n')
+
+tests\v5\test_difficulty_calibration.py:87: AssertionError
+============================== warnings summary ===============================
+..\..\..\..\..\.conda\envs\1\Lib\site-packages\fastapi\testclient.py:1
+  <python-env>\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/v5/test_difficulty_calibration.py::test_peer_fixture_manifest_sha256_integrity
+1 failed, 283 passed, 1 warning in 45.59s

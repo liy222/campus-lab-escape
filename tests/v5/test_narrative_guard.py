@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import copy
 import json
-import os
 from pathlib import Path
 import sqlite3
 
@@ -19,25 +18,23 @@ from backend.app.ai.provider import DeepSeekConfig, DeepSeekProvider, Generation
 from backend.app.ai.v5 import GenerationService
 from backend.app.domain import blueprints as v1
 from backend.app.domain import generation_content_v2 as v2
-from tests.v5.conftest import Actor, CANARY, private_game_hash, rid
+from tests.v5.conftest import Actor, CANARY, observation_directory, private_game_hash, rid
 from tests.v5.fixtures_generated import model_object_names
 from tests.v5.test_blueprint_generation import synthetic_content, synthetic_model_content
 from tests.v5.test_generation import wire_body
 
 ROOT = Path(__file__).resolve().parents[2]
 EPOCH = ROOT / 'evidence/upgrade/v5.0/narrative-guard'
-PLAN = json.loads((EPOCH / 'plan.json').read_text(encoding='utf-8'))
-REJECT = tuple(PLAN['frozen_known_pairs']['reject'])
-PRESERVE = tuple(PLAN['frozen_known_pairs']['preserve'])
+EXAMPLES = json.loads((Path(__file__).with_name('fixtures') / 'narrative_guard_examples.json').read_text(encoding='utf-8'))
+REJECT = tuple(EXAMPLES['reject'])
+PRESERVE = tuple(EXAMPLES['preserve'])
 assert len(REJECT) == 8 and len(PRESERVE) == 10
 FIELDS = ('story', 'G1', 'G2', 'G3')
 
 
 def observe(name, value):
-    output = os.environ.get('NARRATIVE_GUARD_QA_OUTPUT')
-    if output:
-        folder = Path(output).resolve()
-        folder.relative_to((EPOCH / 'qa').resolve())
+    folder = observation_directory('NARRATIVE_GUARD_QA_OUTPUT', EPOCH / 'qa')
+    if folder is not None:
         assert Path(name).name == name and name.endswith('.json')
         folder.mkdir(parents=True, exist_ok=True)
         with (folder / name).open('x', encoding='utf-8') as stream:
@@ -285,7 +282,7 @@ def test_original_strict_json_schema_precede_narrative_guard(monkeypatch, kind, 
 
 
 def test_revision_policy_matches_guard_examples():
-    assert v2.NARRATIVE_GUARD_REVISION == PLAN['policy_revision'].split(';', 1)[0] == '1'
+    assert v2.NARRATIVE_GUARD_REVISION == EXAMPLES['policy_revision'] == '1'
 
 
 def test_one_production_mock_send_rejected_worker_publishes_no_level(tmp_path, monkeypatch):

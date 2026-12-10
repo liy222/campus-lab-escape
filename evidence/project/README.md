@@ -2,6 +2,8 @@
 
 今后从这里读取、整理和提交证据。开发中每次实际检查、失败、修复和反馈及时保存，大阶段结束再集中交付并邀请真人核验。
 
+2026-12-10 评阅交付：[实际运行与复审核对](stages/course-review-current-20261210/README.md) · [教师定向复现](../../docs/TEACHER-REVIEW.md#快速复现)。
+
 2026-11-25维护：[课程复评改进与验证](stages/course-review-improvements-20261125/README.md) · [同伴或教师复现入口](../../docs/peer-sharing-check.md)。
 
 ## 当前功能阶段：共享与通关排行榜

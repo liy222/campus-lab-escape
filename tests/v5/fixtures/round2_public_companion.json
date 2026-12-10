@@ -1,0 +1,110 @@
+{
+  "state": {
+    "level_version": "5.0.0",
+    "mode": "generated",
+    "status": "playing",
+    "observed_object_ids": [
+      "O_note_borrow",
+      "O_note_order",
+      "O_panel"
+    ],
+    "room": {
+      "name": "夜读阅览室",
+      "description": "灯已调暗，借阅台与离馆装置都在这间屋内。"
+    },
+    "objects": [
+      {
+        "object_id": "O_note_borrow",
+        "name": "借阅登记单",
+        "description": "记录了几本待归架图书的编号。",
+        "actions": [
+          {
+            "tool": "inspect"
+          }
+        ]
+      },
+      {
+        "object_id": "O_note_order",
+        "name": "归架顺序卡",
+        "description": "标出登记单中图书的读取次序。",
+        "actions": [
+          {
+            "tool": "inspect"
+          }
+        ]
+      },
+      {
+        "object_id": "O_panel",
+        "name": "离馆确认面板",
+        "description": "资料组合次序：资料 C_borrow → 资料 C_order；源序与读取位置分别依此序合并。输入归架码后显示可离馆。 按资料中的读取位置，从一开始读取源序。",
+        "actions": [
+          {
+            "tool": "inspect"
+          },
+          {
+            "tool": "submit_code"
+          }
+        ]
+      },
+      {
+        "object_id": "O_exit",
+        "name": "门禁终端",
+        "description": "用钥匙确认离馆。 将匹配的背包物品用于此装置，物品不会消耗。",
+        "actions": [
+          {
+            "tool": "inspect"
+          }
+        ]
+      }
+    ],
+    "clues": [
+      {
+        "clue_id": "C_borrow",
+        "object_id": "O_note_borrow",
+        "title": "资料 C_borrow",
+        "text": "源序：2、5、7、9。"
+      },
+      {
+        "clue_id": "C_order",
+        "object_id": "O_note_order",
+        "title": "资料 C_order",
+        "text": "按位置读取：2、4、1、3。"
+      }
+    ],
+    "inventory": [
+      {
+        "name": "阅览台钥匙"
+      }
+    ],
+    "exits": [
+      {
+        "name": "出口",
+        "unlocked": false
+      }
+    ]
+  },
+  "request": {
+    "question": "请解释眼前装置的操作说明与我已发现资料之间的一个局部关系，不要给完整输入。",
+    "recent_history": [
+      {
+        "kind": "action",
+        "operation": "点击查看"
+      },
+      {
+        "kind": "action",
+        "operation": "拿取"
+      },
+      {
+        "kind": "action",
+        "operation": "点击查看"
+      }
+    ]
+  },
+  "rejected_reply": {
+    "answer": "离馆确认面板把资料 C_borrow 的源序按 C_order 的读取位置重排，这正是你手头两张资料的组合规则；点击物件查看可核对登记与顺序细节。",
+    "clue_refs": [
+      "C_borrow",
+      "C_order"
+    ]
+  }
+}

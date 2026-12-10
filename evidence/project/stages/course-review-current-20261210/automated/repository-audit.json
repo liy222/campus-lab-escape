@@ -1,0 +1,64 @@
+{
+  "commit": "f8bfa11fbd7fff1b6ea365ed2d5c42d422eb7ef1",
+  "tracked_blob_inventory": {
+    "all": {
+      "files": 15256,
+      "bytes": 1196074751
+    },
+    "evidence": {
+      "files": 11185,
+      "bytes": 614239178
+    },
+    "frontend": {
+      "files": 343,
+      "bytes": 332007351
+    },
+    "output": {
+      "files": 325,
+      "bytes": 198138837
+    }
+  },
+  "tracked_blob_inventory_method": "git ls-tree -rlz, uncompressed tracked bytes for one commit",
+  "art_duplicate_method": "same Git blob ID, PNG paths in the historic asset-pack and runtime public tree",
+  "art_duplicate_files": 85,
+  "art_duplicate_bytes": 164971956,
+  "art_duplicate_map": "art-duplicates.csv",
+  "historical_evaluation_registration": {
+    "path": "evaluation/v5/registration.json",
+    "method": "SHA-256 of each source blob from git show <commit>:<path>",
+    "registered": 71,
+    "mismatches": 29,
+    "paths": [
+      "backend/app/ai/budget.py",
+      "backend/app/api/v5.py",
+      "backend/app/domain/generated.py",
+      "backend/app/domain/generation_content_v2.py",
+      "backend/app/domain/generation_observability.py",
+      "backend/app/domain/models.py",
+      "backend/app/domain/puzzle_purpose.py",
+      "backend/app/storage/ai.py",
+      "backend/app/storage/saves.py",
+      "backend/app/storage/sqlite.py",
+      "backend/app/storage/v5.py",
+      "backend/requirements.in",
+      "backend/requirements.lock.txt",
+      "contracts/v2/api.schema.json",
+      "contracts/v2/build_contracts.py",
+      "contracts/v2/check_contracts.py",
+      "contracts/v2/level-draft.schema.json",
+      "contracts/v2/routes.json",
+      "evidence/upgrade/v5.0/experiments-owner/run1/inputs.json",
+      "frontend/src/assets/generated-catalog.json",
+      "frontend/src/assets/themes/campus-broadcast/manifest.json",
+      "frontend/src/assets/themes/chemistry-lab/manifest.json",
+      "frontend/src/assets/themes/computer-room/manifest.json",
+      "frontend/src/assets/themes/library-archive/manifest.json",
+      "frontend/src/assets/themes/rainy-astronomy/manifest.json",
+      "tests/v5/conftest.py",
+      "tests/v5/test_integration.py",
+      "tests/v5/test_planner_fixed.py",
+      "tests/v5/test_security.py"
+    ]
+  },
+  "paid_calls": 0
+}

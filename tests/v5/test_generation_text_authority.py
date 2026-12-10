@@ -9,7 +9,6 @@ from __future__ import annotations
 import copy
 from dataclasses import replace
 import json
-import os
 from pathlib import Path
 
 import pytest
@@ -18,7 +17,7 @@ from jsonschema import Draft202012Validator
 from backend.app.domain import blueprints as v1
 from backend.app.domain import generation_content_v2 as v2
 from backend.app.domain.generated import CompiledLevel, Draft, GeneratedRules, derive
-from tests.v5.conftest import Actor, private_game_hash, rid
+from tests.v5.conftest import Actor, observation_directory, private_game_hash, rid
 from tests.v5.test_blueprint_generation import SHAPES, expected_answers, synthetic_content, synthetic_model_content
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -26,10 +25,8 @@ EPOCH = ROOT / 'evidence/upgrade/v5.0/text-authority-v2'
 
 
 def observe(name, value):
-    directory = os.environ.get('TEXT_AUTHORITY_QA_OUTPUT')
-    if directory:
-        target = Path(directory).resolve()
-        target.relative_to((EPOCH / 'qa').resolve())
+    target = observation_directory('TEXT_AUTHORITY_QA_OUTPUT', EPOCH / 'qa')
+    if target is not None:
         assert Path(name).name == name and name.endswith('.json')
         target.mkdir(parents=True, exist_ok=True)
         destination = target / name

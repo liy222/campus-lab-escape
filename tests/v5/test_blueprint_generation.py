@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 # This import establishes isolated import-time database paths before main.
 from tests.v5.fixtures_generated import make_fixture, model_object_names
-from tests.v5.conftest import (Actor, CANARY, assert_error,
+from tests.v5.conftest import (Actor, CANARY, assert_error, observation_directory,
                               private_game_hash, replay, rid)
 import httpx
 import pytest
@@ -42,11 +42,9 @@ QA_ROOT = ROOT / 'evidence/upgrade/v5.0/blueprint-generation/qa'
 
 
 def observation(name, value):
-    directory = os.environ.get('BLUEPRINT_QA_OUTPUT')
-    if not directory:
+    destination = observation_directory('BLUEPRINT_QA_OUTPUT', QA_ROOT)
+    if destination is None:
         return
-    destination = Path(directory).resolve()
-    destination.relative_to(QA_ROOT.resolve())
     assert Path(name).name == name and name.endswith('.json')
     destination.mkdir(parents=True, exist_ok=True)
     (destination / name).write_text(json.dumps(value, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')

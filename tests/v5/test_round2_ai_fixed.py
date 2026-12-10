@@ -1,5 +1,6 @@
-"""AI-only repair checks. Real captures stay immutable; all replies sent by
-MockTransport here are explicitly synthetic, with an isolated fake ledger.
+"""AI-only repair checks using a public projection of the frozen Round 2 inputs.
+
+MockTransport uses a synthetic reply and an isolated fake ledger.
 """
 import asyncio
 import copy
@@ -18,24 +19,16 @@ from backend.app.ai.v5 import CompanionService, public_context, validate_reply
 from .conftest import CANARY, observed_output
 from .test_generation import wire_body
 
-CAPTURES = Path(__file__).resolve().parents[2] / 'evidence/upgrade/v5.0/real-samples-round2'
-INPUT_HASHES = {
-    'companion-actual-stage.json': '52a86785516d2c14a5df96996cdf28c4a13b6e05fe41a9d7287aff8357db579b',
-    'A1-exact-payload.json': '3590994aaf6a1480433dfcfaad887826eb9f282f2d11000a4a4976a11eb7e28d',
-    'A1-provider-result.json': '31c67b4d4d4b2825cb9a92a9ce1cf55c4907b990bbd8c9ab7107ec83e9f47a16',
-}
+FIXTURE = Path(__file__).with_name('fixtures') / 'round2_public_companion.json'
 
 
-def capture(name):
-    raw = (CAPTURES / name).read_bytes()
-    assert hashlib.sha256(raw).hexdigest() == INPUT_HASHES[name]
-    return json.loads(raw)
+def load_fixture():
+    return json.loads(FIXTURE.read_bytes())
 
 
 def stage_and_question():
-    state = capture('companion-actual-stage.json')['visible_state']
-    prior_context = json.loads(capture('A1-exact-payload.json')['payload']['messages'][-1]['content'])
-    return state, prior_context
+    fixture = load_fixture()
+    return fixture['state'], fixture['request']
 
 
 def recorded_actions(prior_context):
@@ -80,7 +73,7 @@ def test_real_public_stage_natural_labels_refs_facts_and_nonmutation():
     assert context['recent_history'] == prior['recent_history']
     assert CANARY not in json.dumps(context, ensure_ascii=False)
     assert state == before
-    observed_output('round2-public-projection.json', {'input_sha256': INPUT_HASHES,
+    observed_output('round2-public-projection.json', {'fixture_sha256': hashlib.sha256(FIXTURE.read_bytes()).hexdigest(),
         'public_refs_preserved': True, 'public_fact_text_preserved': True,
         'natural_visible_names': True, 'private_fields_not_queried': True,
         'caller_state_unchanged': True, 'real_model_calls': 0})
@@ -149,7 +142,7 @@ def test_classic_public_evidence_and_descriptions_remain_unchanged():
 
 def synthetic_name_control(state):
     # Original paid reply stays blocked. Only this in-memory copy is synthetic.
-    original = json.loads(capture('A1-provider-result.json')['content_redacted'])
+    original = load_fixture()['rejected_reply']
     result = copy.deepcopy(original)
     names = {obj['object_id']: obj['name'] for obj in state['objects']}
     for clue in state['clues']:
@@ -164,7 +157,7 @@ def test_original_real_reply_stays_rejected_and_synthetic_name_control_valid():
         validate_reply(state, original, prior['question'], recorded_actions(prior))
     assert validate_reply(state, synthetic, prior['question'], recorded_actions(prior)) == synthetic
     assert synthetic['clue_refs'] == original['clue_refs']
-    assert json.loads(capture('A1-provider-result.json')['content_redacted']) == original
+    assert load_fixture()['rejected_reply'] == original
 
 
 def test_production_companion_fake_httpx_natural_reply_full_payload_and_secret_boundary(tmp_path):

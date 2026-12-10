@@ -135,12 +135,23 @@ def private_full_state_hash(db,sid):
         state=json.loads(c.execute('SELECT state_json FROM sessions WHERE session_id=?',(sid,)).fetchone()[0])
     return hashlib.sha256(json.dumps(state,sort_keys=True,ensure_ascii=False,separators=(',',':'),allow_nan=False).encode('utf-8')).hexdigest()
 
+def observation_directory(variable: str, historical_root: Path) -> Path | None:
+    """Accept an explicit scratch directory or the original QA export location."""
+    configured = os.environ.get(variable)
+    if not configured:
+        return None
+    target = Path(configured).resolve()
+    temporary_root = Path(tempfile.gettempdir()).resolve()
+    if target == temporary_root or not target.is_relative_to(temporary_root):
+        target.relative_to(historical_root.resolve())
+    return target
+
+
 def observed_output(name,value):
     """Write only during an actual runner invocation, never prefill evidence."""
-    directory=os.environ.get('V5_QA_OUTPUT')
-    if not directory:return
-    target=Path(directory).resolve()
-    target.relative_to(Path(__file__).resolve().parents[2]/'evidence/upgrade/v5.0/qa')
+    target = observation_directory('V5_QA_OUTPUT', Path(__file__).resolve().parents[2] / 'evidence/upgrade/v5.0/qa')
+    if target is None:
+        return
     assert Path(name).name==name and name.endswith('.json')
     target.mkdir(parents=True,exist_ok=True)
     (target/name).write_text(json.dumps(value,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')

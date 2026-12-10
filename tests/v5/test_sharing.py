@@ -3,13 +3,12 @@ from __future__ import annotations
 from contextlib import closing
 import copy
 import json
-import os
 from pathlib import Path
 import sqlite3
 from types import SimpleNamespace
 
 import pytest
-from .conftest import Actor, CANARY, FixtureGenerator, compile_level, rid
+from .conftest import Actor, CANARY, FixtureGenerator, compile_level, observation_directory, rid
 from tests.v5.fixtures_generated import make_fixture
 
 
@@ -27,10 +26,10 @@ class SyntheticCompanion:
 
 
 def observe(case, expected, actual):
-    directory = os.environ.get('SHARING_QA_OUTPUT')
-    if not directory: return
-    target = Path(directory).resolve()
-    target.relative_to((Path(__file__).resolve().parents[2] / 'evidence/project/stages/v5-sharing-leaderboard/automated').resolve())
+    historical_root = Path(__file__).resolve().parents[2] / 'evidence/project/stages/v5-sharing-leaderboard/automated'
+    target = observation_directory('SHARING_QA_OUTPUT', historical_root)
+    if target is None:
+        return
     target.mkdir(parents=True, exist_ok=True)
     with (target / 'observations.jsonl').open('a', encoding='utf-8') as stream:
         stream.write(json.dumps({'case': case, 'expected': expected, 'actual': actual}, ensure_ascii=False) + '\n')
