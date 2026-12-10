@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .sqlite import canonical, new_id
-from . import calibration
+from .import calibration
 
 LOG = logging.getLogger(__name__)
 MIGRATION_KEY = 'sharing_schema_version'
@@ -100,7 +100,12 @@ def migrate(connection):
 
 def sharing_state(connection, level_id):
     row = connection.execute('SELECT * FROM shared_levels WHERE level_id=?', (level_id,)).fetchone()
-    return ({'share_id': row['share_id'], 'published': bool(row['published']), 'revision': row['revision'], 'published_at': row['published_at']}
+    return ({
+        'share_id': row['share_id'],
+        'published': bool(row['published']),
+        'revision': row['revision'],
+        'published_at': row['published_at']
+    }
             if row else {'share_id': None, 'published': False, 'revision': 0, 'published_at': None})
 
 
@@ -142,7 +147,17 @@ def new_attempt(connection, session_id, *, status='active'):
             definition_hash=level_row['definition_hash'],
             requested_difficulty=meta['difficulty'],
         )
-    audit(connection, 'challenge_start', session_id=session_id, share_id=link['share_id'], user_id=link['user_id'], attempt_id=attempt_id, status=status, hint_count=0, companion_count=0)
+    audit(
+        connection,
+        'challenge_start',
+        session_id=session_id,
+        share_id=link['share_id'],
+        user_id=link['user_id'],
+        attempt_id=attempt_id,
+        status=status,
+        hint_count=0,
+        companion_count=0
+    )
     return attempt_id
 
 
@@ -158,7 +173,10 @@ def after_mutation(connection, session_id, operation, before, after, save_id=Non
     elif operation == 'archive_delete':
         connection.execute('DELETE FROM shared_save_origins WHERE session_id=? AND save_id=?', (session_id, save_id))
     elif operation in {'archive_restore', 'restore'}:
-        origin = connection.execute('SELECT attempt_id FROM shared_save_origins WHERE session_id=? AND save_id=?', (session_id, save_id or 'legacy')).fetchone()
+        origin = connection.execute(
+            'SELECT attempt_id FROM shared_save_origins WHERE session_id=? AND save_id=?',
+            (session_id, save_id or 'legacy')
+        ).fetchone()
         eligible = row['status'] == 'active' and origin and origin['attempt_id'] == aid and after.status == 'playing'
         if not eligible:
             if row['status'] == 'finished':
@@ -166,19 +184,47 @@ def after_mutation(connection, session_id, operation, before, after, save_id=Non
             else:
                 connection.execute("UPDATE challenge_attempts SET status='practice' WHERE attempt_id=?", (aid,))
             current = current_attempt(connection, session_id)
-            audit(connection, 'challenge_practice', session_id=session_id, share_id=row['share_id'], attempt_id=current['attempt_id'], status='practice', hint_count=current['hint_count'], companion_count=current['companion_count'])
+            audit(
+                connection,
+                'challenge_practice',
+                session_id=session_id,
+                share_id=row['share_id'],
+                attempt_id=current['attempt_id'],
+                status='practice',
+                hint_count=current['hint_count'],
+                companion_count=current['companion_count']
+            )
     elif operation == 'reset':
         if row['status'] != 'finished':
             connection.execute("UPDATE challenge_attempts SET status='practice',finished_at=? WHERE attempt_id=?", (timestamp(now_ms()), aid))
-            audit(connection, 'challenge_practice', session_id=session_id, share_id=row['share_id'], attempt_id=aid, status='practice', hint_count=row['hint_count'], companion_count=row['companion_count'])
+            audit(
+                connection,
+                'challenge_practice',
+                session_id=session_id,
+                share_id=row['share_id'],
+                attempt_id=aid,
+                status='practice',
+                hint_count=row['hint_count'],
+                companion_count=row['companion_count']
+            )
         new_attempt(connection, session_id)
         if row['status'] == 'active':
             return row['share_id']
     elif operation == 'action' and before.status == 'playing' and after.status == 'won' and row['status'] == 'active':
         instant = now_ms()
         connection.execute("UPDATE challenge_attempts SET status='finished',finished_at=?,elapsed_ms=? WHERE attempt_id=? AND status='active'",
-                           (timestamp(instant), max(0, instant-row['started_ms']), aid))
-        audit(connection, 'challenge_finish', session_id=session_id, share_id=row['share_id'], attempt_id=aid, status='finished', elapsed_ms=max(0,instant-row['started_ms']), hint_count=row['hint_count'], companion_count=row['companion_count'])
+                           (timestamp(instant), max(0, instant - row['started_ms']), aid))
+        audit(
+            connection,
+            'challenge_finish',
+            session_id=session_id,
+            share_id=row['share_id'],
+            attempt_id=aid,
+            status='finished',
+            elapsed_ms=max(0, instant - row['started_ms']),
+            hint_count=row['hint_count'],
+            companion_count=row['companion_count']
+        )
         LOG.info('V5_SHARED_CHALLENGE_FINISHED')
         return row['share_id']
     return None
@@ -190,7 +236,16 @@ def count_assistance(connection, session_id, *, hint=False, companion=False):
         connection.execute('UPDATE challenge_attempts SET hint_count=hint_count+?,companion_count=companion_count+? WHERE attempt_id=?',
                            (int(hint), int(companion), row['attempt_id']))
         if hint or companion:
-            audit(connection, 'challenge_assistance', session_id=session_id, share_id=row['share_id'], attempt_id=row['attempt_id'], status=row['status'], hint_count=row['hint_count']+int(hint), companion_count=row['companion_count']+int(companion))
+            audit(
+                connection,
+                'challenge_assistance',
+                session_id=session_id,
+                share_id=row['share_id'],
+                attempt_id=row['attempt_id'],
+                status=row['status'],
+                hint_count=row['hint_count'] + int(hint),
+                companion_count=row['companion_count'] + int(companion)
+            )
 
 
 class SharingDatabaseMixin:
@@ -206,11 +261,22 @@ class SharingDatabaseMixin:
             if existing['share_id']:
                 c.execute('UPDATE shared_levels SET published=?,revision=revision+1 WHERE level_id=?', (int(published), level_id))
             elif published:
-                c.execute('INSERT INTO shared_levels VALUES(?,?,?,?,?,1,?)', (new_id(), level_id, uid, level['definition_hash'], 1, timestamp(now_ms())))
+                c.execute(
+                    'INSERT INTO shared_levels VALUES(?,?,?,?,?,1,?)',
+                    (new_id(), level_id, uid, level['definition_hash'], 1, timestamp(now_ms()))
+                )
             # Cancelling an unpublished level is a stable no-op with revision 0.
             LOG.info('V5_SHARING_PUBLISHED' if published else 'V5_SHARING_CANCELLED')
             result = sharing_state(c, level_id)
-            audit(c, 'sharing_publish' if published else 'sharing_unpublish', share_id=result['share_id'], level_id=level_id, user_id=uid, published=published, revision=result['revision'])
+            audit(
+                c,
+                'sharing_publish' if published else 'sharing_unpublish',
+                share_id=result['share_id'],
+                level_id=level_id,
+                user_id=uid,
+                published=published,
+                revision=result['revision']
+            )
             return 200, {'sharing': result}
 
     def _accessible_share(self, c, uid, share_id):
@@ -252,8 +318,16 @@ class SharingDatabaseMixin:
             predicate = 'l.published=1' if view == 'hall' else 'EXISTS(SELECT 1 FROM shared_sessions s WHERE s.share_id=l.share_id AND s.user_id=?)'
             args = () if view == 'hall' else (uid,)
             total = c.execute('SELECT COUNT(*) FROM shared_levels l WHERE ' + predicate, args).fetchone()[0]
-            rows = c.execute('SELECT l.share_id FROM shared_levels l WHERE ' + predicate + ' ORDER BY l.published_at DESC,l.share_id ASC LIMIT 20 OFFSET ?', (*args, (page-1)*20)).fetchall()
-            return {'shared_levels': [self._shared_public(c, uid, self._accessible_share(c, uid, row['share_id'])) for row in rows], 'page': page, 'page_size': 20, 'total': total}
+            rows = c.execute(
+                'SELECT l.share_id FROM shared_levels l WHERE ' + predicate + ' ORDER BY l.published_at DESC,l.share_id ASC LIMIT 20 OFFSET ?',
+                (*args, (page - 1) * 20)
+            ).fetchall()
+            return {
+                'shared_levels': [self._shared_public(c, uid, self._accessible_share(c, uid, row['share_id'])) for row in rows],
+                'page': page,
+                'page_size': 20,
+                'total': total
+            }
 
     def join_shared(self, principal, share_id, request):
         from ..domain.generated import GeneratedRules
@@ -271,7 +345,10 @@ class SharingDatabaseMixin:
                 if prior['request_hash'] != hashed:
                     return 409, {'code': 'REQUEST_ID_CONFLICT', 'message': '同一请求标识不能更改内容。'}
                 return 200, {'session_id': prior['session_id'], 'existing': True, 'share_id': share_id}
-            level = c.execute('SELECT * FROM generated_levels WHERE level_id=? AND user_id=?', (share['level_id'], share['author_id'])).fetchone()
+            level = c.execute(
+                'SELECT * FROM generated_levels WHERE level_id=? AND user_id=?',
+                (share['level_id'], share['author_id'])
+            ).fetchone()
             if level['definition_hash'] != share['definition_hash']:
                 raise ValueError('DEFINITION_HASH')
             compiled = self.load_compiled(level)
@@ -310,7 +387,15 @@ class SharingDatabaseMixin:
             attempt_cals = calibration.attempt_calibration_map(c, [row['attempt_id'] for row in rows])
             def public(row):
                 snap = attempt_cals.get(row['attempt_id'])
-                return ({key: row[key] for key in ('rank', 'attempt_id', 'username', 'elapsed_ms', 'finished_at', 'hint_count', 'companion_count')}
+                return ({key: row[key] for key in (
+                    'rank',
+                    'attempt_id',
+                    'username',
+                    'elapsed_ms',
+                    'finished_at',
+                    'hint_count',
+                    'companion_count'
+                )}
                         | {
                             'is_author': row['user_id'] == share['author_id'],
                             'calibration_version': snap['calibration_version'] if snap else '0.0.0-rule',

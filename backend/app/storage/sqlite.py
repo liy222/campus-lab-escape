@@ -16,7 +16,18 @@ from .saves import SaveStoreMixin
 from ..domain.models import ActionRequest, EmptyRequest, GameState, RuleError, TOOL_MODELS, VersionRequest, validate_generation
 from ..domain.rules import LEVEL_VERSION, SCHEMA_VERSION, apply_action, validate_invariants, visible_state
 
-ERROR_STATUS = {"BAD_ARGUMENT": 422, "INVALID_TOOL": 422, "FORBIDDEN_SESSION": 403, "SAVE_NOT_FOUND": 404, "INTERNAL_ERROR": 500, "PROPOSAL_NOT_FOUND": 404, "MODEL_UNAVAILABLE": 503, "MODEL_TIMEOUT": 504, "MODEL_INVALID_OUTPUT": 502, "AI_LIMIT_REACHED": 429}
+ERROR_STATUS = {
+    "BAD_ARGUMENT": 422,
+    "INVALID_TOOL": 422,
+    "FORBIDDEN_SESSION": 403,
+    "SAVE_NOT_FOUND": 404,
+    "INTERNAL_ERROR": 500,
+    "PROPOSAL_NOT_FOUND": 404,
+    "MODEL_UNAVAILABLE": 503,
+    "MODEL_TIMEOUT": 504,
+    "MODEL_INVALID_OUTPUT": 502,
+    "AI_LIMIT_REACHED": 429
+}
 GAME_FIELDS = {"room_id", "inventory", "discovered_clue_ids", "flags", "opened_containers", "status"}
 SNAPSHOT_FIELDS = {"schema_version", "level_version", "session_id", "game_fields", "saved_at", "checksum"}
 LEGACY_RULES = SimpleNamespace(state_model=GameState, initial_state=GameState,
@@ -79,7 +90,11 @@ def validate_snapshot(raw: str, session_id: str, current: GameState, rules=LEGAC
         if not isinstance(snapshot["checksum"], str) or not hmac.compare_digest(snapshot["checksum"], checksum(snapshot)):
             raise ValueError("Invalid snapshot checksum")
         saved_at = snapshot["saved_at"]
-        if not isinstance(saved_at, str) or not saved_at.endswith("Z") or datetime.fromisoformat(saved_at.replace("Z", "+00:00")).utcoffset().total_seconds() != 0:
+        if (
+            not isinstance(saved_at, str)
+            or not saved_at.endswith("Z")
+            or datetime.fromisoformat(saved_at.replace("Z", "+00:00")).utcoffset().total_seconds() != 0
+        ):
             raise ValueError("Invalid snapshot timestamp")
         fields = snapshot["game_fields"]
         if not isinstance(fields, dict) or set(fields) != rules.game_fields:
@@ -171,9 +186,31 @@ class Store(AIStoreMixin, SaveStoreMixin):
                 revision_before, state.revision if state else None, state.generation if state else None,
             ))
 
-    def failure(self, connection, event_id, session_id, operation, code, message, state=None, request=None, expose=True, revision_before=None):
+    def failure(
+        self,
+        connection,
+        event_id,
+        session_id,
+        operation,
+        code,
+        message,
+        state=None,
+        request=None,
+        expose=True,
+        revision_before=None
+    ):
         body = error_body(event_id, code, message, self.projection(connection, session_id, state) if state and expose else None)
-        self.event(connection, event_id, session_id, operation, "rejected", body, state, request, revision_before if revision_before is not None else state.revision if state else None)
+        self.event(
+            connection,
+            event_id,
+            session_id,
+            operation,
+            "rejected",
+            body,
+            state,
+            request,
+            revision_before if revision_before is not None else state.revision if state else None
+        )
         return ERROR_STATUS.get(code, 409), body
 
     def authenticate(self, connection, session_id, token):
@@ -195,7 +232,10 @@ class Store(AIStoreMixin, SaveStoreMixin):
             except (ValidationError, ValueError, TypeError):
                 return self.failure(connection, event_id, None, "create", "BAD_ARGUMENT", "请求必须是空 JSON 对象。", expose=False)
             session_id, token, state = new_id(), secrets.token_urlsafe(32), self.rules.initial_state()
-            connection.execute("INSERT INTO sessions VALUES (?,?,?,?)", (session_id, hashlib.sha256(token.encode()).hexdigest(), canonical(state.model_dump()), utc_now()))
+            connection.execute(
+                "INSERT INTO sessions VALUES (?,?,?,?)",
+                (session_id, hashlib.sha256(token.encode()).hexdigest(), canonical(state.model_dump()), utc_now())
+            )
             projection = self.projection(connection, session_id, state)
             body = {"ok": True, "event_id": event_id, "data": {"session_id": session_id, "token": token, "visible_state": projection}}
             self.event(connection, event_id, session_id, "create", "committed", {"visible_state": projection}, state)
@@ -249,10 +289,22 @@ class Store(AIStoreMixin, SaveStoreMixin):
             if request.generation != state.generation:
                 return self.failure(connection, event_id, session_id, operation, "STALE_GENERATION", "游戏已重置或恢复，请刷新状态。", state, normalized)
             digest = hashlib.sha256(canonical(normalized).encode("utf-8")).hexdigest()
-            prior = connection.execute("SELECT request_hash,response_json,http_status FROM action_receipts WHERE session_id=? AND request_id=?", (session_id, request.request_id)).fetchone()
+            prior = connection.execute(
+                "SELECT request_hash,response_json,http_status FROM action_receipts WHERE session_id=? AND request_id=?",
+                (session_id, request.request_id)
+            ).fetchone()
             if prior:
                 if prior["request_hash"] != digest:
-                    return self.failure(connection, event_id, session_id, operation, "REQUEST_ID_CONFLICT", "同一请求标识不能替换请求内容。", state, normalized)
+                    return self.failure(
+                        connection,
+                        event_id,
+                        session_id,
+                        operation,
+                        "REQUEST_ID_CONFLICT",
+                        "同一请求标识不能替换请求内容。",
+                        state,
+                        normalized
+                    )
                 body = json.loads(prior["response_json"])
                 if body["ok"]:
                     body["data"]["replayed"] = True
@@ -278,10 +330,23 @@ class Store(AIStoreMixin, SaveStoreMixin):
                 if operation == 'action' and hasattr(self.rules, 'record_mistake'):
                     failed = self.rules.record_mistake(state, request.tool, arguments, error)
                     if failed.revision != state.revision:
-                        connection.execute('UPDATE sessions SET state_json=? WHERE session_id=?', (canonical(failed.model_dump()), session_id))
+                        connection.execute(
+                            'UPDATE sessions SET state_json=? WHERE session_id=?',
+                            (canonical(failed.model_dump()), session_id)
+                        )
                         self.invalidate_pending(connection, session_id)
                         state = failed
-                status, body = self.failure(connection, event_id, session_id, operation, error.code, error.message, state, normalized, revision_before=revision_before)
+                status, body = self.failure(
+                    connection,
+                    event_id,
+                    session_id,
+                    operation,
+                    error.code,
+                    error.message,
+                    state,
+                    normalized,
+                    revision_before=revision_before
+                )
             else:
                 self.after_mutation(connection, session_id, operation, state, updated)
                 data["visible_state"] = self.projection(connection, session_id, updated)
@@ -291,7 +356,10 @@ class Store(AIStoreMixin, SaveStoreMixin):
                 if updated.revision != revision_before or updated.generation != state.generation:
                     self.invalidate_pending(connection, session_id)
                 self.event(connection, event_id, session_id, operation, "committed", body, updated, normalized, revision_before)
-            connection.execute("INSERT INTO action_receipts (session_id,request_id,request_hash,generation,response_json,http_status) VALUES (?,?,?,?,?,?)", (session_id, request.request_id, digest, state.generation, canonical(body), status))
+            connection.execute(
+                "INSERT INTO action_receipts (session_id,request_id,request_hash,generation,response_json,http_status) VALUES (?,?,?,?,?,?)",
+                (session_id, request.request_id, digest, state.generation, canonical(body), status)
+            )
             return status, body
 
     def apply_control(self, connection, session_id, state, operation):
@@ -299,11 +367,20 @@ class Store(AIStoreMixin, SaveStoreMixin):
             self.rules.validate_invariants(state)
             saved_at = utc_now()
             snapshot = {"schema_version": self.rules.SCHEMA_VERSION, "level_version": self.rules.LEVEL_VERSION,
-                        "session_id": session_id, "game_fields": {key: value for key, value in state.model_dump().items() if key in self.rules.game_fields}, "saved_at": saved_at}
+                        "session_id": session_id, "game_fields": {
+                            key: value for key,
+                            value in state.model_dump().items() if key in self.rules.game_fields
+                        }, "saved_at": saved_at}
             snapshot["checksum"] = checksum(snapshot)
             summary = {"schema_version": self.rules.SCHEMA_VERSION, "level_version": self.rules.LEVEL_VERSION, "saved_at": saved_at,
                        "source_revision": state.revision, "source_generation": state.generation}
-            connection.execute("INSERT INTO saves VALUES (?,?,?) ON CONFLICT(session_id) DO UPDATE SET snapshot_json=excluded.snapshot_json,summary_json=excluded.summary_json", (session_id, canonical(snapshot), canonical(summary)))
+            connection.execute(
+                (
+                    "INSERT INTO saves VALUES (?,?,?) ON CONFLICT(session_id) DO UPDATE SET "
+                    "snapshot_json=excluded.snapshot_json,summary_json=excluded.summary_json"
+                ),
+                (session_id, canonical(snapshot), canonical(summary))
+            )
             return state
         if operation == "reset":
             return self.rules.initial_state(revision=state.revision + 1)

@@ -83,7 +83,10 @@ class AIStoreMixin:
     def safe_history(self, connection, session_id, state):
         # Full legal public history for this generation, never raw events/requests.
         history = []
-        rows = connection.execute("SELECT operation,outcome,result_json FROM events WHERE session_id=? AND generation=? ORDER BY sequence", (session_id, state.generation)).fetchall()
+        rows = connection.execute(
+            "SELECT operation,outcome,result_json FROM events WHERE session_id=? AND generation=? ORDER BY sequence",
+            (session_id, state.generation)
+        ).fetchall()
         for row in rows:
             result = json.loads(row['result_json'])
             data = result.get('data', {})
@@ -105,18 +108,39 @@ class AIStoreMixin:
         return 'preset' if turn['behavior_mode'] == 'existing' else turn['behavior_mode']
 
     def companion_question(self, connection, session_id, turn_id):
-        row = connection.execute("SELECT request_json FROM events WHERE session_id=? AND operation='ai_begin' AND json_extract(result_json,'$.turn_id')=? ORDER BY sequence DESC LIMIT 1", (session_id, turn_id)).fetchone()
+        row = connection.execute(
+            (
+                "SELECT request_json FROM events WHERE session_id=? AND operation='ai_begin' AND "
+                "json_extract(result_json,'$.turn_id')=? ORDER BY sequence DESC LIMIT 1"
+            ),
+            (session_id, turn_id)
+        ).fetchone()
         value = json.loads(row['request_json']) if row and row['request_json'] else {}
         return value.get('message', '') if isinstance(value.get('message'), str) else ''
 
     def companion_history(self, connection, session_id, state):
         from ..ai.companion import looks_like_solution
         history = []
-        rows = connection.execute("SELECT t.turn_id,t.event_id FROM ai_turns t JOIN events e ON e.event_id=t.event_id WHERE t.session_id=? AND t.generation=? AND t.phase='completed' AND t.behavior_mode='companion' AND e.revision_after<=? AND json_extract(e.result_json,'$.data.status')='no_suggestion' AND json_extract(e.result_json,'$.data.usage.model_calls')=1 ORDER BY e.sequence DESC LIMIT 3", (session_id, state.generation, state.revision)).fetchall()
+        rows = connection.execute(
+            (
+                "SELECT t.turn_id,t.event_id FROM ai_turns t JOIN events e ON e.event_id=t.event_id WHERE t.session_id=? AND "
+                "t.generation=? AND t.phase='completed' AND t.behavior_mode='companion' AND e.revision_after<=? AND "
+                "json_extract(e.result_json,'$.data.status')='no_suggestion' AND "
+                "json_extract(e.result_json,'$.data.usage.model_calls')=1 ORDER BY e.sequence DESC LIMIT 3"
+            ),
+            (session_id, state.generation, state.revision)
+        ).fetchall()
         for row in rows:
-            event = connection.execute('SELECT result_json FROM events WHERE event_id=? AND session_id=? AND revision_after<=?', (row['event_id'], session_id, state.revision)).fetchone()
+            event = connection.execute(
+                'SELECT result_json FROM events WHERE event_id=? AND session_id=? AND revision_after<=?',
+                (row['event_id'], session_id, state.revision)
+            ).fetchone()
             data = json.loads(event['result_json']).get('data', {}) if event else {}
-            if data.get('status') != 'no_suggestion' or not isinstance(data.get('answer'), str) or data.get('usage', {}).get('model_calls', 0) < 1:
+            if (
+                data.get('status') != 'no_suggestion'
+                or not isinstance(data.get('answer'), str)
+                or data.get('usage', {}).get('model_calls', 0) < 1
+            ):
                 continue
             question = self.companion_question(connection, session_id, row['turn_id'])
             if not question:
@@ -126,7 +150,13 @@ class AIStoreMixin:
             if len(history) == 3:
                 break
         history.reverse()
-        rows = connection.execute("SELECT result_json FROM events WHERE session_id=? AND generation=? AND operation='action' AND outcome='committed' AND revision_after<=? ORDER BY sequence DESC LIMIT 3", (session_id, state.generation, state.revision)).fetchall()
+        rows = connection.execute(
+            (
+                "SELECT result_json FROM events WHERE session_id=? AND generation=? AND operation='action' AND "
+                "outcome='committed' AND revision_after<=? ORDER BY sequence DESC LIMIT 3"
+            ),
+            (session_id, state.generation, state.revision)
+        ).fetchall()
         actions = []
         for row in rows:
             receipt = json.loads(row['result_json']).get('data', {}).get('receipt', {})
@@ -168,28 +198,67 @@ class AIStoreMixin:
             safe_request = {**normalized, 'message': request.message.replace(token, '[REDACTED]')}
             if request.generation != state.generation:
                 return self.failure(connection, event_id, session_id, 'ai_turn', 'STALE_GENERATION', '游戏已重置或恢复，请刷新状态。', state, safe_request)
-            prior = connection.execute("SELECT r.request_hash,r.response_json,r.http_status,r.phase,COALESCE(t.behavior_mode,'existing') AS behavior_mode FROM action_receipts r LEFT JOIN ai_turns t ON t.session_id=r.session_id AND t.request_id=r.request_id WHERE r.session_id=? AND r.request_id=?", (session_id, request.request_id)).fetchone()
+            prior = connection.execute(
+                (
+                    "SELECT r.request_hash,r.response_json,r.http_status,r.phase,COALESCE(t.behavior_mode,'existing') AS "
+                    "behavior_mode FROM action_receipts r LEFT JOIN ai_turns t ON t.session_id=r.session_id AND "
+                    "t.request_id=r.request_id WHERE r.session_id=? AND r.request_id=?"
+                ),
+                (session_id, request.request_id)
+            ).fetchone()
             if prior:
                 accepted_digests = {digest, old_digest} if prior['behavior_mode'] == 'existing' else {digest}
                 if prior['request_hash'] not in accepted_digests:
-                    return self.failure(connection, event_id, session_id, 'ai_turn', 'REQUEST_ID_CONFLICT', '同一请求标识不能替换请求内容。', state, safe_request)
+                    return self.failure(
+                        connection,
+                        event_id,
+                        session_id,
+                        'ai_turn',
+                        'REQUEST_ID_CONFLICT',
+                        '同一请求标识不能替换请求内容。',
+                        state,
+                        safe_request
+                    )
                 if prior['phase'] != 'completed':
-                    return self.failure(connection, event_id, session_id, 'ai_turn', 'MODEL_UNAVAILABLE', '该轮次正在处理或结果未知；使用相同请求标识查询，不会重复调用模型。', state)
+                    return self.failure(
+                        connection,
+                        event_id,
+                        session_id,
+                        'ai_turn',
+                        'MODEL_UNAVAILABLE',
+                        '该轮次正在处理或结果未知；使用相同请求标识查询，不会重复调用模型。',
+                        state
+                    )
                 body = json.loads(prior['response_json'])
                 projection = self.projection(connection, session_id, state)
                 if body['ok']:
                     body['data']['visible_state'] = projection
                     proposal = body['data'].get('proposal')
                     if proposal:
-                        proposal_row = connection.execute('SELECT proposal_json FROM proposals WHERE proposal_id=?', (proposal['proposal_id'],)).fetchone()
+                        proposal_row = connection.execute(
+                            'SELECT proposal_json FROM proposals WHERE proposal_id=?',
+                            (proposal['proposal_id'],)
+                        ).fetchone()
                         if proposal_row:
                             body['data']['proposal'] = json.loads(proposal_row['proposal_json'])
                 else:
                     body['visible_state'] = projection
                 return prior['http_status'], body
             if request.revision != state.revision:
-                status, body = self.failure(connection, event_id, session_id, 'ai_turn', 'STALE_STATE', '状态已变化，请刷新后重新提问。', state, safe_request)
-                connection.execute('INSERT INTO action_receipts (session_id,request_id,request_hash,generation,response_json,http_status) VALUES (?,?,?,?,?,?)', (session_id, request.request_id, digest, state.generation, encoded(body), status))
+                status, body = self.failure(
+                    connection,
+                    event_id,
+                    session_id,
+                    'ai_turn',
+                    'STALE_STATE',
+                    '状态已变化，请刷新后重新提问。',
+                    state,
+                    safe_request
+                )
+                connection.execute(
+                    'INSERT INTO action_receipts (session_id,request_id,request_hash,generation,response_json,http_status) VALUES (?,?,?,?,?,?)',
+                    (session_id, request.request_id, digest, state.generation, encoded(body), status)
+                )
                 return status, body
             hint_mode = mode == 'preset'
             companion_mode = mode == 'companion'
@@ -204,25 +273,52 @@ class AIStoreMixin:
                     connection.execute('UPDATE sessions SET state_json=? WHERE session_id=?', (encoded(state.model_dump()), session_id))
                     self.invalidate_pending(connection, session_id)
             turn_id = new_id()
-            connection.execute("INSERT INTO action_receipts (session_id,request_id,request_hash,generation,response_json,http_status,phase) VALUES (?,?,?,?,?,0,'reserved')", (session_id, request.request_id, digest, state.generation, '{}'))
-            connection.execute("INSERT INTO ai_turns (turn_id,session_id,request_id,event_id,generation,cursor_revision,owner,phase,created_at,behavior_mode) VALUES (?,?,?,?,?,?,?,'reserved',?,?)", (turn_id, session_id, request.request_id, event_id, state.generation, state.revision, self.runtime_owner, utc_now(), mode))
+            connection.execute(
+                "INSERT INTO action_receipts (session_id,request_id,request_hash,generation,response_json,http_status,phase) VALUES (?,?,?,?,?,0,'reserved')",
+                (session_id, request.request_id, digest, state.generation, '{}')
+            )
+            connection.execute(
+                "INSERT INTO ai_turns (turn_id,session_id,request_id,event_id,generation,cursor_revision,owner,phase,created_at,"
+                "behavior_mode) VALUES (?,?,?,?,?,?,?,'reserved',?,?)",
+                (turn_id, session_id, request.request_id, event_id, state.generation, state.revision, self.runtime_owner, utc_now(), mode)
+            )
             from ..ai.companion import is_solution_check, POLICY_REPLY
             local_policy = companion_mode and is_solution_check(safe_request['message'])
             if (hint_mode and not hint_topics) or (companion_mode and state.status != 'playing') or local_policy:
                 from ..ai.hints import NO_HINT
                 local_answer = POLICY_REPLY if local_policy and state.status == 'playing' else NO_HINT
                 data = {'turn_id': turn_id, 'answer': local_answer, 'clue_refs': [], 'proposal': None, 'status': 'no_suggestion', 'stop_reason': None,
-                        'usage': {'provider': 'unavailable', 'model': None, 'input_tokens': None, 'output_tokens': None, 'model_calls': 0, 'read_tool_calls': 0},
+                        'usage': {
+                            'provider': 'unavailable',
+                            'model': None,
+                            'input_tokens': None,
+                            'output_tokens': None,
+                            'model_calls': 0,
+                            'read_tool_calls': 0
+                        },
                         'visible_state': self.projection(connection, session_id, state)}
                 public_validator('ai_turn_data').validate(data)
                 body = {'ok': True, 'event_id': event_id, 'data': data}
                 connection.execute("UPDATE ai_turns SET phase='completed' WHERE turn_id=?", (turn_id,))
-                connection.execute("UPDATE action_receipts SET phase='completed',response_json=?,http_status=200 WHERE session_id=? AND request_id=?", (encoded(body), session_id, request.request_id))
+                connection.execute(
+                    "UPDATE action_receipts SET phase='completed',response_json=?,http_status=200 WHERE session_id=? AND request_id=?",
+                    (encoded(body), session_id, request.request_id)
+                )
                 self.event(connection, event_id, session_id, 'ai_turn', 'no_suggestion', body, state, {'turn_id': turn_id}, state.revision)
                 return 200, body
             history = self.companion_history(connection, session_id, state) if companion_mode else self.safe_history(connection, session_id, state)
             start = TurnStart(turn_id, safe_request['message'], self.projection(connection, session_id, state), history, mode)
-            self.event(connection, new_id(), session_id, 'ai_begin', 'reserved', {'turn_id': turn_id, 'revision': state.revision, 'generation': state.generation}, state, safe_request, state.revision)
+            self.event(
+                connection,
+                new_id(),
+                session_id,
+                'ai_begin',
+                'reserved',
+                {'turn_id': turn_id, 'revision': state.revision, 'generation': state.generation},
+                state,
+                safe_request,
+                state.revision
+            )
             callbacks = BoundCallbacks(self, session_id, turn_id)
             if hint_mode or companion_mode:
                 from ..ai.hints import HintCallbacks
@@ -235,7 +331,13 @@ class AIStoreMixin:
             raise RuntimeBoundaryError('STALE_STATE')
         row = connection.execute('SELECT state_json FROM sessions WHERE session_id=?', (session_id,)).fetchone()
         state = self.parse_state(row['state_json'])
-        if not isinstance(expected, Version) or expected.generation != turn['generation'] or expected.revision != turn['cursor_revision'] or state.generation != turn['generation'] or state.revision != turn['cursor_revision']:
+        if (
+            not isinstance(expected, Version)
+            or expected.generation != turn['generation']
+            or expected.revision != turn['cursor_revision']
+            or state.generation != turn['generation']
+            or state.revision != turn['cursor_revision']
+        ):
             raise RuntimeBoundaryError('STALE_STATE')
         return turn, state
 
@@ -262,7 +364,16 @@ class AIStoreMixin:
             try:
                 updated, result = self.rules.apply_action(state, tool, args)
             except RuleError as error:
-                self.failure(connection, event_id, session_id, 'ai_read', error.code, error.message, state, {'turn_id': turn_id, 'tool': tool, 'arguments': args})
+                self.failure(
+                    connection,
+                    event_id,
+                    session_id,
+                    'ai_read',
+                    error.code,
+                    error.message,
+                    state,
+                    {'turn_id': turn_id, 'tool': tool, 'arguments': args}
+                )
                 return ReadResult(False, self.projection(connection, session_id, state), error_code=error.code)
             connection.execute('UPDATE sessions SET state_json=? WHERE session_id=?', (encoded(updated.model_dump()), session_id))
             connection.execute('UPDATE ai_turns SET cursor_revision=? WHERE turn_id=?', (updated.revision, turn_id))
@@ -270,7 +381,17 @@ class AIStoreMixin:
                 self.invalidate_pending(connection, session_id)
             receipt = {'request_id': turn_id, 'event_id': event_id, 'tool': tool, 'arguments': args, 'generation': state.generation,
                        'revision_before': state.revision, 'revision_after': updated.revision, **result}
-            self.event(connection, event_id, session_id, 'ai_read', 'committed', {'ok': True, 'data': {'receipt': receipt}}, updated, {'turn_id': turn_id, 'tool': tool, 'arguments': args}, state.revision)
+            self.event(
+                connection,
+                event_id,
+                session_id,
+                'ai_read',
+                'committed',
+                {'ok': True, 'data': {'receipt': receipt}},
+                updated,
+                {'turn_id': turn_id, 'tool': tool, 'arguments': args},
+                state.revision
+            )
             return ReadResult(True, self.projection(connection, session_id, updated), result['observation'], tuple(result['new_clue_ids']))
 
     def candidate_arguments(self, state, candidate):
@@ -280,7 +401,11 @@ class AIStoreMixin:
             args = self.rules.tool_models[candidate.tool].model_validate(candidate.arguments).model_dump()
             known = set(state.discovered_clue_ids)
             refs = candidate.clue_refs
-            if not isinstance(refs, tuple) or any(not isinstance(ref, str) or ref not in known for ref in refs) or len(refs) != len(set(refs)):
+            if (
+                not isinstance(refs, tuple)
+                or any(not isinstance(ref, str) or ref not in known for ref in refs)
+                or len(refs) != len(set(refs))
+            ):
                 raise ValueError()
             if not isinstance(candidate.summary, str) or not 1 <= len(candidate.summary) <= 4000:
                 raise ValueError()
@@ -306,7 +431,17 @@ class AIStoreMixin:
         result = []
         if not isinstance(trace, tuple):
             return result
-        kinds = {'turn_started', 'read_tool', 'proposed', 'proposal_rejected', 'provider_result', 'provider_error', 'answer', 'turn_finished', 'runtime_error'}
+        kinds = {
+            'turn_started',
+            'read_tool',
+            'proposed',
+            'proposal_rejected',
+            'provider_result',
+            'provider_error',
+            'answer',
+            'turn_finished',
+            'runtime_error'
+        }
         known = set(state.discovered_clue_ids)
         for entry in trace[:30]:
             if not isinstance(entry, dict) or entry.get('kind') not in kinds:
@@ -314,7 +449,7 @@ class AIStoreMixin:
             safe = {'kind': entry['kind']}
             for key in ('attempt', 'model_calls', 'read_tool_calls', 'revision', 'revision_before', 'revision_after', 'message_length'):
                 value = entry.get(key)
-                if type(value) is int and 0 <= value <= 10**9:
+                if type(value) is int and 0 <= value <= 10 ** 9:
                     safe[key] = value
             generation = entry.get('generation')
             try:
@@ -328,7 +463,22 @@ class AIStoreMixin:
                 safe['revision'], safe['generation'] = visible['revision'], visible['generation']
             for key in ('tool', 'status', 'stop_reason', 'outcome', 'error_code', 'code'):
                 value = entry.get(key)
-                allowed = set(TOOL_MODELS) | STOP_REASONS | {'completed', 'stopped', 'no_suggestion', 'proposed', 'committed', 'cancelled', 'rejected', 'WRONG_CODE', 'PRECONDITION_FAILED', 'NOT_VISIBLE', 'BAD_ARGUMENT', 'INVALID_TOOL', 'PROPOSAL_REJECTED', 'UNEXECUTED_ACTION_CLAIM'}
+                allowed = set(TOOL_MODELS) | STOP_REASONS | {
+                    'completed',
+                    'stopped',
+                    'no_suggestion',
+                    'proposed',
+                    'committed',
+                    'cancelled',
+                    'rejected',
+                    'WRONG_CODE',
+                    'PRECONDITION_FAILED',
+                    'NOT_VISIBLE',
+                    'BAD_ARGUMENT',
+                    'INVALID_TOOL',
+                    'PROPOSAL_REJECTED',
+                    'UNEXECUTED_ACTION_CLAIM'
+                }
                 if key == 'code':
                     allowed |= {'COMPANION_FORMAT', 'COMPANION_REFERENCE', 'COMPANION_CONTENT', 'COMPANION_CONTEXT'}
                 if isinstance(value, str) and value in allowed:
@@ -341,7 +491,11 @@ class AIStoreMixin:
                     pass
             for key in ('new_clue_ids', 'clue_refs'):
                 refs = entry.get(key)
-                if isinstance(refs, list) and len(refs) == len(set(ref for ref in refs if isinstance(ref, str))) and all(isinstance(ref, str) and ref in known for ref in refs):
+                if (
+                    isinstance(refs, list)
+                    and len(refs) == len(set(ref for ref in refs if isinstance(ref, str)))
+                    and all(isinstance(ref, str) and ref in known for ref in refs)
+                ):
                     safe[key] = deepcopy(refs)
             if entry['kind'] == 'read_tool':
                 if type(entry.get('ok')) is bool:
@@ -353,11 +507,25 @@ class AIStoreMixin:
             if isinstance(entry.get('message_sha256'), str) and re.fullmatch(r'[0-9a-f]{64}', entry['message_sha256']):
                 safe['message_sha256'] = entry['message_sha256']
             limits = entry.get('limits')
-            expected_limits = {'model_calls', 'read_tool_calls', 'progress_proposals', 'call_seconds', 'total_seconds', 'output_tokens', 'format_retries'}
+            expected_limits = {
+                'model_calls',
+                'read_tool_calls',
+                'progress_proposals',
+                'call_seconds',
+                'total_seconds',
+                'output_tokens',
+                'format_retries'
+            }
             if isinstance(limits, dict) and set(limits) == expected_limits:
                 maxima = {'model_calls': 3, 'read_tool_calls': 5, 'progress_proposals': 1, 'output_tokens': 1000, 'format_retries': 1}
-                integers = all(type(limits[key]) is int and (0 if key == 'format_retries' else 1) <= limits[key] <= maximum for key, maximum in maxima.items())
-                seconds = all(type(limits[key]) in {int, float} and 0 < limits[key] <= maximum for key, maximum in (('call_seconds', 20), ('total_seconds', 45)))
+                integers = all(
+                    type(limits[key]) is int and (0 if key == 'format_retries' else 1) <= limits[key] <= maximum for key,
+                    maximum in maxima.items()
+                )
+                seconds = all(
+                    type(limits[key]) in {int, float} and 0 < limits[key] <= maximum for key,
+                    maximum in (('call_seconds', 20), ('total_seconds', 45))
+                )
                 if integers and seconds:
                     safe['limits'] = deepcopy(limits)
             if entry.get('provider') in {'mock', 'deepseek', 'unavailable'}:
@@ -410,9 +578,21 @@ class AIStoreMixin:
             usage = data.get('usage')
             usage_schema = SCHEMA['$defs']['ai_turn_data']['properties']['usage']
             if not Draft202012Validator(usage_schema).is_valid(usage):
-                status, body = self.failure(connection, turn['event_id'], session_id, 'ai_turn', 'MODEL_INVALID_OUTPUT', '无法取得符合要求的轮次结果，游戏进度已保留。', state, {'turn_id': turn_id})
+                status, body = self.failure(
+                    connection,
+                    turn['event_id'],
+                    session_id,
+                    'ai_turn',
+                    'MODEL_INVALID_OUTPUT',
+                    '无法取得符合要求的轮次结果，游戏进度已保留。',
+                    state,
+                    {'turn_id': turn_id}
+                )
                 connection.execute("UPDATE ai_turns SET phase='completed' WHERE turn_id=?", (turn_id,))
-                connection.execute("UPDATE action_receipts SET phase='completed',response_json=?,http_status=? WHERE session_id=? AND request_id=? AND phase='reserved'", (encoded(body), status, session_id, turn['request_id']))
+                connection.execute(
+                    "UPDATE action_receipts SET phase='completed',response_json=?,http_status=? WHERE session_id=? AND request_id=? AND phase='reserved'",
+                    (encoded(body), status, session_id, turn['request_id'])
+                )
                 return status, body
             else:
                 usage = {**usage, 'read_tool_calls': turn['read_calls']}
@@ -420,10 +600,20 @@ class AIStoreMixin:
             if not malformed:
                 sample = {'turn_id': turn_id, **data, 'proposal': None, 'visible_state': projection}
                 malformed = not public_validator('ai_turn_data').is_valid(sample) or any(ref not in state.discovered_clue_ids for ref in data['clue_refs'])
-                malformed = malformed or (data['status'] == 'stopped' and data['stop_reason'] is None) or (data['status'] != 'stopped' and data['stop_reason'] is not None)
+                malformed = (
+                    malformed
+                    or (data['status'] == 'stopped' and data['stop_reason'] is None)
+                    or (data['status'] != 'stopped' and data['stop_reason'] is not None)
+                )
             stale = not valid_result or result.expected_version != expected or state.revision != expected.revision or state.generation != expected.generation
             if stale or malformed:
-                data = {'answer': '游戏状态已变化，请根据当前状态重新询问。' if stale else '本轮模型输出不符合要求，游戏进度已保留。', 'clue_refs': [], 'status': 'stopped', 'stop_reason': 'STALE_STATE' if stale else 'MODEL_INVALID_OUTPUT', 'usage': usage}
+                data = {
+                    'answer': '游戏状态已变化，请根据当前状态重新询问。' if stale else '本轮模型输出不符合要求，游戏进度已保留。',
+                    'clue_refs': [],
+                    'status': 'stopped',
+                    'stop_reason': 'STALE_STATE' if stale else 'MODEL_INVALID_OUTPUT',
+                    'usage': usage
+                }
                 candidate = None
             else:
                 data['usage'] = usage
@@ -451,7 +641,10 @@ class AIStoreMixin:
                                 if usage['model_calls'] != 1:
                                     raise ValueError('Companion requires one measured attempt')
                                 context = build_companion_context(projection, question, self.companion_history(connection, session_id, state))
-                                reply = validate_companion_reply(projection, {'answer': data['answer'], 'clue_refs': data['clue_refs']}, question,
+                                reply = validate_companion_reply(projection, {
+                                    'answer': data['answer'],
+                                    'clue_refs': data['clue_refs']
+                                }, question,
                                                                  allowed_refs=context['allowed_clue_refs'], history=context['recent_history'])
                                 answer, refs = reply['answer'], reply['clue_refs']
                         else:
@@ -466,7 +659,10 @@ class AIStoreMixin:
                             state.statistics.hint_count += 1
                             state.revision += 1
                             self.rules.validate_invariants(state)
-                            connection.execute('UPDATE sessions SET state_json=? WHERE session_id=?', (encoded(state.model_dump()), session_id))
+                            connection.execute(
+                                'UPDATE sessions SET state_json=? WHERE session_id=?',
+                                (encoded(state.model_dump()), session_id)
+                            )
                             self.invalidate_pending(connection, session_id)
                             projection = self.projection(connection, session_id, state)
                 candidate = None
@@ -481,31 +677,73 @@ class AIStoreMixin:
                 else:
                     self.invalidate_pending(connection, session_id)
                     proposal = {'proposal_id': new_id(), 'tool': candidate.tool, 'arguments': args, 'revision': state.revision, 'generation': state.generation,
-                                'expires_at': (datetime.now(timezone.utc) + timedelta(seconds=120)).isoformat().replace('+00:00', 'Z'), 'status': 'pending', 'clue_refs': list(candidate.clue_refs), 'summary': candidate.summary}
+                                'expires_at': (datetime.now(timezone.utc) + timedelta(seconds=120)).isoformat().replace('+00:00', 'Z'),
+                                'status': 'pending',
+                                'clue_refs': list(candidate.clue_refs),
+                                'summary': candidate.summary}
                     public_validator('proposal').validate(proposal)
-                    connection.execute('INSERT INTO proposals (proposal_id,session_id,turn_id,proposal_json) VALUES (?,?,?,?)', (proposal['proposal_id'], session_id, turn_id, encoded(proposal)))
+                    connection.execute(
+                        'INSERT INTO proposals (proposal_id,session_id,turn_id,proposal_json) VALUES (?,?,?,?)',
+                        (proposal['proposal_id'], session_id, turn_id, encoded(proposal))
+                    )
             data.update(turn_id=turn_id, proposal=proposal, visible_state=projection)
             public_validator('ai_turn_data').validate(data)
             body = {'ok': True, 'event_id': turn['event_id'], 'data': data}
             raw_trace = result.trace if valid_result else ()
             if self.rules.LEVEL_VERSION == '3.4.0' and self._turn_mode(turn) == 'companion':
                 # Rejected/free prose must not leak through injected trace fields.
-                fields = {'kind', 'provider', 'requested_model', 'reported_model', 'usage', 'call_id', 'cost_upper_cny', 'finish_reason', 'code'}
+                fields = {
+                    'kind',
+                    'provider',
+                    'requested_model',
+                    'reported_model',
+                    'usage',
+                    'call_id',
+                    'cost_upper_cny',
+                    'finish_reason',
+                    'code'
+                }
                 raw_trace = tuple({key: value for key, value in entry.items() if key in fields}
-                                  for entry in raw_trace if isinstance(entry, dict) and entry.get('kind') in {'provider_result', 'provider_error', 'runtime_error'}) if isinstance(raw_trace, tuple) else ()
+                                  for entry in raw_trace if isinstance(entry, dict) and entry.get('kind') in {
+                                      'provider_result',
+                                      'provider_error',
+                                      'runtime_error'
+                                  }) if isinstance(raw_trace, tuple) else ()
             trace = self.sanitize_trace(raw_trace, state)
-            connection.execute("UPDATE ai_turns SET phase='completed',trace_json=? WHERE turn_id=? AND phase='reserved'", (encoded(trace), turn_id))
-            connection.execute("UPDATE action_receipts SET phase='completed',response_json=?,http_status=200 WHERE session_id=? AND request_id=? AND phase='reserved'", (encoded(body), session_id, turn['request_id']))
-            self.event(connection, turn['event_id'], session_id, 'ai_turn', 'proposed' if proposal else data['status'], body, state, {'turn_id': turn_id}, revision_before_finish)
+            connection.execute(
+                "UPDATE ai_turns SET phase='completed',trace_json=? WHERE turn_id=? AND phase='reserved'",
+                (encoded(trace), turn_id)
+            )
+            connection.execute(
+                "UPDATE action_receipts SET phase='completed',response_json=?,http_status=200 WHERE session_id=? AND request_id=? AND phase='reserved'",
+                (encoded(body), session_id, turn['request_id'])
+            )
+            self.event(
+                connection,
+                turn['event_id'],
+                session_id,
+                'ai_turn',
+                'proposed' if proposal else data['status'],
+                body,
+                state,
+                {'turn_id': turn_id},
+                revision_before_finish
+            )
             return 200, body
 
     def abandon_ai(self, session_id, turn_id):
         # Unknown network outcome stays charged/tombstoned; no automatic retry.
         with self.transaction() as connection:
-            turn = connection.execute('SELECT request_id FROM ai_turns WHERE session_id=? AND turn_id=? AND owner=? AND phase=\'reserved\'', (session_id, turn_id, self.runtime_owner)).fetchone()
+            turn = connection.execute(
+                'SELECT request_id FROM ai_turns WHERE session_id=? AND turn_id=? AND owner=? AND phase=\'reserved\'',
+                (session_id, turn_id, self.runtime_owner)
+            ).fetchone()
             if turn:
                 connection.execute("UPDATE ai_turns SET phase='unknown' WHERE turn_id=?", (turn_id,))
-                connection.execute("UPDATE action_receipts SET phase='unknown' WHERE session_id=? AND request_id=? AND phase='reserved'", (session_id, turn['request_id']))
+                connection.execute(
+                    "UPDATE action_receipts SET phase='unknown' WHERE session_id=? AND request_id=? AND phase='reserved'",
+                    (session_id, turn['request_id'])
+                )
 
     def proposal_operation(self, session_id, token, proposal_id, operation, raw, parsed=True):
         from .sqlite import new_id
@@ -537,10 +775,23 @@ class AIStoreMixin:
                 if operation == 'cancel':
                     return reject('PROPOSAL_REJECTED', '已执行的提案不能取消。')
                 receipt = json.loads(row['receipt_json'])
-                return 200, {'ok': True, 'event_id': row['receipt_event_id'], 'data': {'receipt': receipt, 'replayed': True, 'proposal': proposal, 'visible_state': self.projection(connection, session_id, state)}}
+                return 200, {
+                    'ok': True,
+                    'event_id': row['receipt_event_id'],
+                    'data': {
+                        'receipt': receipt,
+                        'replayed': True,
+                        'proposal': proposal,
+                        'visible_state': self.projection(connection, session_id, state)
+                    }
+                }
             if proposal['status'] == 'cancelled':
                 if operation == 'cancel':
-                    return 200, {'ok': True, 'event_id': event_id, 'data': {'proposal': proposal, 'visible_state': self.projection(connection, session_id, state)}}
+                    return 200, {
+                        'ok': True,
+                        'event_id': event_id,
+                        'data': {'proposal': proposal, 'visible_state': self.projection(connection, session_id, state)}
+                    }
                 return reject('PROPOSAL_CANCELLED', '该提案已取消。')
             if proposal['status'] == 'expired':
                 return reject('PROPOSAL_EXPIRED', '该提案已过期。')
@@ -555,7 +806,11 @@ class AIStoreMixin:
             if operation == 'cancel':
                 proposal['status'] = 'cancelled'
                 connection.execute('UPDATE proposals SET proposal_json=? WHERE proposal_id=?', (encoded(proposal), proposal_id))
-                body = {'ok': True, 'event_id': event_id, 'data': {'proposal': proposal, 'visible_state': self.projection(connection, session_id, state)}}
+                body = {
+                    'ok': True,
+                    'event_id': event_id,
+                    'data': {'proposal': proposal, 'visible_state': self.projection(connection, session_id, state)}
+                }
                 self.event(connection, event_id, session_id, 'cancel', 'cancelled', body, state, {'proposal_id': proposal_id}, state.revision)
                 return 200, body
             try:
@@ -568,10 +823,22 @@ class AIStoreMixin:
             receipt = {'request_id': proposal_id, 'event_id': event_id, 'tool': proposal['tool'], 'arguments': args, 'generation': state.generation,
                        'revision_before': state.revision, 'revision_after': updated.revision, **result}
             connection.execute('UPDATE sessions SET state_json=? WHERE session_id=?', (encoded(updated.model_dump()), session_id))
-            connection.execute('UPDATE proposals SET proposal_json=?,receipt_json=?,receipt_event_id=? WHERE proposal_id=?', (encoded(proposal), encoded(receipt), event_id, proposal_id))
+            connection.execute(
+                'UPDATE proposals SET proposal_json=?,receipt_json=?,receipt_event_id=? WHERE proposal_id=?',
+                (encoded(proposal), encoded(receipt), event_id, proposal_id)
+            )
             if updated.revision != state.revision:
                 self.invalidate_pending(connection, session_id, except_id=proposal_id)
-            body = {'ok': True, 'event_id': event_id, 'data': {'receipt': receipt, 'replayed': False, 'proposal': proposal, 'visible_state': self.projection(connection, session_id, updated)}}
+            body = {
+                'ok': True,
+                'event_id': event_id,
+                'data': {
+                    'receipt': receipt,
+                    'replayed': False,
+                    'proposal': proposal,
+                    'visible_state': self.projection(connection, session_id, updated)
+                }
+            }
             self.event(connection, event_id, session_id, 'confirm', 'committed', body, updated, {'proposal_id': proposal_id}, state.revision)
             return 200, body
 

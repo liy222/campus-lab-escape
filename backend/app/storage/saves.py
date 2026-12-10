@@ -40,7 +40,10 @@ class SaveStoreMixin:
             state = self.authenticate(connection, session_id, token)
             if state is None:
                 return self.failure(connection, event_id, None, 'list_saves', 'FORBIDDEN_SESSION', '无权访问该会话。', expose=False)
-            rows = connection.execute('SELECT metadata_json FROM save_slots WHERE session_id=? ORDER BY created_at DESC,rowid DESC', (session_id,)).fetchall()
+            rows = connection.execute(
+                'SELECT metadata_json FROM save_slots WHERE session_id=? ORDER BY created_at DESC,rowid DESC',
+                (session_id,)
+            ).fetchall()
             slots = [json.loads(row['metadata_json']) for row in rows]
             legacy = self.legacy_slot(connection, session_id)
             if legacy is not None:
@@ -77,10 +80,22 @@ class SaveStoreMixin:
             if operation in {'archive_restore', 'archive_delete'}:
                 normalized['save_id'] = save_id
             digest = hashlib.sha256(canonical(normalized).encode('utf-8')).hexdigest()
-            prior = connection.execute('SELECT request_hash,response_json,http_status,phase FROM action_receipts WHERE session_id=? AND request_id=?', (session_id, request.request_id)).fetchone()
+            prior = connection.execute(
+                'SELECT request_hash,response_json,http_status,phase FROM action_receipts WHERE session_id=? AND request_id=?',
+                (session_id, request.request_id)
+            ).fetchone()
             if prior:
                 if prior['request_hash'] != digest:
-                    return self.failure(connection, event_id, session_id, operation, 'REQUEST_ID_CONFLICT', '同一请求标识不能替换请求内容。', state, normalized)
+                    return self.failure(
+                        connection,
+                        event_id,
+                        session_id,
+                        operation,
+                        'REQUEST_ID_CONFLICT',
+                        '同一请求标识不能替换请求内容。',
+                        state,
+                        normalized
+                    )
                 if prior['phase'] != 'completed':
                     return self.failure(connection, event_id, session_id, operation, 'MODEL_UNAVAILABLE', '该请求正在处理或结果未知，不会重复执行。', state)
                 body = json.loads(prior['response_json'])
@@ -99,7 +114,10 @@ class SaveStoreMixin:
                     self.rules.validate_invariants(state)
                     saved_at, archive_id = utc_now(), new_id()
                     snapshot = {'schema_version': self.rules.SCHEMA_VERSION, 'level_version': self.rules.LEVEL_VERSION,
-                                'session_id': session_id, 'game_fields': {key: value for key, value in state.model_dump().items() if key in self.rules.game_fields},
+                                'session_id': session_id, 'game_fields': {
+                                    key: value for key,
+                                    value in state.model_dump().items() if key in self.rules.game_fields
+                                },
                                 'saved_at': saved_at}
                     snapshot['checksum'] = checksum(snapshot)
                     slot = {'save_id': archive_id, 'name': request.name or '存档 ' + saved_at[:19].replace('T', ' ') + ' UTC',
@@ -124,14 +142,27 @@ class SaveStoreMixin:
                         row = connection.execute('SELECT snapshot_json FROM saves WHERE session_id=?', (session_id,)).fetchone()
                         slot = self.legacy_slot(connection, session_id)
                     else:
-                        row = connection.execute('SELECT snapshot_json,metadata_json FROM save_slots WHERE session_id=? AND save_id=?', (session_id, save_id)).fetchone()
+                        row = connection.execute(
+                            'SELECT snapshot_json,metadata_json FROM save_slots WHERE session_id=? AND save_id=?',
+                            (session_id, save_id)
+                        ).fetchone()
                         slot = json.loads(row['metadata_json']) if row is not None else None
                     if row is None:
                         raise RuleError('SAVE_NOT_FOUND', '没有找到该会话的指定存档。')
                     updated = validate_snapshot(row['snapshot_json'], session_id, state, self.rules)
                     status, message = 200, '已恢复所选存档。'
             except RuleError as error:
-                status, body = self.failure(connection, event_id, session_id, operation, error.code, error.message, state, normalized, revision_before=revision_before)
+                status, body = self.failure(
+                    connection,
+                    event_id,
+                    session_id,
+                    operation,
+                    error.code,
+                    error.message,
+                    state,
+                    normalized,
+                    revision_before=revision_before
+                )
             else:
                 self.after_mutation(connection, session_id, operation, state, updated,
                                     archive_id if operation == 'archive_create' else save_id)

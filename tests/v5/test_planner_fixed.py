@@ -13,7 +13,7 @@ import pytest
 from backend.app.domain import generated as domain
 from .conftest import observed_output
 
-INPUTS=Path(__file__).resolve().parents[2]/'evidence/upgrade/v5.0/experiments-owner/run1/inputs.json'
+INPUTS = Path(__file__).resolve().parent / 'fixtures' / 'planner_fixed_inputs.json'
 INPUTS_SHA256='ff7188cd4cccd42f732c385a98b00da6c05f490f57a33d71bc78ced65f30b46f'
 
 def frozen_input_bytes():
