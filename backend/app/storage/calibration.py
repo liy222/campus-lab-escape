@@ -16,6 +16,63 @@ from ..domain.difficulty_calibration import (
 )
 from ..domain.generated import CompiledLevel, compile_level
 
+_STRUCTURAL_PROFILE_CACHE: dict[tuple[str, str], dict[str, Any]] = {}
+_STRUCTURAL_PROFILE_CACHE_LIMIT = 256
+
+
+def _cache_structural_profile(definition_hash: str, requested_difficulty: str, profile: dict[str, Any]) -> None:
+    key = (definition_hash, requested_difficulty)
+    if key not in _STRUCTURAL_PROFILE_CACHE and len(_STRUCTURAL_PROFILE_CACHE) >= _STRUCTURAL_PROFILE_CACHE_LIMIT:
+        oldest = next(iter(_STRUCTURAL_PROFILE_CACHE))
+        _STRUCTURAL_PROFILE_CACHE.pop(oldest, None)
+    _STRUCTURAL_PROFILE_CACHE[key] = dict(profile)
+
+
+def resolve_structural_profile(
+    level_row,
+    requested_difficulty: str,
+    *,
+    compiled: CompiledLevel | None = None,
+    current_summary: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Return cached structural profile when possible, compiling only once on cache miss."""
+    definition_hash = level_row["definition_hash"]
+    if compiled is not None:
+        if compiled.definition_hash != definition_hash:
+            raise ValueError("DEFINITION_HASH")
+        profile = extract_structural_profile(compiled, requested_difficulty=requested_difficulty)
+        _cache_structural_profile(definition_hash, requested_difficulty, profile)
+        return profile
+
+    if (
+        isinstance(current_summary, dict)
+        and current_summary.get("calibration_id") is not None
+        and current_summary.get("definition_hash") == definition_hash
+        and isinstance(current_summary.get("structural_profile"), dict)
+        and current_summary["structural_profile"]
+    ):
+        profile = dict(current_summary["structural_profile"])
+        _cache_structural_profile(definition_hash, requested_difficulty, profile)
+        return profile
+
+    cached = _STRUCTURAL_PROFILE_CACHE.get((definition_hash, requested_difficulty))
+    if cached is not None:
+        return dict(cached)
+
+    private = json.loads(level_row["definition_json"])
+    metadata = json.loads(level_row["metadata_json"])
+    fresh = compile_level(
+        private["draft"],
+        metadata["room_count"],
+        requested_difficulty,
+        policy_version=private["policy_version"],
+    )
+    if fresh.definition_hash != definition_hash:
+        raise ValueError("DEFINITION_HASH")
+    profile = extract_structural_profile(fresh, requested_difficulty=requested_difficulty)
+    _cache_structural_profile(definition_hash, requested_difficulty, profile)
+    return profile
+
 
 def migrate(connection) -> None:
     """Create independent sidecar calibration tables without altering main V5 tables."""
@@ -215,10 +272,9 @@ def refresh_live_calibration_post_commit(
 ) -> dict[str, Any] | None:
     """Compute from a read snapshot and append only after an optimistic recheck."""
     with closing(database.base.connect()) as connection:
-        # Retry if another connection changes the snapshot while we calculate.
-        # Bound retries so unrelated traffic cannot indefinitely delay a committed action.
+        # Retry only if this share's terminal attempts or this level's calibration changed.
+        # Bound retries so concurrent completions cannot starve a committed action.
         for _ in range(3):
-            data_version = connection.execute("PRAGMA data_version").fetchone()[0]
             with connection:
                 connection.execute("BEGIN")
                 level = connection.execute(
@@ -237,6 +293,9 @@ def refresh_live_calibration_post_commit(
                 ).fetchall()
                 if not rows:
                     return None
+                attempt_fingerprint = tuple(
+                    (row["attempt_id"], row["status"], row["finished_at"]) for row in rows
+                )
                 metadata = json.loads(level["metadata_json"])
                 requested = metadata["difficulty"]
                 definition_hash = level["definition_hash"]
@@ -252,14 +311,9 @@ def refresh_live_calibration_post_commit(
                     and telemetry["sample_size"] <= current["sample_size"]):
                 return None
 
-            if compiled is None:
-                private = json.loads(level["definition_json"])
-                compiled = compile_level(
-                    private["draft"], metadata["room_count"], requested, policy_version=private["policy_version"],
-                )
-            if compiled.definition_hash != definition_hash:
-                raise ValueError("DEFINITION_HASH")
-            profile = extract_structural_profile(compiled, requested_difficulty=requested)
+            profile = resolve_structural_profile(
+                level, requested, compiled=compiled, current_summary=current,
+            )
             end = max(row["finished_at"] or row["started_at"] for row in rows)
             result = calibrate_level(
                 requested_difficulty=requested,
@@ -284,8 +338,16 @@ def refresh_live_calibration_post_commit(
                     (level["level_id"],),
                 ).fetchone()
                 latest_id = latest["calibration_id"] if latest else None
-                if (latest_id != current["calibration_id"]
-                        or connection.execute("PRAGMA data_version").fetchone()[0] != data_version):
+                current_rows = connection.execute(
+                    """SELECT attempt_id, status, finished_at
+                       FROM challenge_attempts WHERE share_id=? AND status IN ('finished', 'practice')
+                       ORDER BY started_ms ASC, attempt_id ASC""",
+                    (share_id,),
+                ).fetchall()
+                current_fingerprint = tuple(
+                    (row["attempt_id"], row["status"], row["finished_at"]) for row in current_rows
+                )
+                if latest_id != current["calibration_id"] or current_fingerprint != attempt_fingerprint:
                     continue
                 count = connection.execute(
                     "SELECT COUNT(*) FROM level_calibrations WHERE level_id=?", (level["level_id"],),

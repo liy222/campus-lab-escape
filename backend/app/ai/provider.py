@@ -9,6 +9,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
+from urllib.parse import urlparse
 
 import httpx
 from jsonschema import Draft202012Validator
@@ -213,11 +214,34 @@ def validate_final_content(content: str | None, discovered_clue_ids: set[str], t
         raise ProviderError("MODEL_INVALID_OUTPUT") from None
 
 
+_DEEPSEEK_REPORTED_MODELS = (
+    "deepseek-flash",
+    "deepseek-v4.1-flash",
+    "DeepSeek-V4.1-Flash",
+    "deepseek-v4.1-flash-1017",
+    "DeepSeek-V4.1-Flash-1017",
+)
+_SAFE_MODEL_RE = re.compile(r"[A-Za-z0-9_.:/-]{1,128}")
+_LOCAL_HTTP_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
 @dataclass(frozen=True)
-class DeepSeekConfig:
+class OpenAICompatibleConfig:
+    api_key: str = field(repr=False)
+    model: str = ""
+    base_url: str = ""
+    provider_name: str = "openai_compatible"
+    allowed_reported_models: tuple[str, ...] | None = None
+    extra_body: dict[str, Any] | None = None
+
+
+@dataclass(frozen=True)
+class DeepSeekConfig(OpenAICompatibleConfig):
     api_key: str = field(repr=False)
     model: str = "deepseek-flash"
     base_url: str = "https://api.deepseek.com"
+    provider_name: str = "deepseek"
+    allowed_reported_models: tuple[str, ...] | None = _DEEPSEEK_REPORTED_MODELS
 
     @classmethod
     def from_environment(cls, env_file: Path = PROJECT_ROOT / ".env"):
@@ -233,11 +257,25 @@ class DeepSeekConfig:
         return cls(values.get("MODEL_API_KEY", ""), values.get("MODEL_NAME") or "deepseek-flash", values.get("MODEL_BASE_URL") or "https://api.deepseek.com")
 
 
-class DeepSeekProvider:
-    def __init__(self, config: DeepSeekConfig, ledger: BudgetLedger | None = None, *, transport: httpx.AsyncBaseTransport | None = None):
-        if config.model != "deepseek-flash" or config.base_url.rstrip("/") != "https://api.deepseek.com":
+def _validate_base_url(base_url: str) -> str:
+    if not isinstance(base_url, str) or not base_url.strip():
+        raise ProviderError("UNAPPROVED_PROVIDER_CONFIG")
+    parsed = urlparse(base_url.strip())
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme not in {"http", "https"} or not host:
+        raise ProviderError("UNAPPROVED_PROVIDER_CONFIG")
+    if parsed.scheme == "http" and host not in _LOCAL_HTTP_HOSTS:
+        raise ProviderError("UNAPPROVED_PROVIDER_CONFIG")
+    return base_url.strip().rstrip("/")
+
+
+class OpenAICompatibleProvider:
+    def __init__(self, config: OpenAICompatibleConfig, ledger: BudgetLedger | None = None, *, transport: httpx.AsyncBaseTransport | None = None):
+        if not isinstance(config.model, str) or not _SAFE_MODEL_RE.fullmatch(config.model):
             raise ProviderError("UNAPPROVED_PROVIDER_CONFIG")
+        _validate_base_url(config.base_url)
         self.config, self.ledger, self.transport = config, ledger or BudgetLedger(), transport
+        self.provider_name = config.provider_name or "openai_compatible"
         self.last_response_metadata = None
         # Production calls cannot choose a fresh or less restrictive ledger.
         if transport is None and self.ledger.path != (PROJECT_ROOT / "data" / "ai-budget.sqlite").resolve():
@@ -259,7 +297,10 @@ class DeepSeekProvider:
         wire_tools = copy.deepcopy(tools)
         for tool in wire_tools:
             tool["function"].pop("strict", None)
-        payload = {"model": self.config.model, "messages": copy.deepcopy(messages), "max_tokens": limits.max_tokens, "thinking": {"type": "disabled"}, "stream": False}
+        payload = {"model": self.config.model, "messages": copy.deepcopy(messages), "max_tokens": limits.max_tokens}
+        if self.config.extra_body:
+            payload.update(copy.deepcopy(self.config.extra_body))
+        payload["stream"] = False
         if limits.json_mode:
             payload["response_format"] = {"type": "json_object"}
         if wire_tools:
@@ -316,7 +357,7 @@ class DeepSeekProvider:
             reported_model = body.get("model") if isinstance(body,dict) else None
             self.last_response_metadata = {
                 "call_id": call_id,
-                "reported_model": reported_model if isinstance(reported_model,str) and re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}",reported_model) else None,
+                "reported_model": reported_model if isinstance(reported_model,str) and _SAFE_MODEL_RE.fullmatch(reported_model) else None,
                 "usage": normalized_usage,
                 "finish_reason": first.get("finish_reason") if first.get("finish_reason") in {"stop","tool_calls","length","content_filter","insufficient_system_resource","aborted"} else "unknown",
                 "choice_count":len(choices) if isinstance(choices,list) else None,
@@ -326,9 +367,9 @@ class DeepSeekProvider:
                 "reasoning_nonempty":bool(diagnostic_message.get("reasoning_content")),
                 "tool_call_count":len(diagnostic_calls) if isinstance(diagnostic_calls,list) else None,
                 "tool_call_shapes":[{"known_fields":sorted(k for k in c if k in {"id","type","function","index"}),"unknown_field_count":len(set(c)-{"id","type","function","index"}),"id_matches":isinstance(c.get("id"),str) and bool(re.fullmatch(r"[A-Za-z0-9_-]{1,128}",c["id"])),"function_known_fields":sorted(k for k in c.get("function",{}) if k in {"name","arguments"}) if isinstance(c.get("function"),dict) else [],"function_unknown_field_count":len(set(c.get("function",{})) - {"name","arguments"}) if isinstance(c.get("function"),dict) else None} for c in diagnostic_calls if isinstance(c,dict)] if isinstance(diagnostic_calls,list) else []}
-            if not isinstance(body, dict) or not isinstance(body.get("model"), str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", body["model"]) or not isinstance(body.get("choices"), list) or len(body["choices"]) != 1:
+            if not isinstance(body, dict) or not isinstance(body.get("model"), str) or not _SAFE_MODEL_RE.fullmatch(body["model"]) or not isinstance(body.get("choices"), list) or len(body["choices"]) != 1:
                 raise ProviderError("MODEL_INVALID_OUTPUT")
-            if body["model"] not in {"deepseek-flash", "deepseek-v4.1-flash", "DeepSeek-V4.1-Flash", "deepseek-v4.1-flash-1017", "DeepSeek-V4.1-Flash-1017"}:
+            if self.config.allowed_reported_models is not None and body["model"] not in self.config.allowed_reported_models:
                 self.ledger.freeze()
                 raise ProviderError("UNAPPROVED_REPORTED_MODEL")
             choice = body["choices"][0]
@@ -343,7 +384,7 @@ class DeepSeekProvider:
             if not settled:
                 self.ledger.retain(call_id, "MISSING_USAGE")
                 charged = cost_units(input_bound, limits.max_tokens)
-            return ProviderResult(message.get("content"), calls, normalized_usage, "deepseek", self.config.model, body["model"], choice["finish_reason"], call_id, charged/1e9)
+            return ProviderResult(message.get("content"), calls, normalized_usage, self.provider_name, self.config.model, body["model"], choice["finish_reason"], call_id, charged/1e9)
         except (TimeoutError, httpx.TimeoutException):
             self.ledger.retain(call_id, "MODEL_TIMEOUT")
             raise ProviderError("MODEL_TIMEOUT", call_id=call_id) from None
@@ -360,6 +401,24 @@ class DeepSeekProvider:
         except Exception:
             self.ledger.retain(call_id, "INTERRUPTED_OR_INTERNAL")
             raise ProviderError("MODEL_UNAVAILABLE", call_id=call_id) from None
+
+
+class DeepSeekProvider(OpenAICompatibleProvider):
+    def __init__(self, config: DeepSeekConfig, ledger: BudgetLedger | None = None, *, transport: httpx.AsyncBaseTransport | None = None):
+        if config.model != "deepseek-flash" or config.base_url.rstrip("/") != "https://api.deepseek.com":
+            raise ProviderError("UNAPPROVED_PROVIDER_CONFIG")
+        strict_config = OpenAICompatibleConfig(
+            api_key=config.api_key,
+            model="deepseek-flash",
+            base_url="https://api.deepseek.com",
+            provider_name="deepseek",
+            allowed_reported_models=_DEEPSEEK_REPORTED_MODELS,
+            extra_body={"thinking": {"type": "disabled"}},
+        )
+        super().__init__(strict_config, ledger, transport=transport)
+
+    async def complete(self, messages, tools, limits=CallLimits(), *, scope="game", tool_choice="auto"):
+        return await super().complete(messages, tools, limits, scope=scope, tool_choice=tool_choice)
 
 
 class MockProvider:

@@ -456,6 +456,9 @@ export default function GeneratedPlay({
             })}
             >使用 {entry.name}</button>)}
           </div>
+          {object.mechanism === 'code' && !object.completed && !object.actions.some(entry => entry.tool === 'submit_code') && <p className="v5-sequence-locked">
+            请先收集齐相关资料后再输入密码。
+          </p>}
           {object.actions.some(entry => entry.tool === 'submit_code') && <form
             className="v5-code"
             onSubmit={event => {

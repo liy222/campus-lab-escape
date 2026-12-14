@@ -21,11 +21,10 @@ from tests.v5.conftest import Actor, observation_directory, private_game_hash, r
 from tests.v5.test_blueprint_generation import SHAPES, expected_answers, synthetic_content, synthetic_model_content
 
 ROOT = Path(__file__).resolve().parents[2]
-EPOCH = ROOT / 'evidence/upgrade/v5.0/text-authority-v2'
 
 
 def observe(name, value):
-    target = observation_directory('TEXT_AUTHORITY_QA_OUTPUT', EPOCH / 'qa')
+    target = observation_directory('TEXT_AUTHORITY_QA_OUTPUT')
     if target is not None:
         assert Path(name).name == name and name.endswith('.json')
         target.mkdir(parents=True, exist_ok=True)

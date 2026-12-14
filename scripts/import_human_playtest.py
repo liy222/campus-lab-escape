@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import argparse
 from collections import defaultdict
+from contextlib import closing
 import json
 from pathlib import Path
+import sqlite3
 import sys
 from typing import Any
 
@@ -28,6 +30,7 @@ from backend.app.domain.difficulty_calibration import (  # noqa: E402
     calibrate_room_group,
     protocol_spec,
 )
+from backend.app.storage import calibration as calibration_storage  # noqa: E402
 
 REQUIRED_FIELDS = (
     "player_id",
@@ -113,9 +116,12 @@ def normalize_playtest_records(raw_rows: list[dict[str, Any]]) -> dict[tuple[str
         abandoned = bool(row.get("abandoned", not completed))
         started_at = str(row.get("started_at") or "")
         attempt_order = _non_neg_int(row, "attempt_index", index)
+        raw_hash = row.get("definition_hash")
+        definition_hash = str(raw_hash).strip() if isinstance(raw_hash, str) and raw_hash.strip() else None
 
         normalized = {
             "player_id": player_id,
+            "definition_hash": definition_hash,
             "is_author": bool(row.get("is_author", False)),
             "explicit_repeat": bool(row.get("repeat_attempt", False)),
             "used_external_walkthrough": bool(row.get("used_external_walkthrough", False)),
@@ -212,14 +218,130 @@ def build_playtest_report(path: Path) -> dict[str, Any]:
     }
 
 
+def write_playtest_report_to_db(
+    db_path: Path,
+    grouped: dict[tuple[str, int, str], list[dict[str, Any]]],
+    report: dict[str, Any],
+    *,
+    input_name: str,
+    calibration_version: str = "human-import-1.0.0",
+) -> dict[str, Any]:
+    """Fail-closed append-only persistence of imported human calibration snapshots into V5 SQLite."""
+    if not db_path.is_file():
+        raise ValueError(f"DB_NOT_FOUND:{db_path}")
+    if not calibration_version.strip():
+        raise ValueError("INVALID_CALIBRATION_VERSION")
+
+    proto = protocol_spec()
+    with closing(sqlite3.connect(str(db_path))) as connection:
+        connection.row_factory = sqlite3.Row
+        tables = {r[0] for r in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        meta_row = connection.execute(
+            "SELECT value FROM v5_metadata WHERE key='database_version'"
+        ).fetchone()
+        if (
+            "v5_metadata" not in tables
+            or "generated_levels" not in tables
+            or meta_row is None
+            or meta_row[0] != "5"
+        ):
+            raise ValueError("NOT_A_V5_DATABASE")
+        calibration_storage.migrate(connection)
+
+        written_ids: list[str] = []
+        try:
+            connection.execute("BEGIN IMMEDIATE")
+            for item in report["levels"]:
+                level_id = item["level_id"]
+                room_count = item["room_count"]
+                requested = item["requested_difficulty"]
+                records = grouped[(level_id, room_count, requested)]
+
+                if item["sample_size"] == 0:
+                    raise ValueError(f"NO_FIRST_TIME_NON_AUTHOR_SAMPLES:{level_id}")
+
+                level_row = connection.execute(
+                    "SELECT * FROM generated_levels WHERE level_id=?",
+                    (level_id,),
+                ).fetchone()
+                if level_row is None:
+                    raise ValueError(f"LEVEL_NOT_FOUND:{level_id}")
+
+                metadata = json.loads(level_row["metadata_json"])
+                if metadata.get("room_count") != room_count or metadata.get("difficulty") != requested:
+                    raise ValueError(f"LEVEL_METADATA_MISMATCH:{level_id}")
+
+                supplied_hashes = {
+                    rec["definition_hash"] for rec in records if rec.get("definition_hash") is not None
+                }
+                if len(supplied_hashes) > 1 or (
+                    supplied_hashes and next(iter(supplied_hashes)) != level_row["definition_hash"]
+                ):
+                    raise ValueError(f"DEFINITION_HASH_MISMATCH:{level_id}")
+
+                current = calibration_storage.latest_calibration(
+                    connection,
+                    level_id,
+                    definition_hash=level_row["definition_hash"],
+                    requested_difficulty=requested,
+                )
+                profile = calibration_storage.resolve_structural_profile(
+                    level_row, requested, current_summary=current,
+                )
+                cohorts = aggregate_cohorts({"records": records})
+                cal = calibrate_level(
+                    requested_difficulty=requested,
+                    structural_profile=profile,
+                    telemetry={"records": records},
+                    protocol=proto,
+                    calibration_version=calibration_version,
+                    threshold_version=THRESHOLD_VERSION,
+                    sample_window=f"human-playtest:{input_name}",
+                    evidence_source_tier="human_playtest_import",
+                    definition_hash=level_row["definition_hash"],
+                )
+                cal["cohort_summary"] = cohorts
+                saved = calibration_storage.record_calibration(
+                    connection,
+                    level_row,
+                    cal,
+                    calibration_version=calibration_version,
+                )
+                written_ids.append(saved["calibration_id"])
+            connection.commit()
+        except Exception:
+            if connection.in_transaction:
+                connection.rollback()
+            raise
+
+    return {
+        "db_path": str(db_path),
+        "written_count": len(written_ids),
+        "calibration_ids": written_ids,
+        "definition_hash_unchanged": True,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Import anonymized human playtest logs for V5 calibration.")
     parser.add_argument("--input", type=Path, required=True, help="Path to anonymized JSON or JSONL playtest file.")
     parser.add_argument("--output", type=Path, default=None, help="Optional output JSON report path.")
+    parser.add_argument("--write-db", type=Path, default=None, help="Optional V5 SQLite DB path for append-only persistence.")
+    parser.add_argument("--calibration-version", default="human-import-1.0.0", help="Version tag when writing calibration rows.")
     args = parser.parse_args(argv)
     try:
+        raw_rows = _load_raw_records(args.input)
+        grouped = normalize_playtest_records(raw_rows)
         report = build_playtest_report(args.input)
-    except (ValueError, json.JSONDecodeError) as error:
+        if args.write_db is not None:
+            report["db_write_summary"] = write_playtest_report_to_db(
+                args.write_db,
+                grouped,
+                report,
+                input_name=args.input.name,
+                calibration_version=args.calibration_version,
+            )
+    except (ValueError, json.JSONDecodeError, sqlite3.Error) as error:
         print(f"HUMAN PLAYTEST IMPORT FAILED: {error}", file=sys.stderr)
         return 1
     if args.output is not None:

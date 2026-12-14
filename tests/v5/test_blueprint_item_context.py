@@ -26,9 +26,9 @@ from backend.app.domain.blueprints import content_schema, request_manifest, sele
 from backend.app.domain import generation_content_v2 as current_content
 from tests.v5.conftest import observation_directory
 
-EPOCH = ROOT / 'evidence/upgrade/v5.0/blueprint-item-context'
+
 def observe(name, value):
-    directory = observation_directory('ITEM_CONTEXT_QA_OUTPUT', EPOCH / 'qa')
+    directory = observation_directory('ITEM_CONTEXT_QA_OUTPUT')
     if directory is not None:
         assert Path(name).name == name and name.endswith('.json')
         directory.mkdir(parents=True, exist_ok=True)
@@ -157,8 +157,9 @@ def main():
     parser.add_argument('--candidate', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--scope', default='')
+    import tempfile
     args = parser.parse_args()
-    args.output.resolve().relative_to((EPOCH / 'qa').resolve())
+    args.output.resolve().relative_to(Path(tempfile.gettempdir()).resolve())
     args.output.mkdir(parents=True, exist_ok=False)
     candidate = json.loads(args.candidate.read_text(encoding='utf-8-sig'))
     expected = candidate.get('source_sha256', candidate.get('source_hashes', {}))

@@ -26,8 +26,7 @@ class SyntheticCompanion:
 
 
 def observe(case, expected, actual):
-    historical_root = Path(__file__).resolve().parents[2] / 'evidence/project/stages/v5-sharing-leaderboard/automated'
-    target = observation_directory('SHARING_QA_OUTPUT', historical_root)
+    target = observation_directory('SHARING_QA_OUTPUT')
     if target is None:
         return
     target.mkdir(parents=True, exist_ok=True)

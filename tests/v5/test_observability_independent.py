@@ -46,8 +46,7 @@ def test_two_actual_request_scales_have_distinct_counts_without_rewriting_prior_
         assert tuple(connection.execute(
             'SELECT definition_json,metadata_json FROM generated_levels WHERE level_id=?', (first['level_id'],)).fetchone()) == prior_definition
     assert len(generator.calls) == 2
-    historical_root = Path(__file__).resolve().parents[2] / 'evidence/upgrade/v5.0/evaluation-observability-20261028'
-    directory = observation_directory('EVALUATION_OBSERVABILITY_QA_OUTPUT', historical_root)
+    directory = observation_directory('EVALUATION_OBSERVABILITY_QA_OUTPUT')
     if directory is not None:
         directory.mkdir(parents=True, exist_ok=True)
         observations = []

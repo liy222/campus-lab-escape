@@ -4,6 +4,7 @@ import asyncio
 import hmac
 import inspect
 import json
+import logging
 import os
 from pathlib import Path
 from typing import Annotated, Literal
@@ -16,6 +17,7 @@ from ..domain.generation_observability import draft_counts, text_counts
 from ..storage.sqlite import new_id
 from ..storage.v5 import V5Database, digest
 
+LOG = logging.getLogger(__name__)
 COOKIE = 'campus_v5_session'
 ANON_COOKIE = 'campus_v5_csrf'
 PREFIX = '/api/v2'
@@ -599,6 +601,7 @@ def install_security(app, *, dev=False):
                         request._body = b''.join(chunks)
                         response = await call_next(request)
             except Exception:
+                LOG.exception("Unhandled V5 API error on %s %s", request.method, request.url.path)
                 response = failure(500, 'INTERNAL_ERROR', '服务暂时无法完成请求。')
         response.headers['Content-Security-Policy'] = (
             "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
@@ -616,6 +619,7 @@ def install_security(app, *, dev=False):
         return failure(error.status, error.code, error.message)
     @app.exception_handler(Exception)
     async def internal_error(request, error):
+        LOG.exception("Unhandled V5 API error on %s %s", request.method, request.url.path)
         return failure(500, 'INTERNAL_ERROR', '服务暂时无法完成请求。')
 
 

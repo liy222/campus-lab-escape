@@ -24,7 +24,6 @@ from tests.v5.test_blueprint_generation import synthetic_content, synthetic_mode
 from tests.v5.test_generation import wire_body
 
 ROOT = Path(__file__).resolve().parents[2]
-EPOCH = ROOT / 'evidence/upgrade/v5.0/narrative-guard'
 EXAMPLES = json.loads((Path(__file__).with_name('fixtures') / 'narrative_guard_examples.json').read_text(encoding='utf-8'))
 REJECT = tuple(EXAMPLES['reject'])
 PRESERVE = tuple(EXAMPLES['preserve'])
@@ -33,7 +32,7 @@ FIELDS = ('story', 'G1', 'G2', 'G3')
 
 
 def observe(name, value):
-    folder = observation_directory('NARRATIVE_GUARD_QA_OUTPUT', EPOCH / 'qa')
+    folder = observation_directory('NARRATIVE_GUARD_QA_OUTPUT')
     if folder is not None:
         assert Path(name).name == name and name.endswith('.json')
         folder.mkdir(parents=True, exist_ok=True)

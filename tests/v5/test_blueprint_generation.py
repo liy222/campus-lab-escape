@@ -38,11 +38,10 @@ SHAPES = [(1, 'easy', 2, 0, 1), (1, 'normal', 3, 1, 1),
           (2, 'normal', 4, 1, 1), (2, 'hard', 5, 2, 3),
           (3, 'easy', 4, 0, 1), (3, 'normal', 5, 1, 1),
           (3, 'hard', 6, 2, 3)]
-QA_ROOT = ROOT / 'evidence/upgrade/v5.0/blueprint-generation/qa'
 
 
 def observation(name, value):
-    destination = observation_directory('BLUEPRINT_QA_OUTPUT', QA_ROOT)
+    destination = observation_directory('BLUEPRINT_QA_OUTPUT')
     if destination is None:
         return
     assert Path(name).name == name and name.endswith('.json')
@@ -489,8 +488,9 @@ def main():
     parser.add_argument('--candidate', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--scope', default='')
+    import tempfile
     args = parser.parse_args()
-    args.output.resolve().relative_to(QA_ROOT.resolve())
+    args.output.resolve().relative_to(Path(tempfile.gettempdir()).resolve())
     args.output.mkdir(parents=True, exist_ok=False)
     candidate = json.loads(args.candidate.read_text(encoding='utf-8-sig'))
     expected = candidate.get('source_sha256', candidate.get('source_hashes', {}))

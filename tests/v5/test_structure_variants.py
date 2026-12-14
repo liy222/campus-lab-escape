@@ -31,7 +31,6 @@ from tests.v5.test_blueprint_generation import SHAPES, synthetic_content, synthe
 from tests.v5.test_generation import wire_body
 
 ROOT = Path(__file__).resolve().parents[2]
-EPOCH = ROOT / 'evidence/upgrade/v5.0/structure-diversity'
 CELLS = [(n, d, seed) for n, d, *_ in SHAPES for seed in range(4)]
 COUNTS = {(1, 'easy'): ([2], [5], [5]), (1, 'normal'): ([3], [7], [7]),
     (1, 'hard'): ([4], [8], [8]), (2, 'easy'): ([1, 2], [5, 2], [4, 3]),
@@ -50,7 +49,7 @@ def digest(value):
 
 
 def observe(name, value):
-    target = observation_directory('STRUCTURE_QA_OUTPUT', EPOCH / 'qa')
+    target = observation_directory('STRUCTURE_QA_OUTPUT')
     if target is None:
         return
     assert Path(name).name == name and name.endswith('.json')

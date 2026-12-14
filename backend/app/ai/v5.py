@@ -7,10 +7,12 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import re
 import unicodedata
 
 from .provider import (DeepSeekConfig, DeepSeekProvider, GenerationLimits,
+                       OpenAICompatibleConfig, OpenAICompatibleProvider,
                        V5CompanionLimits, ProviderError, strict_json)
 from .companion import (is_solution_check,
                         looks_like_solution, validate_companion_reply)
@@ -46,7 +48,20 @@ Return ONLY json with exactly {"answer":"...","clue_refs":[...]}; refs must be c
 def _provider(api_key, factory=None):
     if not isinstance(api_key, str) or not api_key.strip() or len(api_key) > 256 or re.search(r"[^\x21-\x7e]", api_key):
         raise ServiceError("AI_KEY_REQUIRED")
-    return factory(api_key) if factory else DeepSeekProvider(DeepSeekConfig(api_key))
+    if factory:
+        return factory(api_key)
+    custom_url = os.environ.get("CAMPUS_AI_BASE_URL", "").strip()
+    custom_model = os.environ.get("CAMPUS_AI_MODEL", "").strip()
+    if bool(custom_url) != bool(custom_model):
+        raise ServiceError("MODEL_UNAVAILABLE")
+    if custom_url and custom_model:
+        try:
+            return OpenAICompatibleProvider(
+                OpenAICompatibleConfig(api_key=api_key, model=custom_model, base_url=custom_url),
+            )
+        except ProviderError:
+            raise ServiceError("MODEL_UNAVAILABLE") from None
+    return DeepSeekProvider(DeepSeekConfig(api_key))
 
 
 async def _complete(provider, messages, limits, scope):
