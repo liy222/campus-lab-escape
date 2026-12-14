@@ -35,10 +35,20 @@ class BudgetError(Exception):
         super().__init__(code)
 
 
-def cost_units(prompt_tokens: int, completion_tokens: int, cache_hit_tokens: int = 0) -> int:
+def cost_units(
+    prompt_tokens: int,
+    completion_tokens: int,
+    cache_hit_tokens: int = 0,
+    *,
+    input_miss_units: int = INPUT_MISS_UNITS,
+    input_hit_units: int = INPUT_HIT_UNITS,
+    output_units: int = OUTPUT_UNITS,
+) -> int:
+    if any(type(n) is not int or n <= 0 for n in (input_miss_units, input_hit_units, output_units)):
+        raise BudgetError("INVALID_PRICING")
     if any(type(n) is not int or n < 0 for n in (prompt_tokens, completion_tokens, cache_hit_tokens)) or cache_hit_tokens > prompt_tokens:
         raise BudgetError("INVALID_USAGE")
-    return (prompt_tokens - cache_hit_tokens) * INPUT_MISS_UNITS + cache_hit_tokens * INPUT_HIT_UNITS + completion_tokens * OUTPUT_UNITS
+    return (prompt_tokens - cache_hit_tokens) * input_miss_units + cache_hit_tokens * input_hit_units + completion_tokens * output_units
 
 
 class BudgetLedger:
@@ -85,8 +95,25 @@ class BudgetLedger:
             db.commit()
         return call_id
 
-    def settle(self, call_id: str, *, prompt_tokens: int, completion_tokens: int, cache_hit_tokens: int = 0) -> int:
-        measured = cost_units(prompt_tokens, completion_tokens, cache_hit_tokens)
+    def settle(
+        self,
+        call_id: str,
+        *,
+        prompt_tokens: int,
+        completion_tokens: int,
+        cache_hit_tokens: int = 0,
+        input_miss_units: int = INPUT_MISS_UNITS,
+        input_hit_units: int = INPUT_HIT_UNITS,
+        output_units: int = OUTPUT_UNITS,
+    ) -> int:
+        measured = cost_units(
+            prompt_tokens,
+            completion_tokens,
+            cache_hit_tokens,
+            input_miss_units=input_miss_units,
+            input_hit_units=input_hit_units,
+            output_units=output_units,
+        )
         with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute("SELECT reserved,state,charged,prompt_tokens,completion_tokens,cache_hit_tokens FROM budget_calls WHERE id=?", (call_id,)).fetchone()

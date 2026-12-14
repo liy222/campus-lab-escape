@@ -54,10 +54,27 @@ def _provider(api_key, factory=None):
     custom_model = os.environ.get("CAMPUS_AI_MODEL", "").strip()
     if bool(custom_url) != bool(custom_model):
         raise ServiceError("MODEL_UNAVAILABLE")
+    rate_vars = (
+        "CAMPUS_AI_MODEL_INPUT_MISS_UNITS",
+        "CAMPUS_AI_MODEL_INPUT_HIT_UNITS",
+        "CAMPUS_AI_MODEL_OUTPUT_UNITS",
+    )
+    raw_rates = [os.environ.get(name, "").strip() for name in rate_vars]
+    rate_kwargs: dict[str, int] = {}
+    if any(raw_rates):
+        if not all(raw_rates):
+            raise ServiceError("MODEL_UNAVAILABLE")
+        try:
+            miss_u, hit_u, out_u = (int(v) for v in raw_rates)
+        except ValueError:
+            raise ServiceError("MODEL_UNAVAILABLE") from None
+        if any(v <= 0 for v in (miss_u, hit_u, out_u)):
+            raise ServiceError("MODEL_UNAVAILABLE")
+        rate_kwargs = {"input_miss_units": miss_u, "input_hit_units": hit_u, "output_units": out_u}
     if custom_url and custom_model:
         try:
             return OpenAICompatibleProvider(
-                OpenAICompatibleConfig(api_key=api_key, model=custom_model, base_url=custom_url),
+                OpenAICompatibleConfig(api_key=api_key, model=custom_model, base_url=custom_url, **rate_kwargs),
             )
         except ProviderError:
             raise ServiceError("MODEL_UNAVAILABLE") from None

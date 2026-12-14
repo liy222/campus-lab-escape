@@ -14,7 +14,8 @@ from urllib.parse import urlparse
 import httpx
 from jsonschema import Draft202012Validator
 
-from .budget import BudgetError, BudgetLedger, PROJECT_ROOT, cost_units
+from .budget import (BudgetError, BudgetLedger, INPUT_HIT_UNITS,
+                     INPUT_MISS_UNITS, OUTPUT_UNITS, PROJECT_ROOT, cost_units)
 
 
 class ProviderError(Exception):
@@ -233,6 +234,9 @@ class OpenAICompatibleConfig:
     provider_name: str = "openai_compatible"
     allowed_reported_models: tuple[str, ...] | None = None
     extra_body: dict[str, Any] | None = None
+    input_miss_units: int | None = None
+    input_hit_units: int | None = None
+    output_units: int | None = None
 
 
 @dataclass(frozen=True)
@@ -274,12 +278,35 @@ class OpenAICompatibleProvider:
         if not isinstance(config.model, str) or not _SAFE_MODEL_RE.fullmatch(config.model):
             raise ProviderError("UNAPPROVED_PROVIDER_CONFIG")
         _validate_base_url(config.base_url)
+        rates = (config.input_miss_units, config.input_hit_units, config.output_units)
+        if all(r is None for r in rates):
+            self.pricing_source = "default_global_estimate"
+            self._input_miss_units = INPUT_MISS_UNITS
+            self._input_hit_units = INPUT_HIT_UNITS
+            self._output_units = OUTPUT_UNITS
+        elif all(type(r) is int and r > 0 for r in rates):
+            self.pricing_source = "custom_model_rates"
+            self._input_miss_units, self._input_hit_units, self._output_units = rates  # type: ignore[assignment]
+        else:
+            raise ProviderError("UNAPPROVED_PROVIDER_CONFIG")
         self.config, self.ledger, self.transport = config, ledger or BudgetLedger(), transport
         self.provider_name = config.provider_name or "openai_compatible"
         self.last_response_metadata = None
         # Production calls cannot choose a fresh or less restrictive ledger.
         if transport is None and self.ledger.path != (PROJECT_ROOT / "data" / "ai-budget.sqlite").resolve():
             raise ProviderError("UNAPPROVED_BUDGET_LEDGER")
+
+    def _cost_units(self, prompt_tokens: int, completion_tokens: int, cache_hit_tokens: int = 0) -> int:
+        if self.pricing_source == "custom_model_rates":
+            return cost_units(
+                prompt_tokens,
+                completion_tokens,
+                cache_hit_tokens,
+                input_miss_units=self._input_miss_units,
+                input_hit_units=self._input_hit_units,
+                output_units=self._output_units,
+            )
+        return cost_units(prompt_tokens, completion_tokens, cache_hit_tokens)
 
     async def complete(self, messages, tools, limits=CallLimits(), *, scope="game", tool_choice="auto"):
         self.last_response_metadata = None
@@ -311,10 +338,11 @@ class OpenAICompatibleProvider:
         input_bound = len(encoded) * 4 + 8192
         if input_bound > 1_000_000:
             raise ProviderError("INPUT_TOO_LARGE")
-        if cost_units(input_bound, limits.max_tokens) > getattr(limits, "max_cost_units", 10_000_000_000):
+        reserved_units = self._cost_units(input_bound, limits.max_tokens)
+        if reserved_units > getattr(limits, "max_cost_units", 10_000_000_000):
             raise ProviderError("AI_LIMIT_REACHED")
         try:
-            call_id = self.ledger.reserve(scope, cost_units(input_bound, limits.max_tokens))
+            call_id = self.ledger.reserve(scope, reserved_units)
         except BudgetError as error:
             raise ProviderError(error.code) from None
         settled = False
@@ -339,9 +367,20 @@ class OpenAICompatibleProvider:
                     normalized_usage = {"prompt_tokens":p,"completion_tokens":c,"total_tokens":p+c,"prompt_cache_hit_tokens":h}
                     # Preserve known current-call usage even when settlement or
                     # a subsequent bound/model check fails before diagnostics.
-                    self.last_response_metadata = {"call_id": call_id, "usage": normalized_usage}
+                    self.last_response_metadata = {"call_id": call_id, "usage": normalized_usage, "pricing_source": self.pricing_source}
                     try:
-                        charged = self.ledger.settle(call_id, prompt_tokens=p, completion_tokens=c, cache_hit_tokens=h)
+                        if self.pricing_source == "custom_model_rates":
+                            charged = self.ledger.settle(
+                                call_id,
+                                prompt_tokens=p,
+                                completion_tokens=c,
+                                cache_hit_tokens=h,
+                                input_miss_units=self._input_miss_units,
+                                input_hit_units=self._input_hit_units,
+                                output_units=self._output_units,
+                            )
+                        else:
+                            charged = self.ledger.settle(call_id, prompt_tokens=p, completion_tokens=c, cache_hit_tokens=h)
                         settled = True
                         if p > input_bound or c > limits.max_tokens:
                             self.ledger.freeze()
@@ -357,6 +396,7 @@ class OpenAICompatibleProvider:
             reported_model = body.get("model") if isinstance(body,dict) else None
             self.last_response_metadata = {
                 "call_id": call_id,
+                "pricing_source": self.pricing_source,
                 "reported_model": reported_model if isinstance(reported_model,str) and _SAFE_MODEL_RE.fullmatch(reported_model) else None,
                 "usage": normalized_usage,
                 "finish_reason": first.get("finish_reason") if first.get("finish_reason") in {"stop","tool_calls","length","content_filter","insufficient_system_resource","aborted"} else "unknown",
@@ -383,7 +423,7 @@ class OpenAICompatibleProvider:
                 raise ProviderError("MODEL_INVALID_OUTPUT")
             if not settled:
                 self.ledger.retain(call_id, "MISSING_USAGE")
-                charged = cost_units(input_bound, limits.max_tokens)
+                charged = self._cost_units(input_bound, limits.max_tokens)
             return ProviderResult(message.get("content"), calls, normalized_usage, self.provider_name, self.config.model, body["model"], choice["finish_reason"], call_id, charged/1e9)
         except (TimeoutError, httpx.TimeoutException):
             self.ledger.retain(call_id, "MODEL_TIMEOUT")

@@ -1,7 +1,7 @@
 # V5 难度标签校准预注册协议与并发隔离规范
 
 > **适用范围**：`campus-lab-escape` V5 生成关卡难度校准（`FP-DIFF-01`）及 `DQ-01` / `DQ-02` 核查口径。  
-> **协议版本**：`calibration_version = 1.0.0` · `threshold_version = 1.0.0`  
+> **协议版本**：`calibration_version = 2.0.0` · `threshold_version = 1.0.0`（既有 `1.0.0` 历史记录保持只追加留存、按 `calibration_version` 区分新旧口径）
 > **代码锚点**：`backend/app/domain/difficulty_calibration.py`、`backend/app/storage/calibration.py`、`scripts/run_difficulty_holdout_eval.py`
 
 ---
@@ -29,7 +29,7 @@
 | `external_walkthrough` | 否（排除并单独计数） | 标记看过外部攻略的记录 |
 
 - **硬约束**：玩家结算评级 `S/A/B/C` 衡量的是玩家单次表现，**严禁直接用于校准关卡难度**（`settlement_rating_ignored = true`）。
-- **无偏分母口径**：作者、复刷与外部攻略记录从分子和分母中彻底剔除；`sample_size`、`unaided_first_clear_rate`、`any_hint_rate`、`abandon_rate` 统一以**全部首次非作者尝试总数（`unaided + assisted`）**为分母（避免只统计未用提示者造成幸存者偏差），同时另行记录纯无辅助首次样本数 `unaided_sample_size`，且 `median_first_clear_seconds` / `p75_first_clear_seconds` 仅由无辅助通关记录计算。
+- **无偏与双入口统一分母口径（`v2.0.0`）**：无论是原始记录列表（`records`）还是预聚合群体（`cohorts`），作者、复刷与外部攻略记录均从分子和分母中彻底剔除；`sample_size`、`unaided_first_clear_rate`、`any_hint_rate`、`abandon_rate` 统一以**全部首次非作者尝试总数（`unaided + assisted`）**为分母（消除两条输入路径分母不一致及幸存者偏差），同时记录纯无辅助首次样本数 `unaided_sample_size`，且 `median_first_clear_seconds` / `p75_first_clear_seconds` 仅由无辅助通关记录计算。
 
 ### 2.2 必须报告的主指标（7 项主指标 + 1 项主观指标）
 
@@ -49,7 +49,8 @@
   - `easy`：`unaided_first_clear_rate >= 0.70` 且 `any_hint_rate <= 0.30`；
   - `normal`：`0.45 <= unaided_first_clear_rate < 0.70` 且相对同房数 `easy` 中位用时倍率 `>= 1.25`；
   - `hard`：`0.15 <= unaided_first_clear_rate < 0.45` 且相对同房数 `normal` 中位用时倍率 `>= 1.25`。
-- 通关率低于 0.15 仍进入困难候选。达到 0.70 但提示率超出简单档上限时，保持未分档。用时倍率用于有同房数基线时的分类检查及组内顺序验证。
+- 严格执行下界约束：`unaided_first_clear_rate < 0.15`（在样本量达标时）不再进入健康 `hard`，而是单独标记为 `extreme_low_clear_rate_anomaly`（展示“异常过难（待复核）”），提示检查谜题或线索设计；达到 0.70 但提示率超出简单档上限时，保持未分档。
+- **Wilson 95% 置信区间与高置信度门控**：达到最低样本量且满足分档时，仅当 `sample_size >= 20` **且**无辅助首次通关率 Wilson 95% 置信区间完全落入目标档位边界内 **且**存在同房间规模基准中位耗时完成相对倍率核验（`easy` 除外）时，才赋予 `high` 置信度；否则封顶为 `medium` 并输出原因说明。
 - **公平困难与健康底线（全体适用）**：
   - `post_full_hint_completion_rate >= 0.85`；
   - `critical_ambiguities == 0`（故事承诺缺少对应工具、物件说明与必需规则冲突、提示指向不可见物件、完整提示后仍卡死均判为 `content_or_hint_defect`，拒绝标为健康困难）。

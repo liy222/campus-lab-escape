@@ -10,8 +10,11 @@ from __future__ import annotations
 import argparse
 from collections import defaultdict
 from contextlib import closing
+import hashlib
 import json
+import math
 from pathlib import Path
+import re
 import sqlite3
 import sys
 from typing import Any
@@ -31,6 +34,9 @@ from backend.app.domain.difficulty_calibration import (  # noqa: E402
     protocol_spec,
 )
 from backend.app.storage import calibration as calibration_storage  # noqa: E402
+from backend.app.storage.sqlite import utc_now  # noqa: E402
+
+_BATCH_ID_RE = re.compile(r"^[A-Za-z0-9._:-]{3,64}$")
 
 REQUIRED_FIELDS = (
     "player_id",
@@ -70,6 +76,24 @@ def _load_raw_records(path: Path) -> list[dict[str, Any]]:
     return items
 
 
+def _strict_bool(row: dict[str, Any], field: str, default: bool) -> bool:
+    if field not in row:
+        return default
+    value = row[field]
+    if type(value) is not bool:
+        raise ValueError(f"INVALID_BOOL:{field}")
+    return value
+
+
+def _opt_strict_bool(row: dict[str, Any], field: str) -> bool | None:
+    if field not in row or row[field] is None:
+        return None
+    value = row[field]
+    if type(value) is not bool:
+        raise ValueError(f"INVALID_BOOL:{field}")
+    return value
+
+
 def _non_neg_int(row: dict[str, Any], field: str, default: int = 0) -> int:
     value = row.get(field, default)
     if type(value) is not int or value < 0:
@@ -81,9 +105,34 @@ def _opt_non_neg_float(row: dict[str, Any], field: str) -> float | None:
     value = row.get(field)
     if value is None:
         return None
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or value < 0:
         raise ValueError(f"INVALID_FLOAT:{field}")
     return float(value)
+
+
+def _validate_verified_manifest(
+    manifest_path: Path | None,
+    *,
+    batch_id: str | None,
+    source_sha256: str,
+) -> tuple[str, str, str | None]:
+    if manifest_path is None:
+        return "human_playtest_imported_unverified", "imported_unverified", None
+    if not batch_id or not _BATCH_ID_RE.fullmatch(batch_id):
+        raise ValueError("INVALID_VERIFIED_MANIFEST:MISSING_BATCH_ID")
+    if not manifest_path.is_file():
+        raise ValueError(f"INVALID_VERIFIED_MANIFEST:NOT_FOUND:{manifest_path}")
+    manifest_bytes = manifest_path.read_bytes()
+    manifest_data = json.loads(manifest_bytes.decode("utf-8-sig"))
+    if not isinstance(manifest_data, dict):
+        raise ValueError("INVALID_VERIFIED_MANIFEST:NOT_OBJECT")
+    if manifest_data.get("batch_id") != batch_id or manifest_data.get("source_sha256") != source_sha256:
+        raise ValueError("INVALID_VERIFIED_MANIFEST:FINGERPRINT_MISMATCH")
+    for required_text in ("reviewer", "collected_at"):
+        val = manifest_data.get(required_text)
+        if not isinstance(val, str) or not val.strip():
+            raise ValueError(f"INVALID_VERIFIED_MANIFEST:MISSING_{required_text.upper()}")
+    return "human_playtest_verified", "verified", hashlib.sha256(manifest_bytes).hexdigest()
 
 
 def normalize_playtest_records(raw_rows: list[dict[str, Any]]) -> dict[tuple[str, int, str], list[dict[str, Any]]]:
@@ -113,26 +162,28 @@ def normalize_playtest_records(raw_rows: list[dict[str, Any]]) -> dict[tuple[str
         hint_count = _non_neg_int(row, "hint_count", 0)
         companion_count = _non_neg_int(row, "companion_count", 0)
         mistakes = _non_neg_int(row, "mistakes", 0)
-        abandoned = bool(row.get("abandoned", not completed))
+        abandoned = _strict_bool(row, "abandoned", not completed)
         started_at = str(row.get("started_at") or "")
         attempt_order = _non_neg_int(row, "attempt_index", index)
         raw_hash = row.get("definition_hash")
-        definition_hash = str(raw_hash).strip() if isinstance(raw_hash, str) and raw_hash.strip() else None
+        if raw_hash is not None and (not isinstance(raw_hash, str) or not raw_hash.strip()):
+            raise ValueError("INVALID_DEFINITION_HASH")
+        definition_hash = raw_hash.strip() if isinstance(raw_hash, str) else None
 
         normalized = {
             "player_id": player_id,
             "definition_hash": definition_hash,
-            "is_author": bool(row.get("is_author", False)),
-            "explicit_repeat": bool(row.get("repeat_attempt", False)),
-            "used_external_walkthrough": bool(row.get("used_external_walkthrough", False)),
-            "assisted": bool(row.get("assisted", False)),
+            "is_author": _strict_bool(row, "is_author", False),
+            "explicit_repeat": _strict_bool(row, "repeat_attempt", False),
+            "used_external_walkthrough": _strict_bool(row, "used_external_walkthrough", False),
+            "assisted": _strict_bool(row, "assisted", False),
             "hint_count": hint_count,
             "companion_count": companion_count,
             "completed": completed,
             "abandoned": abandoned,
             "elapsed_seconds": elapsed if completed else None,
             "mistakes": mistakes,
-            "post_full_hint_completed": row.get("post_full_hint_completed"),
+            "post_full_hint_completed": _opt_strict_bool(row, "post_full_hint_completed"),
             "subjective_difficulty": _opt_non_neg_float(row, "subjective_difficulty"),
             "started_at": started_at,
         }
@@ -154,8 +205,21 @@ def normalize_playtest_records(raw_rows: list[dict[str, Any]]) -> dict[tuple[str
     return output
 
 
-def build_playtest_report(path: Path) -> dict[str, Any]:
+def build_playtest_report(
+    path: Path,
+    *,
+    batch_id: str | None = None,
+    verified_manifest: Path | None = None,
+) -> dict[str, Any]:
+    if batch_id is not None and not _BATCH_ID_RE.fullmatch(batch_id):
+        raise ValueError("MISSING_OR_INVALID_BATCH_ID")
     raw_rows = _load_raw_records(path)
+    source_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
+    source_tier, verification_status, manifest_sha256 = _validate_verified_manifest(
+        verified_manifest,
+        batch_id=batch_id,
+        source_sha256=source_sha256,
+    )
     grouped = normalize_playtest_records(raw_rows)
     proto = protocol_spec()
 
@@ -174,8 +238,8 @@ def build_playtest_report(path: Path) -> dict[str, Any]:
             protocol=proto,
             calibration_version=CALIBRATION_ALGORITHM_VERSION,
             threshold_version=THRESHOLD_VERSION,
-            sample_window=f"human-playtest:{path.name}",
-            evidence_source_tier="human_playtest",
+            sample_window=f"batch:{batch_id}" if batch_id else f"human-playtest:{path.name}",
+            evidence_source_tier=source_tier,
         )
         levels_report.append({
             "level_id": level_id,
@@ -188,6 +252,7 @@ def build_playtest_report(path: Path) -> dict[str, Any]:
             "calibrated_difficulty": cal["calibrated_difficulty"],
             "calibration_confidence": cal["calibration_confidence"],
             "calibrated_difficulty_eligible": cal["calibrated_difficulty_eligible"],
+            "unaided_rate_ci_95": cal["unaided_rate_ci_95"],
             "metrics": cal["metrics"],
             "cohorts": cohorts["cohorts"],
             "explanation_reasons": cal["explanation_reasons"],
@@ -207,8 +272,12 @@ def build_playtest_report(path: Path) -> dict[str, Any]:
 
     calibrated_count = sum(1 for item in levels_report if item["evidence_status"] == "calibrated")
     return {
-        "schema_version": "1.0.0",
-        "evidence_source_tier": "human_playtest",
+        "schema_version": "2.0.0",
+        "batch_id": batch_id,
+        "source_sha256": source_sha256,
+        "verification_status": verification_status,
+        "manifest_sha256": manifest_sha256,
+        "evidence_source_tier": source_tier,
         "min_sample_size": MIN_SAMPLE_SIZE,
         "total_input_records": len(raw_rows),
         "levels_evaluated": len(levels_report),
@@ -224,13 +293,21 @@ def write_playtest_report_to_db(
     report: dict[str, Any],
     *,
     input_name: str,
-    calibration_version: str = "human-import-1.0.0",
+    batch_id: str | None,
+    calibration_version: str = f"human-import-{CALIBRATION_ALGORITHM_VERSION}",
 ) -> dict[str, Any]:
     """Fail-closed append-only persistence of imported human calibration snapshots into V5 SQLite."""
     if not db_path.is_file():
         raise ValueError(f"DB_NOT_FOUND:{db_path}")
     if not calibration_version.strip():
         raise ValueError("INVALID_CALIBRATION_VERSION")
+    if not batch_id or not _BATCH_ID_RE.fullmatch(batch_id):
+        raise ValueError("MISSING_OR_INVALID_BATCH_ID")
+
+    source_sha256 = report["source_sha256"]
+    verification_status = report["verification_status"]
+    manifest_sha256 = report.get("manifest_sha256")
+    source_tier = report["evidence_source_tier"]
 
     proto = protocol_spec()
     with closing(sqlite3.connect(str(db_path))) as connection:
@@ -249,16 +326,40 @@ def write_playtest_report_to_db(
         calibration_storage.migrate(connection)
 
         written_ids: list[str] = []
+        cross_batch_deduped = 0
+        imported_at = utc_now()
         try:
             connection.execute("BEGIN IMMEDIATE")
+            dup_batch = connection.execute(
+                "SELECT batch_id, source_sha256 FROM playtest_import_batches WHERE batch_id=? OR source_sha256=?",
+                (batch_id, source_sha256),
+            ).fetchone()
+            if dup_batch is not None:
+                raise ValueError(f"DUPLICATE_PLAYTEST_IMPORT:{dup_batch['batch_id']}")
+
+            total_records = sum(len(recs) for recs in grouped.values())
+            connection.execute(
+                """INSERT INTO playtest_import_batches(
+                    batch_id, source_sha256, input_filename, verification_status,
+                    manifest_sha256, level_count, record_count, imported_at
+                ) VALUES(?,?,?,?,?,?,?,?)""",
+                (
+                    batch_id,
+                    source_sha256,
+                    input_name,
+                    verification_status,
+                    manifest_sha256,
+                    len(report["levels"]),
+                    total_records,
+                    imported_at,
+                ),
+            )
+
             for item in report["levels"]:
                 level_id = item["level_id"]
                 room_count = item["room_count"]
                 requested = item["requested_difficulty"]
-                records = grouped[(level_id, room_count, requested)]
-
-                if item["sample_size"] == 0:
-                    raise ValueError(f"NO_FIRST_TIME_NON_AUTHOR_SAMPLES:{level_id}")
+                raw_records = grouped[(level_id, room_count, requested)]
 
                 level_row = connection.execute(
                     "SELECT * FROM generated_levels WHERE level_id=?",
@@ -271,13 +372,35 @@ def write_playtest_report_to_db(
                 if metadata.get("room_count") != room_count or metadata.get("difficulty") != requested:
                     raise ValueError(f"LEVEL_METADATA_MISMATCH:{level_id}")
 
-                supplied_hashes = {
-                    rec["definition_hash"] for rec in records if rec.get("definition_hash") is not None
-                }
-                if len(supplied_hashes) > 1 or (
-                    supplied_hashes and next(iter(supplied_hashes)) != level_row["definition_hash"]
-                ):
+                if any(rec.get("definition_hash") is None for rec in raw_records):
+                    raise ValueError(f"MISSING_DEFINITION_HASH:{level_id}")
+                supplied_hashes = {rec["definition_hash"] for rec in raw_records}
+                if len(supplied_hashes) != 1 or next(iter(supplied_hashes)) != level_row["definition_hash"]:
                     raise ValueError(f"DEFINITION_HASH_MISMATCH:{level_id}")
+
+                prior_players = {
+                    row["player_id"]
+                    for row in connection.execute(
+                        "SELECT player_id FROM playtest_import_players WHERE level_id=?",
+                        (level_id,),
+                    ).fetchall()
+                }
+                adjusted_records: list[dict[str, Any]] = []
+                new_players: set[str] = set()
+                for rec in raw_records:
+                    rec_copy = dict(rec)
+                    pid = rec_copy["player_id"]
+                    if pid in prior_players and not rec_copy["repeat_attempt"]:
+                        rec_copy["repeat_attempt"] = True
+                        cross_batch_deduped += 1
+                    elif pid not in prior_players:
+                        new_players.add(pid)
+                    adjusted_records.append(rec_copy)
+
+                cohorts = aggregate_cohorts({"records": adjusted_records})
+                summary = cohorts["unaided_first_clear_summary"]
+                if summary["sample_size"] == 0:
+                    raise ValueError(f"NO_FIRST_TIME_NON_AUTHOR_SAMPLES:{level_id}")
 
                 current = calibration_storage.latest_calibration(
                     connection,
@@ -288,19 +411,25 @@ def write_playtest_report_to_db(
                 profile = calibration_storage.resolve_structural_profile(
                     level_row, requested, current_summary=current,
                 )
-                cohorts = aggregate_cohorts({"records": records})
                 cal = calibrate_level(
                     requested_difficulty=requested,
                     structural_profile=profile,
-                    telemetry={"records": records},
+                    telemetry={"records": adjusted_records},
                     protocol=proto,
                     calibration_version=calibration_version,
                     threshold_version=THRESHOLD_VERSION,
-                    sample_window=f"human-playtest:{input_name}",
-                    evidence_source_tier="human_playtest_import",
+                    sample_window=f"batch:{batch_id}",
+                    evidence_source_tier=source_tier,
                     definition_hash=level_row["definition_hash"],
                 )
                 cal["cohort_summary"] = cohorts
+                cal["import_audit"] = {
+                    "batch_id": batch_id,
+                    "source_sha256": source_sha256,
+                    "verification_status": verification_status,
+                    "manifest_sha256": manifest_sha256,
+                    "cross_batch_deduped_records": cross_batch_deduped,
+                }
                 saved = calibration_storage.record_calibration(
                     connection,
                     level_row,
@@ -308,6 +437,31 @@ def write_playtest_report_to_db(
                     calibration_version=calibration_version,
                 )
                 written_ids.append(saved["calibration_id"])
+
+                for pid in sorted(new_players):
+                    connection.execute(
+                        """INSERT OR IGNORE INTO playtest_import_players(
+                            level_id, player_id, first_batch_id, first_imported_at
+                        ) VALUES(?,?,?,?)""",
+                        (level_id, pid, batch_id, imported_at),
+                    )
+
+                item.update({
+                    "sample_size": summary["sample_size"],
+                    "unaided_sample_size": summary["unaided_sample_size"],
+                    "evidence_status": cal["evidence_status"],
+                    "observed_difficulty": cal["observed_difficulty"],
+                    "calibrated_difficulty": cal["calibrated_difficulty"],
+                    "calibration_confidence": cal["calibration_confidence"],
+                    "calibrated_difficulty_eligible": cal["calibrated_difficulty_eligible"],
+                    "unaided_rate_ci_95": cal["unaided_rate_ci_95"],
+                    "metrics": cal["metrics"],
+                    "cohorts": cohorts["cohorts"],
+                    "explanation_reasons": cal["explanation_reasons"],
+                })
+            report["levels_calibrated"] = sum(
+                1 for item in report["levels"] if item["evidence_status"] == "calibrated"
+            )
             connection.commit()
         except Exception:
             if connection.in_transaction:
@@ -316,6 +470,10 @@ def write_playtest_report_to_db(
 
     return {
         "db_path": str(db_path),
+        "batch_id": batch_id,
+        "source_sha256": source_sha256,
+        "verification_status": verification_status,
+        "cross_batch_deduped_records": cross_batch_deduped,
         "written_count": len(written_ids),
         "calibration_ids": written_ids,
         "definition_hash_unchanged": True,
@@ -327,18 +485,25 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--input", type=Path, required=True, help="Path to anonymized JSON or JSONL playtest file.")
     parser.add_argument("--output", type=Path, default=None, help="Optional output JSON report path.")
     parser.add_argument("--write-db", type=Path, default=None, help="Optional V5 SQLite DB path for append-only persistence.")
-    parser.add_argument("--calibration-version", default="human-import-1.0.0", help="Version tag when writing calibration rows.")
+    parser.add_argument("--batch-id", default=None, help="Unique experiment batch ID (required when --write-db is set).")
+    parser.add_argument("--verified-manifest", type=Path, default=None, help="Optional reviewer signoff JSON manifest upgrading tier to human_playtest_verified.")
+    parser.add_argument("--calibration-version", default=f"human-import-{CALIBRATION_ALGORITHM_VERSION}", help="Version tag when writing calibration rows.")
     args = parser.parse_args(argv)
     try:
         raw_rows = _load_raw_records(args.input)
         grouped = normalize_playtest_records(raw_rows)
-        report = build_playtest_report(args.input)
+        report = build_playtest_report(
+            args.input,
+            batch_id=args.batch_id,
+            verified_manifest=args.verified_manifest,
+        )
         if args.write_db is not None:
             report["db_write_summary"] = write_playtest_report_to_db(
                 args.write_db,
                 grouped,
                 report,
                 input_name=args.input.name,
+                batch_id=args.batch_id,
                 calibration_version=args.calibration_version,
             )
     except (ValueError, json.JSONDecodeError, sqlite3.Error) as error:

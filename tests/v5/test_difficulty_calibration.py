@@ -229,9 +229,11 @@ def test_ch01_ac04_and_bb03_cohort_separation_and_rating_exclusion(peer_pack):
     report = aggregate_cohorts(contaminated)
     assert report["calibration_source_cohort"] == "first_time_non_author_unaided"
     assert report["settlement_rating_ignored"] is True
-    assert report["unaided_first_clear_summary"]["sample_size"] == 12
+    assert report["unaided_first_clear_summary"]["sample_size"] == 21
+    assert report["unaided_first_clear_summary"]["unaided_sample_size"] == 12
     assert report["unaided_first_clear_summary"]["median_first_clear_seconds"] == 710
-    assert report["unaided_first_clear_summary"]["unaided_first_clear_rate"] == 0.42
+    assert report["unaided_first_clear_summary"]["unaided_first_clear_rate"] == 0.24
+    assert report["unaided_first_clear_summary"]["any_hint_rate"] == 0.4286
     # Author (190s) and repeat (260s) must remain separated in their own cohorts.
     assert report["cohorts"]["author"]["median_first_clear_seconds"] == 190
     assert report["cohorts"]["repeat"]["median_first_clear_seconds"] == 260
@@ -356,7 +358,7 @@ def test_ch01_ac05_and_bb04_persistence_recalibration_reload_and_saves(tmp_path,
             assert level_after["definition_hash"] == compiled.definition_hash
             assert level_after["difficulty"] == "normal"
             assert level_after["calibration"]["calibration_version"] == "1.1.0"
-            assert level_after["calibration"]["calibration_confidence"] == "high"
+            assert level_after["calibration"]["calibration_confidence"] == "medium"
 
             history_resp = author2.get(f"/levels/{lid}/calibration")
             assert history_resp.status_code == 200
@@ -748,64 +750,82 @@ def test_appendix_launcher_portability_and_ui_difficulty_semantics():
 
 
 def test_high_hint_rate_never_misclassifies_hard_level_as_easy():
-    """90 assisted + 10 unaided first-time non-author clears must yield 10% unaided rate and hard, never easy."""
-    records = [
-        {
-            "is_author": False,
-            "repeat_attempt": False,
-            "hint_count": 2,
-            "completed": True,
-            "elapsed_seconds": 180,
-            "post_full_hint_completed": True,
-            "settlement_rating": "S",
-        }
-        for _ in range(90)
-    ] + [
-        {
-            "is_author": False,
-            "repeat_attempt": False,
-            "hint_count": 0,
-            "completed": True,
-            "elapsed_seconds": 950,
-            "post_full_hint_completed": True,
-            "settlement_rating": "A",
-        }
-        for _ in range(10)
-    ] + [
-        {
-            "is_author": True,
-            "repeat_attempt": False,
-            "hint_count": 0,
-            "completed": True,
-            "elapsed_seconds": 90,
-            "settlement_rating": "S",
-        }
-        for _ in range(5)
-    ] + [
-        {
-            "is_author": False,
-            "repeat_attempt": True,
-            "hint_count": 0,
-            "completed": True,
-            "elapsed_seconds": 110,
-            "settlement_rating": "S",
-        }
-        for _ in range(5)
-    ]
+    """25% unaided + 75% assisted yields healthy hard; <15% unaided (10% / 0%) is flagged as anomaly."""
+    def make_records(unaided_n: int, assisted_n: int) -> list[dict]:
+        return [
+            {
+                "is_author": False,
+                "repeat_attempt": False,
+                "hint_count": 2,
+                "completed": True,
+                "elapsed_seconds": 180,
+                "post_full_hint_completed": True,
+                "settlement_rating": "S",
+            }
+            for _ in range(assisted_n)
+        ] + [
+            {
+                "is_author": False,
+                "repeat_attempt": False,
+                "hint_count": 0,
+                "completed": True,
+                "elapsed_seconds": 950,
+                "post_full_hint_completed": True,
+                "settlement_rating": "A",
+            }
+            for _ in range(unaided_n)
+        ] + [
+            {
+                "is_author": True,
+                "repeat_attempt": False,
+                "hint_count": 0,
+                "completed": True,
+                "elapsed_seconds": 90,
+                "settlement_rating": "S",
+            }
+            for _ in range(5)
+        ] + [
+            {
+                "is_author": False,
+                "repeat_attempt": True,
+                "hint_count": 0,
+                "completed": True,
+                "elapsed_seconds": 110,
+                "settlement_rating": "S",
+            }
+            for _ in range(5)
+        ]
 
-    cohorts = aggregate_cohorts({"records": records})
+    # 25% unaided is inside [15%, 45%) -> healthy calibrated hard (never easy)
+    healthy_records = make_records(25, 75)
+    cohorts = aggregate_cohorts({"records": healthy_records})
     summary = cohorts["unaided_first_clear_summary"]
     assert summary["sample_size"] == 100
-    assert summary["unaided_sample_size"] == 10
-    assert summary["unaided_first_clear_rate"] == 0.1
-    assert summary["any_hint_rate"] == 0.9
+    assert summary["unaided_sample_size"] == 25
+    assert summary["unaided_first_clear_rate"] == 0.25
+    assert summary["any_hint_rate"] == 0.75
     assert summary["median_first_clear_seconds"] == 950.0
 
-    cal = calibrate_level(requested_difficulty="hard", telemetry={"records": records})
-    assert cal["observed_difficulty"] == "hard"
-    assert cal["calibrated_difficulty"] == "hard"
-    assert cal["evidence_status"] == "calibrated"
-    assert cal["calibration_confidence"] == "high"
-    assert cal["metrics"]["unaided_first_clear_rate"] == 0.1
-    assert cal["metrics"]["any_hint_rate"] == 0.9
-    assert cal["metrics"]["median_first_clear_seconds"] == 950.0
+    cal_healthy = calibrate_level(
+        requested_difficulty="hard",
+        room_baseline={"easy": 300.0, "normal": 600.0},
+        telemetry={"records": healthy_records},
+    )
+    assert cal_healthy["observed_difficulty"] == "hard"
+    assert cal_healthy["calibrated_difficulty"] == "hard"
+    assert cal_healthy["evidence_status"] == "calibrated"
+    assert cal_healthy["calibration_confidence"] == "high"
+
+    # 10% and 0% unaided must be quarantined as extreme_low_clear_rate_anomaly, never healthy hard
+    for unaided_n, assisted_n, expected_rate in ((10, 90, 0.1), (0, 100, 0.0)):
+        anomaly = calibrate_level(
+            requested_difficulty="hard",
+            room_baseline={"easy": 300.0, "normal": 600.0},
+            telemetry={"records": make_records(unaided_n, assisted_n)},
+        )
+        assert anomaly["evidence_status"] == "extreme_low_clear_rate_anomaly"
+        assert anomaly["observed_difficulty"] is None
+        assert anomaly["calibrated_difficulty"] is None
+        assert anomaly["calibrated_difficulty_eligible"] is False
+        assert anomaly["calibration_confidence"] == "low"
+        assert anomaly["metrics"]["unaided_first_clear_rate"] == expected_rate

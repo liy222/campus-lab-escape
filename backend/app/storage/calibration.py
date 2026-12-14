@@ -110,6 +110,23 @@ def migrate(connection) -> None:
             display_label TEXT NOT NULL,
             recorded_at TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS playtest_import_batches (
+            batch_id TEXT PRIMARY KEY,
+            source_sha256 TEXT NOT NULL UNIQUE,
+            input_filename TEXT NOT NULL,
+            verification_status TEXT NOT NULL,
+            manifest_sha256 TEXT,
+            level_count INTEGER NOT NULL,
+            record_count INTEGER NOT NULL,
+            imported_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS playtest_import_players (
+            level_id TEXT NOT NULL,
+            player_id TEXT NOT NULL,
+            first_batch_id TEXT NOT NULL REFERENCES playtest_import_batches(batch_id),
+            first_imported_at TEXT NOT NULL,
+            PRIMARY KEY(level_id, player_id)
+        );
         """
     )
 

@@ -7,6 +7,7 @@ from __future__ import annotations
 import hashlib
 import itertools
 import json
+import random
 import re
 import time
 from dataclasses import dataclass
@@ -544,6 +545,182 @@ def audit_playability_invariants(compiled: CompiledLevel) -> dict[str, Any]:
     return {
         'passed': len(violations) == 0,
         'steps_checked': len(compiled.witness),
+        'violations': violations,
+        'definition_hash': compiled.definition_hash,
+    }
+
+
+def explore_playability_paths(compiled: CompiledLevel, *, trials: int = 8, seed: int = 0) -> dict[str, Any]:
+    """Explore randomized valid exploration orders, backtracking, wrong inputs, and save/restore round-trips.
+
+    Verifies mechanical state-machine & anti-leak invariants only; never substitutes for human prose/UX validation.
+    """
+    if trials < 1:
+        raise ValueError('INVALID_TRIALS')
+    rules = GeneratedRules(compiled)
+    clues_by_id = {c.clue_id: c for c in compiled.draft.clues}
+    puzzles_by_id = {p.puzzle_id: p for p in compiled.draft.puzzles}
+    circuit_rotation = next((list(r) for r in itertools.product(range(4), repeat=9) if circuit.connected(r)), None)
+    if circuit_rotation is None:
+        raise ValueError('CIRCUIT_UNPROVEN')
+
+    rng = random.Random(seed)
+    violations: list[dict[str, Any]] = []
+    total_steps_checked = 0
+    save_restore_checks = 0
+    completed_trials = 0
+    max_steps_per_trial = max(30, len(compiled.witness) * 6 + 40)
+
+    def audit_visible(trial_idx: int, step_idx: int, state: GeneratedState) -> None:
+        rules.validate_invariants(state)
+        visible = rules.visible_state(f'explore-{trial_idx}', state)
+        discovered = set(state.discovered_clue_ids)
+        discovered_vocab = {
+            t for cid in discovered if cid in clues_by_id for t in _collect_clue_vocabulary(clues_by_id[cid])
+        }
+        secret_vocab = {
+            t for cid, clue in clues_by_id.items() if cid not in discovered for t in _collect_clue_vocabulary(clue)
+        } - discovered_vocab
+
+        if {c['clue_id'] for c in visible.get('clues', ())} != discovered:
+            violations.append({'trial': trial_idx, 'step': step_idx, 'code': 'visible_clues_mismatch'})
+        for obj in visible.get('objects', ()):
+            if obj.get('mechanism') not in {'code', 'sequence'}:
+                continue
+            puzzle = puzzles_by_id.get(obj.get('target_id'))
+            if puzzle and not (obj.get('object_id') in state.observed_object_ids and set(puzzle.clue_ids) <= discovered):
+                exposed = [a.get('tool') for a in obj.get('actions', ()) if a.get('tool') in {'submit_code', 'submit_sequence'}]
+                if exposed:
+                    violations.append({'trial': trial_idx, 'step': step_idx, 'code': 'undiscovered_puzzle_action_exposed'})
+        for seq in visible.get('minigames', {}).get('sequences', ()):
+            pid = seq.get('target_id')
+            puzzle = puzzles_by_id.get(pid)
+            if puzzle and not set(puzzle.clue_ids) <= discovered:
+                violations.append({'trial': trial_idx, 'step': step_idx, 'code': 'undiscovered_sequence_exposed'})
+            terms = {
+                str(d.get(k, '')) for d in seq.get('devices', ()) for k in ('device_id', 'label', 'symbol') if d.get(k)
+            }
+            if terms & secret_vocab:
+                violations.append({'trial': trial_idx, 'step': step_idx, 'code': 'undiscovered_clue_vocabulary_leaked'})
+
+    room_order = [r.room_id for r in compiled.draft.rooms]
+
+    for trial in range(trials):
+        state = rules.initial_state()
+        probed_wrong: set[str] = set()
+        backtrack_budget = 2
+        audit_visible(trial, 0, state)
+
+        for step_idx in range(1, max_steps_per_trial + 1):
+            if state.status == 'won':
+                completed_trials += 1
+                break
+
+            avail = rules.available(state)
+            # Benign exploration probes: save/restore check, repeated inspect, wrong-code resilience, backtracking
+            if step_idx % 4 == 0:
+                restored = GeneratedState.model_validate(json.loads(state.model_dump_json()))
+                rules.validate_invariants(restored)
+                if rules.visible_state(f'explore-{trial}', restored) != rules.visible_state(f'explore-{trial}', state):
+                    violations.append({'trial': trial, 'step': step_idx, 'code': 'save_restore_visible_mismatch'})
+                save_restore_checks += 1
+                state = restored
+
+            if rng.random() < 0.30:
+                observed_here = [o for o in avail if o.object_id in state.observed_object_ids]
+                if observed_here and rng.random() < 0.5:
+                    target_o = rng.choice(observed_here)
+                    nxt, info = rules.apply_action(state, 'inspect', {'object_id': target_o.object_id})
+                    if info['changed']:
+                        violations.append({'trial': trial, 'step': step_idx, 'code': 'repeat_inspect_mutated_state'})
+                    state = nxt
+                elif backtrack_budget > 0 and state.room_id in room_order:
+                    cur_pos = room_order.index(state.room_id)
+                    if cur_pos > 0:
+                        backtrack_budget -= 1
+                        state, _ = rules.apply_action(state, 'move', {'destination_id': room_order[cur_pos - 1]})
+                        total_steps_checked += 1
+                        audit_visible(trial, step_idx, state)
+                        continue
+
+            progress_batches: list[list[dict[str, Any]]] = []
+            for o in avail:
+                if o.object_id not in state.observed_object_ids:
+                    progress_batches.append([{'tool': 'inspect', 'arguments': {'object_id': o.object_id}}])
+                if o.kind == 'item' and o.item_id not in state.inventory:
+                    progress_batches.append([{'tool': 'take', 'arguments': {'item_id': o.item_id}}])
+                if o.kind == 'puzzle' and o.object_id in state.observed_object_ids:
+                    p = puzzles_by_id[o.puzzle_id]
+                    if p.puzzle_id in state.solved_puzzle_ids or not set(p.prerequisite_ids) <= set(state.solved_puzzle_ids):
+                        continue
+                    if p.mechanism == 'item' and p.required_item_id in state.inventory:
+                        progress_batches.append([{'tool': 'use_item', 'arguments': {'item_id': p.required_item_id, 'target_id': p.puzzle_id}}])
+                    elif p.mechanism in {'code', 'sequence'} and set(p.clue_ids) <= set(state.discovered_clue_ids):
+                        if p.puzzle_id not in probed_wrong:
+                            probed_wrong.add(p.puzzle_id)
+                            wrong_args = (
+                                {'target_id': p.puzzle_id, 'code': '0000' if compiled.answers[p.puzzle_id] != '0000' else '9999'}
+                                if p.mechanism == 'code'
+                                else {'target_id': p.puzzle_id, 'device_ids': list(reversed(compiled.answers[p.puzzle_id]))}
+                            )
+                            try:
+                                rules.apply_action(state, 'submit_code' if p.mechanism == 'code' else 'submit_sequence', wrong_args)
+                                violations.append({'trial': trial, 'step': step_idx, 'code': 'wrong_answer_accepted'})
+                            except RuleError as err:
+                                if err.code != 'WRONG_CODE':
+                                    violations.append({'trial': trial, 'step': step_idx, 'code': f'unexpected_wrong_code:{err.code}'})
+                                else:
+                                    mistake_probe = rules.record_mistake(state, 'submit_code' if p.mechanism == 'code' else 'submit_sequence', wrong_args, err)
+                                    rules.validate_invariants(mistake_probe)
+                        progress_batches.append([{
+                            'tool': 'submit_code' if p.mechanism == 'code' else 'submit_sequence',
+                            'arguments': {'target_id': p.puzzle_id, ('code' if p.mechanism == 'code' else 'device_ids'): compiled.answers[p.puzzle_id]},
+                        }])
+                    elif p.mechanism == 'circuit':
+                        batch = []
+                        for i, target_rot in enumerate(circuit_rotation):
+                            for _ in range((target_rot - state.circuit_rotations[p.puzzle_id][i]) % 4):
+                                batch.append({'tool': 'rotate_circuit', 'arguments': {'target_id': p.puzzle_id, 'module_id': circuit.MODULE_IDS[i]}})
+                        batch.append({'tool': 'submit_circuit', 'arguments': {'target_id': p.puzzle_id}})
+                        progress_batches.append(batch)
+
+            cur_idx = room_order.index(state.room_id) if state.room_id in room_order else -1
+            for e in rules.exits(state):
+                if not e['unlocked']:
+                    continue
+                dest = e['destination_id']
+                if dest == 'EXIT' or (dest in room_order and room_order.index(dest) > cur_idx):
+                    progress_batches.append([{'tool': 'move', 'arguments': {'destination_id': dest}}])
+                elif not progress_batches:
+                    progress_batches.append([{'tool': 'move', 'arguments': {'destination_id': dest}}])
+
+            if not progress_batches:
+                # If stuck in a solved earlier room without forward exit yet, move back toward unsolved rooms.
+                for e in rules.exits(state):
+                    if e['unlocked']:
+                        progress_batches.append([{'tool': 'move', 'arguments': {'destination_id': e['destination_id']}}])
+            if not progress_batches:
+                violations.append({'trial': trial, 'step': step_idx, 'code': 'no_legal_progress_actions'})
+                break
+
+            chosen = rng.choice(progress_batches)
+            for act in chosen:
+                state, _ = rules.apply_action(state, act['tool'], act['arguments'])
+                total_steps_checked += 1
+                audit_visible(trial, step_idx, state)
+        else:
+            if state.status == 'won':
+                completed_trials += 1
+            else:
+                violations.append({'trial': trial, 'step': max_steps_per_trial, 'code': 'trial_did_not_reach_exit'})
+
+    return {
+        'passed': len(violations) == 0 and completed_trials == trials,
+        'scope': 'mechanical_invariants_only_not_human_prose_validation',
+        'trials_run': trials,
+        'completed_trials': completed_trials,
+        'total_steps_checked': total_steps_checked,
+        'save_restore_checks': save_restore_checks,
         'violations': violations,
         'definition_hash': compiled.definition_hash,
     }

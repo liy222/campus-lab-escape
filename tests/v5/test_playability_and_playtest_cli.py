@@ -25,10 +25,11 @@ from backend.app.ai.provider import (
 from backend.app.domain import generated
 from backend.app.domain import generation_content_v2 as content
 from backend.app.domain.difficulty_calibration import (
+    CALIBRATION_ALGORITHM_VERSION,
     aggregate_cohorts,
     calibrate_level,
 )
-from backend.app.domain.generated import audit_playability_invariants
+from backend.app.domain.generated import audit_playability_invariants, explore_playability_paths
 from tests.v5.conftest import Actor, CANARY, FixtureGenerator, rid
 from tests.v5.test_blueprint_generation import synthetic_model_content
 
@@ -479,13 +480,24 @@ def test_import_human_playtest_write_db_atomic_and_fail_closed(tmp_path):
     in_path.write_text(json.dumps(records, ensure_ascii=False), encoding="utf-8")
 
     script = REPO_ROOT / "scripts/import_human_playtest.py"
+    # Require --batch-id when --write-db is set, and fail-closed on missing definition_hash
+    missing_batch = subprocess.run(
+        [sys.executable, "-X", "utf8", "-B", str(script), "--input", str(in_path), "--write-db", str(db_path)],
+        capture_output=True, text=True, encoding="utf-8", check=False,
+    )
+    assert missing_batch.returncode != 0
+    assert "MISSING_OR_INVALID_BATCH_ID" in missing_batch.stderr
+
     proc = subprocess.run(
-        [sys.executable, "-X", "utf8", "-B", str(script), "--input", str(in_path), "--output", str(out_path), "--write-db", str(db_path)],
+        [sys.executable, "-X", "utf8", "-B", str(script), "--input", str(in_path), "--output", str(out_path), "--write-db", str(db_path), "--batch-id", "batch-20261214-01"],
         capture_output=True, text=True, encoding="utf-8", check=False,
     )
     assert proc.returncode == 0, proc.stderr
     report = json.loads(out_path.read_text(encoding="utf-8"))
+    assert report["verification_status"] == "imported_unverified"
+    assert report["evidence_source_tier"] == "human_playtest_imported_unverified"
     assert report["db_write_summary"]["written_count"] == 1
+    assert report["db_write_summary"]["batch_id"] == "batch-20261214-01"
     assert report["db_write_summary"]["definition_hash_unchanged"] is True
 
     with sqlite3.connect(str(db_path)) as conn:
@@ -497,6 +509,7 @@ def test_import_human_playtest_write_db_atomic_and_fail_closed(tmp_path):
         assert rows[0][0] == def_hash
         assert rows[0][1] == "easy"
         assert rows[0][2] == "calibrated"
+        assert conn.execute("SELECT COUNT(*) FROM playtest_import_players WHERE level_id=?", (lid,)).fetchone()[0] == 10
 
     # Mixed batch with mismatched definition_hash must fail closed and roll back completely
     bad_records = records + [{
@@ -512,9 +525,257 @@ def test_import_human_playtest_write_db_atomic_and_fail_closed(tmp_path):
     bad_in = tmp_path / "write_bad.json"
     bad_in.write_text(json.dumps(bad_records, ensure_ascii=False), encoding="utf-8")
     bad_proc = subprocess.run(
-        [sys.executable, "-X", "utf8", "-B", str(script), "--input", str(bad_in), "--write-db", str(db_path)],
+        [sys.executable, "-X", "utf8", "-B", str(script), "--input", str(bad_in), "--write-db", str(db_path), "--batch-id", "batch-bad-01"],
         capture_output=True, text=True, encoding="utf-8", check=False,
     )
     assert bad_proc.returncode != 0
     with sqlite3.connect(str(db_path)) as conn:
         assert conn.execute("SELECT COUNT(*) FROM level_calibrations WHERE level_id=?", (lid,)).fetchone()[0] == 1
+        assert conn.execute("SELECT COUNT(*) FROM playtest_import_batches WHERE batch_id='batch-bad-01'").fetchone()[0] == 0
+
+
+def test_cohorts_and_records_paths_are_equivalent_v2():
+    assert CALIBRATION_ALGORITHM_VERSION == "2.0.0"
+    records_payload = {
+        "records": [
+            {"is_author": False, "repeat_attempt": False, "hint_count": 0, "completed": True, "elapsed_seconds": 500, "post_full_hint_completed": True},
+            {"is_author": False, "repeat_attempt": False, "hint_count": 0, "completed": True, "elapsed_seconds": 700, "post_full_hint_completed": True},
+        ] + [
+            {"is_author": False, "repeat_attempt": False, "hint_count": 2, "completed": True, "elapsed_seconds": 400, "post_full_hint_completed": True}
+            for _ in range(8)
+        ] + [
+            {"is_author": True, "repeat_attempt": False, "hint_count": 0, "completed": True, "elapsed_seconds": 60},
+        ]
+    }
+    cohorts_payload = {
+        "cohorts": {
+            "first_time_non_author_unaided": {
+                "records": 2,
+                "completed_records": 2,
+                "completion_rate": 1.0,
+                "median_first_clear_seconds": 600.0,
+                "p75_first_clear_seconds": 650.0,
+                "any_hint_rate": 0.0,
+                "post_full_hint_completion_rate": 1.0,
+                "repeat_attempt": False,
+                "author": False,
+            },
+            "assisted_first_time_non_author": {
+                "records": 8,
+                "completion_rate": 1.0,
+                "median_first_clear_seconds": 400.0,
+                "any_hint_rate": 1.0,
+                "post_full_hint_completion_rate": 1.0,
+                "repeat_attempt": False,
+                "author": False,
+            },
+            "first_time_author": {
+                "records": 1,
+                "completion_rate": 1.0,
+                "median_first_clear_seconds": 60.0,
+                "any_hint_rate": 0.0,
+                "repeat_attempt": False,
+                "author": True,
+            },
+        }
+    }
+    s_rec = aggregate_cohorts(records_payload)["unaided_first_clear_summary"]
+    s_coh = aggregate_cohorts(cohorts_payload)["unaided_first_clear_summary"]
+    for key in ("sample_size", "unaided_sample_size", "unaided_first_clear_rate", "any_hint_rate", "median_first_clear_seconds"):
+        assert s_rec[key] == s_coh[key]
+    assert s_coh["sample_size"] == 10
+    assert s_coh["unaided_sample_size"] == 2
+    assert s_coh["unaided_first_clear_rate"] == 0.2
+    assert s_coh["any_hint_rate"] == 0.8
+
+
+def test_wilson_ci_and_room_baseline_confidence_gates():
+    # Borderline 24-sample normal case (0.48) crosses 0.45 boundary in Wilson CI -> capped at medium
+    borderline = calibrate_level(
+        requested_difficulty="normal",
+        room_baseline={"easy": 250.0},
+        telemetry={"sample_size": 24, "unaided_first_clear_rate": 0.48, "median_first_clear_seconds": 500, "any_hint_rate": 0.52, "post_full_hint_completion_rate": 0.96},
+    )
+    assert borderline["evidence_status"] == "calibrated"
+    assert borderline["calibration_confidence"] == "medium"
+    assert borderline["unaided_rate_ci_95"]["low"] < 0.45
+
+    # Missing room_baseline for normal/hard caps high confidence at medium even with clear CI
+    no_baseline = calibrate_level(
+        requested_difficulty="normal",
+        telemetry={"sample_size": 80, "unaided_first_clear_rate": 0.58, "median_first_clear_seconds": 500, "any_hint_rate": 0.42, "post_full_hint_completion_rate": 0.96},
+    )
+    assert no_baseline["calibration_confidence"] == "medium"
+    assert no_baseline["room_baseline_checked"] is False
+
+    # Clear Wilson CI + room_baseline satisfied -> high confidence
+    clear_high = calibrate_level(
+        requested_difficulty="normal",
+        room_baseline={"easy": 250.0},
+        telemetry={"sample_size": 80, "unaided_first_clear_rate": 0.58, "median_first_clear_seconds": 500, "any_hint_rate": 0.42, "post_full_hint_completion_rate": 0.96},
+    )
+    assert clear_high["calibration_confidence"] == "high"
+    assert clear_high["room_baseline_checked"] is True
+
+
+def test_import_playtest_strict_validation_dedup_and_verified_manifest(tmp_path):
+    import hashlib
+    from backend.app.main import create_v5_app
+
+    compiled = _compiled_for(1, "easy", seed=0)
+    generator = FixtureGenerator()
+    generator.output = compiled.draft.model_dump()
+    db_path = tmp_path / "game-v5.sqlite"
+    app = create_v5_app(db_path, generation_service=generator)
+    author = Actor(app).authenticate("p03_author")
+    try:
+        lvl = author.generate(1, "easy")
+        lid = lvl["level_id"]
+        def_hash = author.get(f"/levels/{lid}").json()["data"]["level"]["definition_hash"]
+    finally:
+        author.client.close()
+
+    script = REPO_ROOT / "scripts/import_human_playtest.py"
+
+    # 1. Strict boolean & finite float validation (must reject "false" string and NaN)
+    bad_bool = tmp_path / "bad_bool.json"
+    bad_bool.write_text(json.dumps([{
+        "player_id": "p1", "level_id": lid, "definition_hash": def_hash,
+        "room_count": 1, "requested_difficulty": "easy",
+        "completed": True, "elapsed_seconds": 120, "is_author": "false",
+    }]), encoding="utf-8")
+    r_bad = subprocess.run([sys.executable, "-X", "utf8", "-B", str(script), "--input", str(bad_bool)], capture_output=True, text=True)
+    assert r_bad.returncode != 0 and "INVALID_BOOL:is_author" in r_bad.stderr
+
+    # 2. Missing definition_hash must fail --write-db
+    no_hash = tmp_path / "no_hash.json"
+    no_hash.write_text(json.dumps([{
+        "player_id": f"p_{i}", "level_id": lid, "room_count": 1,
+        "requested_difficulty": "easy", "completed": True, "elapsed_seconds": 180,
+    } for i in range(10)]), encoding="utf-8")
+    r_nohash = subprocess.run([sys.executable, "-X", "utf8", "-B", str(script), "--input", str(no_hash), "--write-db", str(db_path), "--batch-id", "b-nohash"], capture_output=True, text=True)
+    assert r_nohash.returncode != 0 and "MISSING_DEFINITION_HASH" in r_nohash.stderr
+
+    # 3. Verified import via --verified-manifest
+    batch1 = tmp_path / "batch1.json"
+    batch1_rows = [{
+        "player_id": f"anon_{i}", "level_id": lid, "definition_hash": def_hash,
+        "room_count": 1, "requested_difficulty": "easy", "completed": True,
+        "hint_count": 0, "elapsed_seconds": 160 + i, "post_full_hint_completed": True,
+    } for i in range(10)]
+    batch1.write_text(json.dumps(batch1_rows, ensure_ascii=False), encoding="utf-8")
+    b1_sha = hashlib.sha256(batch1.read_bytes()).hexdigest()
+    manifest = tmp_path / "manifest1.json"
+    manifest.write_text(json.dumps({
+        "batch_id": "verified-b1",
+        "source_sha256": b1_sha,
+        "reviewer": "independent_ta",
+        "collected_at": "2026-12-14T08:00:00Z",
+    }), encoding="utf-8")
+    out1 = tmp_path / "out1.json"
+    r1 = subprocess.run([
+        sys.executable, "-X", "utf8", "-B", str(script),
+        "--input", str(batch1), "--output", str(out1),
+        "--write-db", str(db_path), "--batch-id", "verified-b1", "--verified-manifest", str(manifest),
+    ], capture_output=True, text=True, check=False)
+    assert r1.returncode == 0, r1.stderr
+    assert json.loads(out1.read_text(encoding="utf-8"))["evidence_source_tier"] == "human_playtest_verified"
+
+    # 4. Duplicate file re-import (even with different batch-id) must be rejected by source_sha256
+    r_dup = subprocess.run([
+        sys.executable, "-X", "utf8", "-B", str(script),
+        "--input", str(batch1), "--write-db", str(db_path), "--batch-id", "verified-b1-dup",
+    ], capture_output=True, text=True, check=False)
+    assert r_dup.returncode != 0 and "DUPLICATE_PLAYTEST_IMPORT" in r_dup.stderr
+
+    # 5. Second batch containing 2 prior players + 1 new player -> cross-batch dedup leaves sample_size=1
+    batch2 = tmp_path / "batch2.json"
+    batch2_rows = [
+        {
+            "player_id": "anon_0", "level_id": lid, "definition_hash": def_hash,
+            "room_count": 1, "requested_difficulty": "easy", "completed": True, "hint_count": 0, "elapsed_seconds": 70,
+        },
+        {
+            "player_id": "anon_1", "level_id": lid, "definition_hash": def_hash,
+            "room_count": 1, "requested_difficulty": "easy", "completed": True, "hint_count": 0, "elapsed_seconds": 75,
+        },
+        {
+            "player_id": "anon_new_10", "level_id": lid, "definition_hash": def_hash,
+            "room_count": 1, "requested_difficulty": "easy", "completed": True, "hint_count": 0, "elapsed_seconds": 195,
+        },
+    ]
+    batch2.write_text(json.dumps(batch2_rows, ensure_ascii=False), encoding="utf-8")
+    out2 = tmp_path / "out2.json"
+    r2 = subprocess.run([
+        sys.executable, "-X", "utf8", "-B", str(script),
+        "--input", str(batch2), "--output", str(out2),
+        "--write-db", str(db_path), "--batch-id", "unverified-b2",
+    ], capture_output=True, text=True, check=False)
+    assert r2.returncode == 0, r2.stderr
+    rep2 = json.loads(out2.read_text(encoding="utf-8"))
+    assert rep2["evidence_source_tier"] == "human_playtest_imported_unverified"
+    assert rep2["db_write_summary"]["cross_batch_deduped_records"] == 2
+    assert rep2["levels"][0]["sample_size"] == 1
+    assert rep2["levels"][0]["cohorts"]["repeat"]["records"] == 2
+
+
+def test_explore_playability_paths_mechanical_invariants():
+    for rooms, diff in ((1, "easy"), (2, "normal"), (3, "hard")):
+        compiled = _compiled_for(rooms, diff, seed=1)
+        res = explore_playability_paths(compiled, trials=4, seed=42)
+        assert res["passed"] is True, res["violations"]
+        assert res["scope"] == "mechanical_invariants_only_not_human_prose_validation"
+        assert res["completed_trials"] == 4
+        assert res["save_restore_checks"] > 0
+
+
+def test_per_model_custom_pricing_and_metadata(tmp_path, monkeypatch):
+    def handler(request):
+        return httpx.Response(
+            200,
+            json={
+                "model": "custom-expensive-model",
+                "choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": "ok"}}],
+                "usage": {"prompt_tokens": 100, "completion_tokens": 50, "total_tokens": 150, "prompt_cache_hit_tokens": 20},
+            },
+        )
+
+    ledger = BudgetLedger(tmp_path / "custom_pricing_budget.sqlite")
+    custom = OpenAICompatibleProvider(
+        OpenAICompatibleConfig(
+            api_key=CANARY,
+            model="custom-expensive-model",
+            base_url="https://example.invalid/v1",
+            input_miss_units=5_000,
+            input_hit_units=100,
+            output_units=20_000,
+        ),
+        ledger,
+        transport=httpx.MockTransport(handler),
+    )
+    import asyncio
+    res = asyncio.run(custom.complete([{"role": "user", "content": "hi"}], []))
+    expected_units = (100 - 20) * 5_000 + 20 * 100 + 50 * 20_000
+    assert abs(res.cost_upper_cny - expected_units / 1e9) < 1e-12
+    assert custom.last_response_metadata["pricing_source"] == "custom_model_rates"
+
+    default_provider = OpenAICompatibleProvider(
+        OpenAICompatibleConfig(api_key=CANARY, model="custom-model", base_url="https://example.invalid/v1"),
+        BudgetLedger(tmp_path / "default_pricing_budget.sqlite"),
+        transport=httpx.MockTransport(handler),
+    )
+    asyncio.run(default_provider.complete([{"role": "user", "content": "hi"}], []))
+    assert default_provider.last_response_metadata["pricing_source"] == "default_global_estimate"
+
+    # Partial pricing config must fail closed
+    with pytest.raises(ProviderError, match="UNAPPROVED_PROVIDER_CONFIG"):
+        OpenAICompatibleProvider(
+            OpenAICompatibleConfig(api_key=CANARY, model="custom", base_url="https://example.invalid/v1", input_miss_units=100),
+            ledger,
+            transport=httpx.MockTransport(handler),
+        )
+    monkeypatch.setenv("CAMPUS_AI_BASE_URL", "https://example.invalid/v1")
+    monkeypatch.setenv("CAMPUS_AI_MODEL", "custom")
+    monkeypatch.setenv("CAMPUS_AI_MODEL_INPUT_MISS_UNITS", "1000")
+    with pytest.raises(ai_v5.ServiceError, match="MODEL_UNAVAILABLE"):
+        ai_v5._provider(CANARY)

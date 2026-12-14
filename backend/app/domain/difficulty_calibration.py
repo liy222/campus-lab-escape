@@ -14,7 +14,7 @@ from typing import Any
 
 from .generated import CompiledLevel, TOOL_MODELS
 
-CALIBRATION_ALGORITHM_VERSION = "1.0.0"
+CALIBRATION_ALGORITHM_VERSION = "2.0.0"
 THRESHOLD_VERSION = "1.0.0"
 MIN_SAMPLE_SIZE = 10
 HIGH_CONFIDENCE_SAMPLE_SIZE = 20
@@ -105,6 +105,11 @@ def protocol_spec() -> dict[str, Any]:
         "optional_subjective_metric": "subjective_difficulty",
         "provisional_thresholds": copy.deepcopy(PROVISIONAL_THRESHOLDS),
         "freeze_rule": "Thresholds are frozen prior to holdout evaluation and may not be edited post-hoc.",
+        "legacy_version_handling": (
+            "Historical 1.0.0 calibration rows remain append-only untouched; "
+            "2.0.0 unifies cohorts/records denominators, rejects <0.15 as extreme_low_clear_rate_anomaly, "
+            "and gates high confidence on Wilson 95% CI and room_baseline."
+        ),
     }
 
 
@@ -406,6 +411,24 @@ def _summarize_record_bucket(records: Sequence[Mapping[str, Any]]) -> dict[str, 
     }
 
 
+def wilson_interval(successes: float, n: int, *, z: float = 1.959963984540054) -> dict[str, float] | None:
+    """Return 95% Wilson score confidence interval for a binomial proportion."""
+    if n <= 0:
+        return None
+    p = min(1.0, max(0.0, float(successes) / float(n)))
+    z2 = z * z
+    denom = 1.0 + z2 / n
+    center = (p + z2 / (2.0 * n)) / denom
+    margin = (z * math.sqrt((p * (1.0 - p) + z2 / (4.0 * n)) / n)) / denom
+    lo = max(0.0, center - margin)
+    hi = min(1.0, center + margin)
+    return {
+        "low": round(lo, 4),
+        "high": round(hi, 4),
+        "half_width": round((hi - lo) / 2.0, 4),
+    }
+
+
 def aggregate_cohorts(telemetry_payload: Mapping[str, Any]) -> dict[str, Any]:
     """Strictly separate unaided first-clear non-author data from assisted, repeat, and author cohorts.
 
@@ -449,17 +472,56 @@ def aggregate_cohorts(telemetry_payload: Mapping[str, Any]) -> dict[str, Any]:
             else:
                 buckets["first_time_non_author_unaided"] = copy.deepcopy(entry)
         unaided = buckets["first_time_non_author_unaided"]
+        assisted = buckets["assisted"]
+        unaided_n = int(unaided.get("records") or 0)
+        assisted_n = int(assisted.get("records") or 0)
+        total_first = unaided_n + assisted_n
+        if "completed_records" in unaided and unaided["completed_records"] is not None:
+            unaided_completed: float | None = float(unaided["completed_records"])
+        elif unaided.get("completion_rate") is not None:
+            unaided_completed = unaided_n * float(unaided["completion_rate"])
+        elif unaided_n == 0 and total_first > 0:
+            unaided_completed = 0.0
+        else:
+            unaided_completed = None
+
+        abandon_num = 0.0
+        has_abandon = False
+        post_hint_num = 0.0
+        post_hint_den = 0
+        for bucket, count in ((unaided, unaided_n), (assisted, assisted_n)):
+            if count <= 0:
+                continue
+            if "abandoned_records" in bucket and bucket["abandoned_records"] is not None:
+                abandon_num += float(bucket["abandoned_records"])
+                has_abandon = True
+            elif bucket.get("abandon_rate") is not None:
+                abandon_num += count * float(bucket["abandon_rate"])
+                has_abandon = True
+            if bucket.get("post_full_hint_completion_rate") is not None:
+                post_hint_num += count * float(bucket["post_full_hint_completion_rate"])
+                post_hint_den += count
+
+        summary_out: dict[str, Any] = {
+            "sample_size": total_first,
+            "unaided_sample_size": unaided_n,
+            "unaided_first_clear_rate": (
+                round(unaided_completed / total_first, 4) if (total_first and unaided_completed is not None) else None
+            ),
+            "median_first_clear_seconds": unaided.get("median_first_clear_seconds"),
+            "p75_first_clear_seconds": unaided.get("p75_first_clear_seconds"),
+            "any_hint_rate": round(assisted_n / total_first, 4) if total_first else None,
+        }
+        if has_abandon and total_first:
+            summary_out["abandon_rate"] = round(abandon_num / total_first, 4)
+        if post_hint_den:
+            summary_out["post_full_hint_completion_rate"] = round(post_hint_num / post_hint_den, 4)
         return {
             "calibration_source_cohort": "first_time_non_author_unaided",
             "settlement_rating_ignored": True,
             "excluded_from_unaided_calibration": excluded_cohorts,
             "cohorts": buckets,
-            "unaided_first_clear_summary": {
-                "sample_size": int(unaided.get("records") or 0),
-                "unaided_first_clear_rate": unaided.get("completion_rate"),
-                "median_first_clear_seconds": unaided.get("median_first_clear_seconds"),
-                "any_hint_rate": unaided.get("any_hint_rate", 0.0),
-            },
+            "unaided_first_clear_summary": summary_out,
         }
 
     if isinstance(telemetry_payload.get("records"), Sequence):
@@ -558,12 +620,14 @@ def infer_observed_difficulty(
             return "easy"
         return None
 
-    # The hard upper endpoint is exclusive, including for older protocols with overlapping ranges.
-    hard_high = thresholds["hard"]["unaided_first_clear_rate_range"][1]
+    # Strict lower/upper bounds on every tier; <0.15 is anomaly, not healthy hard.
+    hard_low, hard_high = thresholds["hard"]["unaided_first_clear_rate_range"]
     normal_low, normal_high = thresholds["normal"]["unaided_first_clear_rate_range"]
-    if rate < hard_high:
+    if rate < float(hard_low):
+        return None
+    if rate < float(hard_high):
         tier, baseline_tier = "hard", "normal"
-    elif max(normal_low, hard_high) <= rate < normal_high:
+    elif max(float(normal_low), float(hard_high)) <= rate < float(normal_high):
         tier, baseline_tier = "normal", "easy"
     else:
         return None
@@ -714,6 +778,17 @@ def calibrate_level(
     )
 
     sample_size = int(effective_telemetry.get("sample_size") or 0) if isinstance(effective_telemetry, Mapping) else 0
+    raw_rate = effective_telemetry.get("unaided_first_clear_rate") if isinstance(effective_telemetry, Mapping) else None
+    ci_95 = (
+        wilson_interval(float(raw_rate) * sample_size, sample_size)
+        if (sample_size > 0 and raw_rate is not None)
+        else None
+    )
+    thresholds = (protocol or PROVISIONAL_THRESHOLDS).get("provisional_thresholds", protocol or PROVISIONAL_THRESHOLDS)
+    hard_low, hard_high = thresholds["hard"]["unaided_first_clear_rate_range"]
+    normal_low, normal_high = thresholds["normal"]["unaided_first_clear_rate_range"]
+    easy_min = float(thresholds["easy"]["unaided_first_clear_rate_min"])
+
     observed = (
         infer_observed_difficulty(effective_telemetry, room_baseline=room_baseline, protocol=protocol)
         if isinstance(effective_telemetry, Mapping)
@@ -726,6 +801,7 @@ def calibrate_level(
     )
 
     reasons: list[str] = []
+    baseline_checked = bool(room_baseline)
     if not audit["healthy"]:
         evidence_status = "content_or_hint_defect"
         calibrated_difficulty = None
@@ -735,7 +811,7 @@ def calibrate_level(
         reasons.append("检测到关键叙事/提示歧义或完整提示后受阻，不得归类为健康困难。")
         for finding in audit.get("findings", []):
             reasons.append(finding["detail"])
-    elif sample_size == 0 or observed is None:
+    elif sample_size == 0:
         evidence_status = "uncalibrated"
         calibrated_difficulty = None
         confidence = "low"
@@ -748,11 +824,31 @@ def calibrate_level(
         confidence = "low"
         eligible = False
         display_label = "规则难度（待实测）"
-        reasons.append(f"有效无辅助首次通关样本量仅 {sample_size}（低于最低门槛 {MIN_SAMPLE_SIZE}），不可宣称已校准。")
-        if tier_mismatch > 1:
+        reasons.append(f"有效首次非作者样本量仅 {sample_size}（低于最低门槛 {MIN_SAMPLE_SIZE}），不可宣称已校准。")
+        if raw_rate is not None and float(raw_rate) < float(hard_low):
+            reasons.append(f"当前无辅助首次通关率（{float(raw_rate):.2%}）低于健康困难下限 {float(hard_low):.0%}。")
+        if observed is not None and tier_mismatch > 1:
             reasons.append(
                 f"当前观测指向“{DIFFICULTY_LABELS_ZH[observed]}”，与请求难度“{DIFFICULTY_LABELS_ZH[requested_difficulty]}”相差 {tier_mismatch} 档（超过 1 档）。"
             )
+    elif raw_rate is not None and float(raw_rate) < float(hard_low):
+        evidence_status = "extreme_low_clear_rate_anomaly"
+        observed = None
+        calibrated_difficulty = None
+        confidence = "low"
+        eligible = False
+        display_label = "异常过难（待复核）"
+        reasons.append(
+            f"无辅助首次通关率为 {float(raw_rate):.2%}（低于健康困难下限 {float(hard_low):.0%}），"
+            "判定为异常过难，不得作为健康困难关卡校准发布。"
+        )
+    elif observed is None:
+        evidence_status = "uncalibrated"
+        calibrated_difficulty = None
+        confidence = "low"
+        eligible = False
+        display_label = "规则难度（待实测）"
+        reasons.append("实测指标未满足任意难度分档条件（如高提示率或未通过同房数耗时基准校验），保持未校准。")
     elif tier_mismatch > 1:
         evidence_status = "label_mismatch_exceeds_one_tier"
         calibrated_difficulty = observed
@@ -765,9 +861,28 @@ def calibrate_level(
     else:
         evidence_status = "calibrated"
         calibrated_difficulty = observed
-        confidence = "high" if sample_size >= HIGH_CONFIDENCE_SAMPLE_SIZE else "medium"
         eligible = True
         display_label = f"已校准·{DIFFICULTY_LABELS_ZH[calibrated_difficulty]}"
+        tier_bounds = {
+            "easy": (easy_min, 1.0),
+            "normal": (max(float(normal_low), float(hard_high)), float(normal_high)),
+            "hard": (float(hard_low), float(hard_high)),
+        }[calibrated_difficulty]
+        ci_within_tier = bool(
+            ci_95 is not None and ci_95["low"] >= tier_bounds[0] and ci_95["high"] <= tier_bounds[1]
+        )
+        baseline_checked = (calibrated_difficulty == "easy") or bool(
+            room_baseline and room_baseline.get("easy" if calibrated_difficulty == "normal" else "normal")
+        )
+        if sample_size >= HIGH_CONFIDENCE_SAMPLE_SIZE and ci_within_tier and baseline_checked:
+            confidence = "high"
+        else:
+            confidence = "medium"
+            if sample_size >= HIGH_CONFIDENCE_SAMPLE_SIZE:
+                if not ci_within_tier:
+                    reasons.append("Wilson 95% 置信区间跨越相邻难度档位边界，高置信度条件未满足，置信度封顶为 medium。")
+                if not baseline_checked:
+                    reasons.append("缺少同房间规模基准中位耗时以核验相对倍率，置信度封顶为 medium。")
         if profile and profile.get("structural_predicted_difficulty") != calibrated_difficulty:
             reasons.append(
                 f"结构代理预测为“{DIFFICULTY_LABELS_ZH[profile['structural_predicted_difficulty']]}”，综合实际观测与置信度校准为“{DIFFICULTY_LABELS_ZH[calibrated_difficulty]}”。"
@@ -797,6 +912,8 @@ def calibrate_level(
         "calibrated_difficulty_eligible": eligible,
         "display_label": display_label,
         "tier_mismatch": tier_mismatch,
+        "unaided_rate_ci_95": ci_95,
+        "room_baseline_checked": baseline_checked,
         "semantic_health": audit,
         "metrics": metrics_snapshot,
         "subjective_difficulty": (
