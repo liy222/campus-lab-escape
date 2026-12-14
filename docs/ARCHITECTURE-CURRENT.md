@@ -1,0 +1,39 @@
+# 仓库架构与现行 / 历史模块边界导航
+
+本文档明确区分**现行 V5 生产主线**、**受保护的经典兼容层**与**过程归档/评价材料**，便于评审、维护与后续仓库瘦身定位有效代码。
+
+---
+
+## 一、现行 V5 生产主线（Active Mainline）
+
+| 模块层 | 现行 V5 路径 | 职责说明 |
+|---|---|---|
+| **Web API 与安全边界** | `backend/app/api/v5.py`、`backend/app/main.py` | 账号认证、CSRF、`Host`/`Origin`/`CAMPUS_TRUST_PROXY` 校验、生成任务、共享与校准只读查询 |
+| **生成与规则领域内核** | `backend/app/domain/generated.py`、`blueprints.py`、`structure_variants.py`、`generation_content_v2.py`、`puzzle_purpose.py` | V5 关卡编译、BFS 可解性证明、公共状态投影（含未发现线索词汇隐藏）、叙事守卫与命名政策 |
+| **难度校准引擎** | `backend/app/domain/difficulty_calibration.py` | 结构复杂度档案、确定性规则一致性校验、`audit_playability_invariants`、无偏首次非作者分群统计与阈值校准 |
+| **持久化与并发隔离** | `backend/app/storage/v5.py`、`sharing.py`、`calibration.py`、`saves.py`、`sqlite.py` | 主表操作、存档快照、共享挑战与提交后无锁乐观追加校准表（`level_calibrations`、`challenge_attempt_calibrations`） |
+| **AI 编排与预算** | `backend/app/ai/v5.py`、`provider.py`、`budget.py` | 受控模型调用、JSON Schema 校验、环境变量可配置 CNY Fail-Closed 账本 |
+| **前端 V5 主线** | `frontend/src/v5/`、`frontend/src/v5/visual/` | 工作台、共享大厅、挑战 HUD/排行榜、校准标签展示、未集齐资料顺序谜题引导 |
+| **契约与验收脚本** | `contracts/v2/`、`scripts/check_v5.py`、`scripts/run_v5.py`、`scripts/run_difficulty_holdout_eval.py`、`scripts/import_human_playtest.py` | 严格 Schema 契约生成与零漂移校验、一键全量门禁（`--suite all`）、真人盲测离线导入校准 CLI |
+| **V5 核心测试** | `tests/v5/`（含 `tests/v5/fixtures/`） | 全部 V5 契约、并发、校准、可玩性不变量、安全与配置测试 |
+
+---
+
+## 二、受保护的历史经典兼容层（Classic Legacy Compatibility）
+
+以下模块服务于早期 3.4 经典三房间版本及对应回归门禁（`tests/api/` 156 项全量验收），为保持向后兼容与演示模式而独立保留，不承担 V5 新生成业务：
+
+- 后端经典领域：`backend/app/domain/{rules,models,graybox_*,mini_*,puzzle_*,upgrade_*}.py`
+- 后端经典路由与 AI：`backend/app/api/routes.py`、`backend/app/ai/{runtime,context,hints,mock,types}.py`、`backend/app/storage/ai.py`
+- 前端经典页面：`frontend/src/{App,Assistant,api,game,style.css}` 与 `frontend/src/components/`
+- 经典契约与回归：`contracts/{api.schema.json,routes.json,check_contracts.py}`、`tests/api/`
+
+---
+
+## 三、过程归档与评审证据目录（Historical Archives）
+
+以下目录为课程工程过程证据与阶段评价产物，运行时代码不得依赖其中内容：
+
+- `evidence/`：历史开发阶段验证快照与过程证据（单元测试 `test_planner_fixed.py` 已解耦迁至 `tests/v5/fixtures/`）。
+- `evaluation/`：独立静态/冻结源哈希评价框架（`trusted/`、`v5/`、`runs/`）。
+- `output/`、`review/`、`release/`、`docs/history/`：阶段汇报、对抗回传包与历史决策归档。

@@ -522,8 +522,11 @@ def test_live_attempt_summary_uses_terminal_start_order_and_disjoint_cohorts():
         "first_time_non_author_unaided", "assisted", "repeat", "author",
     )] == [2, 1, 2, 1]
     summary = report["unaided_first_clear_summary"]
-    assert summary["sample_size"] == 2
-    assert summary["unaided_first_clear_rate"] == summary["abandon_rate"] == 0.5
+    assert summary["sample_size"] == 3
+    assert summary["unaided_sample_size"] == 2
+    assert summary["unaided_first_clear_rate"] == 0.3333
+    assert summary["any_hint_rate"] == 0.3333
+    assert summary["abandon_rate"] == 0.3333
     assert summary["median_first_clear_seconds"] == 1.5
     assert report["settlement_rating_ignored"] is True
 
@@ -640,7 +643,12 @@ def test_production_live_shared_finish_writes_calibration(tmp_path, monkeypatch)
                                  assisted.versioned(state, message="请给公开方向", hint_level=1))
         assert response.status_code == 200
         state = finish(assisted, response.json()["data"]["visible_state"], compiled)
-        assert state["challenge"]["hint_count"] == 1 and current()["sample_size"] == 0
+        assisted_only = current()
+        assert state["challenge"]["hint_count"] == 1
+        assert assisted_only["sample_size"] == 1
+        assert assisted_only["metrics"]["unaided_first_clear_rate"] == 0.0
+        assert assisted_only["metrics"]["any_hint_rate"] == 1.0
+        assert assisted_only["evidence_status"] == "insufficient_human_samples"
 
         first = account("cal_live_first")
         early = join(first, share)
@@ -659,7 +667,9 @@ def test_production_live_shared_finish_writes_calibration(tmp_path, monkeypatch)
         won = finish(first, partial, compiled, compiled.witness[1:])
         assert won["challenge"]["calibration_snapshot"] == initial_challenge["calibration_snapshot"]
         insufficient = current()
-        assert insufficient["sample_size"] == 1
+        assert insufficient["sample_size"] == 2
+        assert insufficient["metrics"]["unaided_first_clear_rate"] == 0.5
+        assert insufficient["metrics"]["any_hint_rate"] == 0.5
         assert insufficient["evidence_status"] == "insufficient_human_samples"
         assert insufficient["calibrated_difficulty"] is None
         assert insufficient["calibrated_difficulty_eligible"] is False
@@ -670,7 +680,7 @@ def test_production_live_shared_finish_writes_calibration(tmp_path, monkeypatch)
         assert repeated["challenge"]["attempt_id"] != initial_challenge["attempt_id"]
         assert current() == insufficient
 
-        for number in range(2, 11):
+        for number in range(3, 11):
             player = account(f"cal_live_{number}")
             finish(player, join(player, share), compiled)
             snapshot = current()
@@ -680,6 +690,9 @@ def test_production_live_shared_finish_writes_calibration(tmp_path, monkeypatch)
                 assert snapshot["calibrated_difficulty"] is None
                 assert snapshot["calibrated_difficulty_eligible"] is False
 
+        assert snapshot["sample_size"] == 10
+        assert snapshot["metrics"]["unaided_first_clear_rate"] == 0.9
+        assert snapshot["metrics"]["any_hint_rate"] == 0.1
         assert snapshot["evidence_status"] == "calibrated"
         assert snapshot["calibrated_difficulty"] == "easy"
         assert snapshot["calibrated_difficulty_eligible"] is True
@@ -732,3 +745,67 @@ def test_appendix_launcher_portability_and_ui_difficulty_semantics():
     assert "规则难度（待实测）" in workspace_tsx
     assert "规则难度（待实测）" in play_tsx
     assert "单关卡最快用时榜" in board_tsx
+
+
+def test_high_hint_rate_never_misclassifies_hard_level_as_easy():
+    """90 assisted + 10 unaided first-time non-author clears must yield 10% unaided rate and hard, never easy."""
+    records = [
+        {
+            "is_author": False,
+            "repeat_attempt": False,
+            "hint_count": 2,
+            "completed": True,
+            "elapsed_seconds": 180,
+            "post_full_hint_completed": True,
+            "settlement_rating": "S",
+        }
+        for _ in range(90)
+    ] + [
+        {
+            "is_author": False,
+            "repeat_attempt": False,
+            "hint_count": 0,
+            "completed": True,
+            "elapsed_seconds": 950,
+            "post_full_hint_completed": True,
+            "settlement_rating": "A",
+        }
+        for _ in range(10)
+    ] + [
+        {
+            "is_author": True,
+            "repeat_attempt": False,
+            "hint_count": 0,
+            "completed": True,
+            "elapsed_seconds": 90,
+            "settlement_rating": "S",
+        }
+        for _ in range(5)
+    ] + [
+        {
+            "is_author": False,
+            "repeat_attempt": True,
+            "hint_count": 0,
+            "completed": True,
+            "elapsed_seconds": 110,
+            "settlement_rating": "S",
+        }
+        for _ in range(5)
+    ]
+
+    cohorts = aggregate_cohorts({"records": records})
+    summary = cohorts["unaided_first_clear_summary"]
+    assert summary["sample_size"] == 100
+    assert summary["unaided_sample_size"] == 10
+    assert summary["unaided_first_clear_rate"] == 0.1
+    assert summary["any_hint_rate"] == 0.9
+    assert summary["median_first_clear_seconds"] == 950.0
+
+    cal = calibrate_level(requested_difficulty="hard", telemetry={"records": records})
+    assert cal["observed_difficulty"] == "hard"
+    assert cal["calibrated_difficulty"] == "hard"
+    assert cal["evidence_status"] == "calibrated"
+    assert cal["calibration_confidence"] == "high"
+    assert cal["metrics"]["unaided_first_clear_rate"] == 0.1
+    assert cal["metrics"]["any_hint_rate"] == 0.9
+    assert cal["metrics"]["median_first_clear_seconds"] == 950.0

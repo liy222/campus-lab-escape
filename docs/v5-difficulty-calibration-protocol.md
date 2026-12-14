@@ -29,6 +29,7 @@
 | `external_walkthrough` | 否（排除并单独计数） | 标记看过外部攻略的记录 |
 
 - **硬约束**：玩家结算评级 `S/A/B/C` 衡量的是玩家单次表现，**严禁直接用于校准关卡难度**（`settlement_rating_ignored = true`）。
+- **无偏分母口径**：作者、复刷与外部攻略记录从分子和分母中彻底剔除；`sample_size`、`unaided_first_clear_rate`、`any_hint_rate`、`abandon_rate` 统一以**全部首次非作者尝试总数（`unaided + assisted`）**为分母（避免只统计未用提示者造成幸存者偏差），同时另行记录纯无辅助首次样本数 `unaided_sample_size`，且 `median_first_clear_seconds` / `p75_first_clear_seconds` 仅由无辅助通关记录计算。
 
 ### 2.2 必须报告的主指标（7 项主指标 + 1 项主观指标）
 

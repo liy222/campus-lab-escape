@@ -520,6 +520,9 @@ export default function GeneratedPlay({
               {circuit.status === 'completed' ? '线路已接通' : pending ? '正在检查…' : '检查线路'}
             </button>
           </div>}
+          {object.mechanism === 'sequence' && !seq && !object.completed && <p className="v5-sequence-locked">
+            请先收集齐相关资料后再填写四设备顺序。
+          </p>}
           {seq && <section className="v5-sequence">
             <h3>四设备顺序</h3>
             <p>根据已发现线索选择次序，草稿不会保存。</p>

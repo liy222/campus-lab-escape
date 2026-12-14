@@ -486,22 +486,30 @@ def aggregate_cohorts(telemetry_payload: Mapping[str, Any]) -> dict[str, Any]:
                 grouped["first_time_non_author_unaided"].append(rec)
 
         summaries = {name: _summarize_record_bucket(items) for name, items in grouped.items()}
+        unaided_items = grouped["first_time_non_author_unaided"]
+        assisted_items = grouped["assisted"]
+        first_time_non_author = [*unaided_items, *assisted_items]
+        total_first = len(first_time_non_author)
         unaided = summaries["first_time_non_author_unaided"]
+        first_pool = _summarize_record_bucket(first_time_non_author)
+        unaided_completed_count = sum(1 for r in unaided_items if r.get("completed", True))
+        abandoned_first_count = sum(1 for r in first_time_non_author if r.get("abandoned"))
         return {
             "calibration_source_cohort": "first_time_non_author_unaided",
             "settlement_rating_ignored": True,
             "excluded_from_unaided_calibration": ["assisted", "repeat", "author", "external_walkthrough"],
             "cohorts": summaries,
             "unaided_first_clear_summary": {
-                "sample_size": int(unaided.get("records") or 0),
-                "unaided_first_clear_rate": unaided.get("completion_rate"),
+                "sample_size": total_first,
+                "unaided_sample_size": len(unaided_items),
+                "unaided_first_clear_rate": round(unaided_completed_count / total_first, 4) if total_first else None,
                 "median_first_clear_seconds": unaided.get("median_first_clear_seconds"),
                 "p75_first_clear_seconds": unaided.get("p75_first_clear_seconds"),
-                "any_hint_rate": unaided.get("any_hint_rate"),
-                "median_mistakes": unaided.get("median_mistakes"),
-                "abandon_rate": unaided.get("abandon_rate"),
-                "post_full_hint_completion_rate": unaided.get("post_full_hint_completion_rate"),
-                "subjective_difficulty": unaided.get("subjective_difficulty"),
+                "any_hint_rate": round(len(assisted_items) / total_first, 4) if total_first else None,
+                "median_mistakes": first_pool.get("median_mistakes"),
+                "abandon_rate": round(abandoned_first_count / total_first, 4) if total_first else None,
+                "post_full_hint_completion_rate": first_pool.get("post_full_hint_completion_rate"),
+                "subjective_difficulty": first_pool.get("subjective_difficulty"),
             },
         }
 
@@ -799,4 +807,108 @@ def calibrate_level(
         "definition_hash": resolved_hash,
         "definition_hash_unchanged": True,
         "settlement_rating_ignored": True,
+    }
+
+
+def _collect_clue_vocabulary(clue: Any) -> set[str]:
+    vocab = {str(t) for t in getattr(clue, "tokens", ()) if str(t)}
+    vocab.update(str(v) for v in getattr(clue, "symbol_map", {}).values() if str(v))
+    return vocab
+
+
+def audit_playability_invariants(compiled: CompiledLevel) -> dict[str, Any]:
+    """Read-only playthrough check ensuring zero undiscovered clue leakage and prerequisite order."""
+    from .generated import GeneratedRules
+
+    rules = GeneratedRules(compiled)
+    state = rules.initial_state()
+    clues_by_id = {c.clue_id: c for c in compiled.draft.clues}
+    puzzles_by_id = {p.puzzle_id: p for p in compiled.draft.puzzles}
+    violations: list[dict[str, Any]] = []
+
+    def check_state(step_index: int, step_label: str) -> None:
+        visible = rules.visible_state("playability-audit", state)
+        discovered = set(state.discovered_clue_ids)
+        discovered_vocab: set[str] = set()
+        for cid in discovered:
+            if cid in clues_by_id:
+                discovered_vocab.update(_collect_clue_vocabulary(clues_by_id[cid]))
+        undiscovered = {cid: clues_by_id[cid] for cid in clues_by_id if cid not in discovered}
+        undiscovered_vocab: set[str] = set()
+        for clue in undiscovered.values():
+            undiscovered_vocab.update(_collect_clue_vocabulary(clue))
+        secret_vocab = undiscovered_vocab - discovered_vocab
+
+        shown_clues = {c["clue_id"] for c in visible.get("clues", ())}
+        if shown_clues != discovered:
+            violations.append({
+                "step": step_index,
+                "action": step_label,
+                "code": "visible_clues_mismatch",
+                "detail": f"shown_clues={sorted(shown_clues)} != discovered={sorted(discovered)}",
+            })
+
+        for seq in visible.get("minigames", {}).get("sequences", ()):
+            pid = seq.get("target_id")
+            puzzle = puzzles_by_id.get(pid)
+            if puzzle and not set(puzzle.clue_ids) <= discovered:
+                violations.append({
+                    "step": step_index,
+                    "action": step_label,
+                    "code": "undiscovered_sequence_exposed",
+                    "detail": f"sequence puzzle {pid} exposed before clues {puzzle.clue_ids} discovered",
+                })
+            device_terms = {
+                term
+                for d in seq.get("devices", ())
+                for term in (str(d.get("device_id", "")), str(d.get("label", "")), str(d.get("symbol", "")))
+                if term
+            }
+            leaked = sorted(device_terms & secret_vocab)
+            if leaked:
+                violations.append({
+                    "step": step_index,
+                    "action": step_label,
+                    "code": "undiscovered_clue_vocabulary_leaked",
+                    "detail": f"sequence puzzle {pid} leaked undiscovered tokens {leaked}",
+                })
+
+    check_state(0, "initial")
+    for idx, step in enumerate(compiled.witness, 1):
+        tool = step["tool"]
+        args = step["arguments"]
+        if tool in {"submit_code", "submit_sequence"}:
+            puzzle = puzzles_by_id[args["target_id"]]
+            if not set(puzzle.clue_ids) <= set(state.discovered_clue_ids):
+                violations.append({
+                    "step": idx,
+                    "action": tool,
+                    "code": "puzzle_solved_before_clue_discovery",
+                    "detail": f"{puzzle.puzzle_id} missing clues",
+                })
+        elif tool == "use_item":
+            puzzle = puzzles_by_id[args["target_id"]]
+            if puzzle.required_item_id not in set(state.inventory):
+                violations.append({
+                    "step": idx,
+                    "action": tool,
+                    "code": "puzzle_solved_before_item_pickup",
+                    "detail": f"{puzzle.puzzle_id} missing item {puzzle.required_item_id}",
+                })
+        state, _ = rules.apply_action(state, tool, args)
+        check_state(idx, f"{tool}:{args}")
+
+    if state.status != "won":
+        violations.append({
+            "step": len(compiled.witness),
+            "action": "final",
+            "code": "witness_did_not_win",
+            "detail": f"final status={state.status}",
+        })
+
+    return {
+        "passed": len(violations) == 0,
+        "steps_checked": len(compiled.witness),
+        "violations": violations,
+        "definition_hash": compiled.definition_hash,
     }

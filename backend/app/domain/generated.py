@@ -306,8 +306,8 @@ class GeneratedRules:
                         else: actions.append({'tool':{'code':'submit_code','sequence':'submit_sequence','circuit':'submit_circuit'}[p.mechanism],'label':'提交','arguments':{'target_id':p.puzzle_id}})
                     if p.mechanism=='circuit' and o.object_id in s.observed_object_ids:
                         board=circuit.board(s.circuit_rotations[p.puzzle_id],p.puzzle_id in s.solved_puzzle_ids); board['target_id']=p.puzzle_id; games['circuits'].append(board)
-                    if p.mechanism=='sequence' and o.object_id in s.observed_object_ids:
-                        # Options are the public fact vocabulary, never ordered answer data.
+                    if p.mechanism=='sequence' and o.object_id in s.observed_object_ids and set(p.clue_ids)<=set(s.discovered_clue_ids):
+                        # Options are the public vocabulary from already-discovered clues only.
                         opts=sorted({v for cid in p.clue_ids for v in self.clues[cid].tokens}|{v for cid in p.clue_ids for v in self.clues[cid].symbol_map.values()})
                         games['sequences'].append({'target_id':p.puzzle_id,'length':4,'devices':[{'device_id':v,'label':v,'symbol':v} for v in opts], 'status':'completed' if p.puzzle_id in s.solved_puzzle_ids else 'editing'})
             description=o.description
