@@ -18,7 +18,7 @@
 | Evaluation与Observability | 观测、固定证据入口、工程实验已补齐；11月2日来源固定的C1–C3真实评价已完成 | [评价标准](docs/v5-evaluation.md)、[实际评价](evidence/project/stages/v5-conservative-recovery/reviews/execution.md) |
 | 本人接管 | 本人确认停启/读档/经典入口操作及职责解释成功；无本人截图 | [原话](evidence/project/human-reviews/v5-current-evaluation/round-01/review.md) |
 | 共享与排行榜 | 核心实现和必要联合验证完成；本人已确认所反馈主要流程 | [交付](evidence/project/stages/v5-sharing-leaderboard/reviews/delivery.md)、[本人记录](evidence/project/human-reviews/v5-sharing-leaderboard/round-01/review.md) |
-| 本次仓库整理 | 将81个开发提交快进合并至main；精简当前入口，原文归档，保留所有课程证据 | [维护记录](evidence/project/stages/maintenance-repository-consolidation-20261111/README.md) |
+| 11 月仓库整理 | 将81个开发提交快进合并至main；精简当前入口，原文归档，保留所有课程证据 | [维护记录](evidence/project/stages/maintenance-repository-consolidation-20261111/README.md) |
 
 ## 剩余边界
 

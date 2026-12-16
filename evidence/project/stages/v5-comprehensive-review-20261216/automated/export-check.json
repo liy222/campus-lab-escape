@@ -1,0 +1,24 @@
+{
+  "purpose": "Review package raw byte identity. No changes to system or repository Git configuration.",
+  "previous_commit": "ee52699a11fb4bc78936234ec9defb808481a76d",
+  "previous_windows_default_zip_sha256": "b4c267fbec8fbe36b61b18fca744de13413fce7de86d15d748d68ea735819a27",
+  "preflight": "The strict Git raw fixture check stopped before any scoring cases. The source map agreed after declared CRLF normalization.",
+  "windows_default_raw_differences": 264,
+  "windows_default_non_line_ending_differences": 0,
+  "previous_fixed_settings_zip_sha256": "8baa992ae87d45e895d0949b1099b976610a25a3cbe7562afe465bb3fb16964f",
+  "previous_fixed_settings_raw_differences": 0,
+  "candidate_tree": "23fbf64413f1e8f68dd53923a2182b24f4e55720",
+  "candidate_zip_sha256": "aa92609c15c2def718000ea63575f1be712485954773d4e2318d3559342d0b49",
+  "candidate_files": 578,
+  "git_blobs_verified": 578,
+  "source_changes_compared_with_canonical_previous_package": [
+    "REPRODUCE.md",
+    "scripts/audit_repository.py",
+    "scripts/package_review.py"
+  ],
+  "sha256_of_sorted_member_hashes": "9ead50812840b0079cf7543bd84996a655ecd12c4c5437bb58818b2332dc0f48",
+  "candidate_command": "python -B -m scripts.package_review --revision TREE --output NEW.zip",
+  "export_exit": 0,
+  "exporter_test_command": "python -B -m pytest -p no:cacheprovider -vv --no-header --color=no --tb=short -o console_output_style=classic tests/test_review_package.py",
+  "exporter_test_exit": 0
+}

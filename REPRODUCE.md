@@ -67,4 +67,4 @@ node tests/v5/run_key_safety_browser.mjs
 
 ## 从 Git 获取精简副本
 
-在完整仓库运行 `python -B -m scripts.package_review --revision HEAD --output output/offline-review/source.zip`。核对输出的提交与 ZIP 摘要。包仅含运行、复现、材料入口所需文件，不包含历史评分原件、账号库、环境或模型凭据。核查历史时请在[仓库](https://github.com/liy222/campus-lab-escape)选择相同提交。
+在完整仓库运行 `python -B -m scripts.package_review --revision HEAD --output output/offline-review/source.zip`。核对输出的提交与 ZIP 摘要。`git_blobs_verified` 应等于 `files`。导出进程临时关闭换行转换，并逐个对照 Git 原始文件，发现差异时不写出 ZIP。全仓下可用 `python -B -m pytest -q tests/test_review_package.py` 在合成 Git 库验证换行处理、拒绝覆盖和不一致拦截。包仅含运行、复现、材料入口所需文件，不包含历史评分原件、账号库、环境或模型凭据。核查历史时请在[仓库](https://github.com/liy222/campus-lab-escape)选择相同提交。

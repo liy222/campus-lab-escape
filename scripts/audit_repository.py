@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ARCHIVED = ("evidence/", "release/archives/", "experiments/runs/", "docs/history/", "output/")
 CURRENT_DOCS = {
     "README.md", "PLAN.md", "STATUS.md", "REPRODUCE.md", "docs/TEACHER-REVIEW.md", "docs/ARCHITECTURE-CURRENT.md",
-    "docs/v5-comprehensive-review.md", "docs/v5-difficulty-calibration-protocol.md",
+    "docs/v5-comprehensive-review.md", "docs/v5-difficulty-calibration-protocol.md", "docs/review/course-check.md",
     "evaluation/v5/README.md", "release/V5.md", "docs/v5-review-acceptance.md",
     "docs/v5-sharing-recovery.md", "docs/V5-TAKEOVER-CHECK.md", "docs/review/peer-record.md",
     "evidence/project/README.md", "evidence/project/stages/v5-comprehensive-review-20261216/README.md",
@@ -121,6 +121,9 @@ def inventory(revision: str) -> dict:
             if SECRETS.search(data):
                 issue["credential_like_text_review"].append(name)
             ext = path.suffix.lower()
+            if ext == ".txt":
+                line_counts[name] = len(data.splitlines())
+                continue
             if ext not in (".md", ".json", ".jsonl", ".py", ".ts", ".tsx", ".css", ".html"):
                 continue
             try:

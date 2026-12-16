@@ -8,10 +8,10 @@
 4. [实测与第一次失败](../evidence/project/stages/v5-comprehensive-review-20261216/README.md)包含同条件对照、命令、退出码、截图和回归。先看完整结果，再读单个通过项。
 5. [课程要求与评阅结论](review/course-check.md)逐条注明可判定范围、尚需谁提供证据，以及怎样核对评价器本身。
 
-本次完整离线运行使用 466 个输入。810 项 Python 测试通过，另有 496 个子测试通过及 1 条依赖弃用警告。8 项有限主张通过。需要复核这次运行时，在同一版本的完整检出根目录执行以下命令。便携包不含历史记录，按复现说明重新采集即可。
+[最终导出与复核记录](../evidence/project/stages/v5-comprehensive-review-20261216/portable.md)对应 578 个文件全部与 Git 原件一致的源码包。本次完整离线运行使用 466 个输入。810 项 Python 测试通过，另有 496 个子测试通过及 1 条依赖弃用警告。8 项有限主张通过。需要复核这次运行时，在同一版本的完整检出根目录执行以下命令。便携包不含历史记录，按复现说明重新采集即可。
 
 ```powershell
-python -B -m evaluation.current evidence/project/stages/v5-comprehensive-review-20261216/automated/current --expected-sha256 cc9054812149f5c96f813bcd759c153bd4c8b835297666576eaf4982e5f2c1a5
+python -B -m evaluation.current evidence/project/stages/v5-comprehensive-review-20261216/automated/portable --expected-sha256 4a9f86b4fdda9512430900c8b4e9fc8895fec1264c0bbaa7c97bc2def58627bd
 ```
 
 请从已核实的 Git 提交读取上方摘要。它只用于核对文件与来源的一致性，无法证明执行人身份。完整日志中的第 265 行对应 DQ-02，第 717 行对应迁移与恢复副本。使用模拟伙伴、合成玩家和临时数据库。本阶段未收集真人样本、未取得外组结论或发布认可。

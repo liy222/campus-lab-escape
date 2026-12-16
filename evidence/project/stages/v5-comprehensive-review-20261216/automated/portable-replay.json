@@ -1,0 +1,82 @@
+{
+  "purpose": "Validate scope and failure handling. Deliberate synthetic mutations were limited to temporary copies. Digests are integrity checks, not signatures.",
+  "command": "python -B -m evaluation.current DIRECTORY [--expected-sha256 DIGEST]",
+  "original_registry_sha256": "4a9f86b4fdda9512430900c8b4e9fc8895fec1264c0bbaa7c97bc2def58627bd",
+  "results": [
+    {
+      "case": "published source and digest",
+      "modified_copy": false,
+      "expected": "PASS",
+      "observed": "PASS",
+      "exit_code": 0,
+      "reasons": [],
+      "assessment_sha256": "711e5d9b21e90201ab6c7e481ec9b1188a2b36fe5ac1ff1a835caedcf9e4c321",
+      "matches_original_bytes": true
+    },
+    {
+      "case": "missing external digest",
+      "modified_copy": false,
+      "expected": "INSUFFICIENT_EVIDENCE",
+      "observed": "INSUFFICIENT_EVIDENCE",
+      "exit_code": 2,
+      "reasons": [
+        "EXPECTED_DIGEST_REQUIRED"
+      ],
+      "assessment_sha256": "2c4a0b1268ee113672705a688c9db24d4929e31c9877f9f2f8746345b155941a"
+    },
+    {
+      "case": "changed observation",
+      "modified_copy": true,
+      "expected": "INSUFFICIENT_EVIDENCE",
+      "observed": "INSUFFICIENT_EVIDENCE",
+      "exit_code": 2,
+      "reasons": [
+        "ARTIFACT_CHANGED"
+      ],
+      "assessment_sha256": "bc49647baad514295bbd9bdee067320df785d9e80f1831b8e73e6b3622999815"
+    },
+    {
+      "case": "repackaged copy checked against original digest",
+      "modified_copy": true,
+      "expected": "INSUFFICIENT_EVIDENCE",
+      "observed": "INSUFFICIENT_EVIDENCE",
+      "exit_code": 2,
+      "reasons": [
+        "REGISTRATION_DIGEST_MISMATCH"
+      ],
+      "assessment_sha256": "ba05a770704579897c94f3e846b2cfbe8b79ca52e22bf0cd2861d6dcac3a97ac"
+    },
+    {
+      "case": "counterexample with explicitly trusted synthetic digest",
+      "modified_copy": true,
+      "expected": "FAIL",
+      "observed": "FAIL",
+      "exit_code": 1,
+      "reasons": [
+        "OBSERVED_NON404_read"
+      ],
+      "assessment_sha256": "cf270819b25b5231f7283dc97858f34b1f2494815b9f24855fa3016539502dad"
+    },
+    {
+      "case": "missing named case with explicitly trusted synthetic digest",
+      "modified_copy": true,
+      "expected": "INSUFFICIENT_EVIDENCE",
+      "observed": "INSUFFICIENT_EVIDENCE",
+      "exit_code": 2,
+      "reasons": [
+        "MISSING_OR_DUPLICATE_TEST"
+      ],
+      "assessment_sha256": "86dc87506bc1dbe8d4adc3f9ddcd25c8b12f982a5c89c2d6df37dc60ea5f4ae4"
+    },
+    {
+      "case": "repeat unmodified",
+      "modified_copy": false,
+      "expected": "PASS",
+      "observed": "PASS",
+      "exit_code": 0,
+      "reasons": [],
+      "assessment_sha256": "711e5d9b21e90201ab6c7e481ec9b1188a2b36fe5ac1ff1a835caedcf9e4c321",
+      "matches_original_bytes": true
+    }
+  ]
+}

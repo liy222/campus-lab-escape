@@ -1,6 +1,6 @@
 # 当前状态（2026-12-16）
 
-[本轮交付和证据](evidence/project/stages/v5-comprehensive-review-20261216/README.md) · [教师评阅](docs/TEACHER-REVIEW.md) · [从零复现](REPRODUCE.md)
+[本轮交付和证据](evidence/project/stages/v5-comprehensive-review-20261216/README.md) · [源码包逐字节核对](evidence/project/stages/v5-comprehensive-review-20261216/portable.md) · [教师评阅](docs/TEACHER-REVIEW.md) · [从零复现](REPRODUCE.md)
 
 - 稳定现有玩法。保留五个校园主题和四种顺序结构，186 张运行图改用 WebP。旧版评分证据未迁移。原图可从 `932ea69` 取回。
 - 修正难度样本、版本快照、测试隔离、后台生成、故障日志和离线评价的薄弱环节。第一次大范围运行失败的两项已修复并复测。最终检查来自无历史证据的独立源码包，810 项和 496 个子测试通过，有 1 条弃用警告。两种桌面尺寸与密钥界面共 111 + 11 项观察通过。

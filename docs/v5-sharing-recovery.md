@@ -36,4 +36,4 @@
 
 [2026-11-26 具名恢复演练](../evidence/project/stages/course-review-recovery-20261126/README.md)提供执行命令、源码摘要、节点结果和恢复观测。[2026-11-25 定向检查](../evidence/project/stages/course-review-improvements-20261125/README.md)保留当时的执行范围。正式玩家库切换以真实操作记录为准。
 
-[12 月 16 日具名节点（日志第 717 行）及退出码](../evidence/project/stages/v5-comprehensive-review-20261216/automated/current/pytest.txt)与[恢复前后观察](../evidence/project/stages/v5-comprehensive-review-20261216/automated/current/sharing-results.json)对应同一轮临时库执行。在 JSON 中查找 `migration-recovery-copy` 可定位 7 项结果。
+[12 月 16 日具名节点（日志第 717 行）及退出码](../evidence/project/stages/v5-comprehensive-review-20261216/automated/portable/pytest.txt#L717)与[恢复前后观察](../evidence/project/stages/v5-comprehensive-review-20261216/automated/portable/sharing-results.json)对应同一轮临时库执行。在 JSON 中查找 `migration-recovery-copy` 可定位 7 项结果。

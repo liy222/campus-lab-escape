@@ -1,5 +1,8 @@
 # 12 月 16 日全仓复审 · 实际结果
 
+**最终提交使用[逐文件核验的源码包和复测登记](portable.md)。** 下方 `automated/current/` 为首次完整通过的版本 `ee52699a`，浏览器、工程实验和原失败证据仍对应各自运行。后续只改了评阅包导出、检查器及说明。
+
+
 [复现说明](../../../../REPRODUCE.md) · [17 项处置](../../../../docs/v5-comprehensive-review.md) · [当前判断](automated/current/assessment.json) · [课程对照](../../../../docs/review/course-check.md) · [可选的本人核对](../../human-reviews/v5-comprehensive-review-20261216/round-01/review.md)
 
 基线 [932ea69](https://github.com/liy222/campus-lab-escape/commit/932ea6971ccef6877e740a700269ca1cdfc3e099)。本轮交付的 Python 自动检查在去掉 Git 元数据和历史证据的独立源码包中进行。操作人为项目方使用的 Codex，独立复核为另一个 Codex 检查角色。外部模型调用 0，费用 0，真人样本 0。发布与同伴签署均未发生。
@@ -24,7 +27,7 @@
 | `node tests/v5/run_playtest_sheet.mjs`，0 | [匿名记录表模拟操作](automated/playtest-sheet.json)含保存 2 条、自动识别重复、撤销、导入，0 网络和数据库写入 |
 | `python -B -m experiments.v5.compare_circuit_witness` 与 `python -B -m experiments.v5.compare_sharing_rank_storage`，各 0 | [固定线路 11 对计时](automated/e1-circuit.json)、[榜单两种规模各 21 对查询](automated/e1-ranking.json)。[采用与保留理由](../../../../DECISIONS.md) |
 
-最终离线运行登记的 SHA-256 为 `cc9054812149f5c96f813bcd759c153bd4c8b835297666576eaf4982e5f2c1a5`。来源为候选文件树 `65354457d9ffb408aefcdf68865e083c0d163864` 导出的独立源码，提交后仍可按登记的输入逐项核对。Git 树标识只描述当时的工作快照。复核用同一提交的文件和上方登记，不要求拉取中间树。只读核对不刷新历史评价。
+`ee52699a` 离线运行登记的 SHA-256 为 `cc9054812149f5c96f813bcd759c153bd4c8b835297666576eaf4982e5f2c1a5`。来源为候选文件树 `65354457d9ffb408aefcdf68865e083c0d163864` 导出的独立源码，提交后仍可按登记的输入逐项核对。Git 树标识只描述当时的工作快照。复核用同一提交的文件和上方登记，不要求拉取中间树。只读核对不刷新历史评价。
 
 ## 首次失败、反例及修复
 
