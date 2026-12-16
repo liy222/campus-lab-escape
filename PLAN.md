@@ -1,31 +1,25 @@
-# 当前计划（2026-12-16）
+# V5 交付计划
 
 ## 已接受的范围
 
-主规格为[正式构建计划](docs/v5-build-plan.md)，共享与排行榜按[扩展计划](docs/v5-sharing-leaderboard-plan.md)实施。范围为同一本地服务内的桌面玩法；继续复用后端、规则、API、AI、账号、存档与五类主题素材。当前没有新增谜题、公网、手机或社交功能的实施授权。
+交付一款可在本机桌面浏览器游玩的校园密室逃脱游戏。玩家可以继续经典关卡，也可以按五种校园主题、房数和难度生成新关卡，保存并恢复进度。作者可把已保存的关卡发布给同一服务的其他账号，每人独立游玩并按单关最佳用时排名。
 
-## 本轮交付
+沿用已有四类谜题、四种顺序结构、主题美术、规则后端与存档格式。程序决定可解性、进度和成绩，AI 只在允许范围内提供内容与帮助。保持旧数据可读、账户隔离和桌面操作。新增玩法、跨设备共享和公开部署不在交付范围内。
 
-[全仓复审任务 CR-01 至 CR-05](docs/v5-comprehensive-review.md)依次覆盖规则和素材、校准、服务、桌面交付与证据复核。优先保证可运行、可核对和旧档兼容。变更玩法、真实模型调用和发布需另行讨论。本次要求交付[试玩表](docs/review/playtest.html)和[结对复现入口](REPRODUCE.md)，人员是否实际参加单独记录。[本阶段证据与验收状态](evidence/project/stages/v5-comprehensive-review-20261216/README.md)
+## 任务与验收
 
-## 实施进度
+依照[现有需求与任务卡](docs/v5-build-plan.md)、[共享规则](docs/v5-sharing-leaderboard-plan.md)和[复审验收矩阵](docs/v5-comprehensive-review.md)组织工作。后续修改从受影响的任务开始，具体结果见[当前状态](STATUS.md)。
 
-| 阶段 | 实际状态 | 核查入口 |
+| 工作项 | 依赖与负责范围 | 达到什么条件可以交付 |
 |---|---|---|
-| V5生成与既有系统复用 | 已实现；可靠性阶段六个获批真实样本全部准入并领域回放至EXIT，本人定性确认改善 | [阶段结果](evidence/project/stages/v5-generation-reliability/reviews/delivery.md) |
-| 桌面UI、通行语义及五主题素材 | 已实现并按阶段定向检查；五主题整体本人验收未明确 | [交付矩阵](docs/V5-DELIVERY.md)、[图集](美术图集.html) |
-| 账号隔离与Key流程 | 已有必要专项和有限本人反馈，不构成整站安全认证 | [账号](evidence/project/human-reviews/v5-login-usernames/round-01/review.md)、[Key](evidence/project/human-reviews/v5-key-safety/round-01/review.md) |
-| Evaluation与Observability | 观测、固定证据入口、工程实验已补齐；11月2日来源固定的C1–C3真实评价已完成 | [评价标准](docs/v5-evaluation.md)、[实际评价](evidence/project/stages/v5-conservative-recovery/reviews/execution.md) |
-| 本人接管 | 本人确认停启/读档/经典入口操作及职责解释成功；无本人截图 | [原话](evidence/project/human-reviews/v5-current-evaluation/round-01/review.md) |
-| 共享与排行榜 | 核心实现和必要联合验证完成；本人已确认所反馈主要流程 | [交付](evidence/project/stages/v5-sharing-leaderboard/reviews/delivery.md)、[本人记录](evidence/project/human-reviews/v5-sharing-leaderboard/round-01/review.md) |
-| 11 月仓库整理 | 将81个开发提交快进合并至main；精简当前入口，原文归档，保留所有课程证据 | [维护记录](evidence/project/stages/maintenance-repository-consolidation-20261111/README.md) |
+| CR-01 规则和内容 | 领域规则、生成合同、旧定义夹具 | 四种顺序能回放，线路优化的结果一致，生成失败时不给出非法关卡 |
+| CR-02 难度校准 | 依赖规则及固定输入，涉及统计、导入、存储与展示 | 区分合格和排除样本，缺数据时保留规则难度，已开始的挑战不被重算 |
+| CR-03 服务与共享 | 复用账户、存档和事务，接入轮次与难度快照 | 账户互相隔离，同轮计时不回退，跨轮转练习，重放不重复计分，备份可在独立副本验证 |
+| CR-04 桌面交付 | 依赖规则与接口，涉及前端、素材及启动器 | 两种桌面尺寸均可操作，五种主题能定位素材，登录与密钥使用符合当前界面和接口 |
+| CR-05 复现与评价 | 依赖稳定代码、输入和可定位的原始结果 | 按[复现说明](REPRODUCE.md)离线核对正反例，能区分评价范围、历史结果、证据不足与失败 |
 
-## 剩余边界
+## 本人和同伴的可选检查
 
-1. 五主题整体美术/玩法体验、真人难度与时长尚未全部明确接受；真实伙伴与一般叙事质量仅有历史有限样本。未获得新范围前不自行增加功能或付费采样。
-2. 共享阶段本人确认仅覆盖实际反馈；个人更快最佳刷新、实际辅助次数等未据此记为本人已核验，自动结果按原范围保留。
-3. 课程材料已经版本化，可按[评阅索引](docs/TEACHER-REVIEW.md)提交；老师/真实同伴评分、整版发布接受、tag及部署均未发生。
+提供[匿名试玩表](docs/review/playtest.html)和[结对记录模板](docs/review/peer-record.md)。有实际记录后按[难度协议](docs/v5-difficulty-calibration-protocol.md)或[单项复现](docs/TEACHER-REVIEW.md#单项复现)核对。是否参加由本人和同伴决定，入口可用不能推导出已参加或认可。
 
-阶段内部持续实现，稳定后集中做必要验证和一次独立复核；失败只补查受影响范围。同一阶段集中使用liy222身份提交推送。每个功能大阶段交付效果入口、简短步骤与已知问题，请本人检查，不能把“继续”当作接受。仅文档/Git整理不重跑产品套件。
-
-精简前的所有计划正文保存在[原文归档](docs/history/repository-notes-20261111/PLAN.original.md)，其历史待办按当时时点理解；[决策记录](DECISIONS.md)和原阶段证据保持原位置。
+变更范围前先明确影响的规则、旧数据兼容性和对应验收项。工程取舍见[决策](DECISIONS.md)，维护方式见[协作规范](AGENTS.md)，历次计划见[文档导航](docs/DOCUMENT-MAP.md)。

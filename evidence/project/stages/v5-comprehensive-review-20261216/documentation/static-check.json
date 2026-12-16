@@ -1,0 +1,161 @@
+{
+  "command": "python -B scripts/audit_repository.py --revision 39d4bf2fcc3360fbb1d688ce49a809b86f66b34a",
+  "exit_code": 0,
+  "before_adding_this_result": true,
+  "scan": {
+    "tree": "39d4bf2fcc3360fbb1d688ce49a809b86f66b34a",
+    "blob_manifest_sha256": "2cb12806c4df05d0b07173970bb1d7efebd359cfc47c807dda05b745dbff70c9",
+    "files": 15297,
+    "bytes": 716697446,
+    "identical_copy_bytes": 128261710,
+    "groups": {
+      "(root)": {
+        "files": 11,
+        "bytes": 29953
+      },
+      "backend": {
+        "files": 51,
+        "bytes": 596357
+      },
+      "contracts": {
+        "files": 23,
+        "bytes": 1185310
+      },
+      "docs": {
+        "files": 58,
+        "bytes": 1170521
+      },
+      "evaluation": {
+        "files": 234,
+        "bytes": 9925931
+      },
+      "evidence": {
+        "files": 11270,
+        "bytes": 617990298
+      },
+      "experiments": {
+        "files": 2606,
+        "bytes": 34283427
+      },
+      "frontend": {
+        "files": 356,
+        "bytes": 45385033
+      },
+      "output": {
+        "files": 226,
+        "bytes": 1311334
+      },
+      "release": {
+        "files": 166,
+        "bytes": 1609979
+      },
+      "review": {
+        "files": 96,
+        "bytes": 502418
+      },
+      "scripts": {
+        "files": 19,
+        "bytes": 184334
+      },
+      "tests": {
+        "files": 180,
+        "bytes": 2517815
+      },
+      "tools": {
+        "files": 1,
+        "bytes": 4736
+      }
+    },
+    "checked": {
+      "text_blobs": 13740,
+      "other_doc_links": 331,
+      "current_doc_links": 560,
+      "python": 752,
+      "json": 11608,
+      "archived_doc_links": 606,
+      "binary_blobs": 1557,
+      "jsonl": 290,
+      "asset_references": 367,
+      "current_fragments": 22
+    },
+    "historical_v5_registration": {
+      "sources": 71,
+      "changed_or_missing": 35,
+      "scope": "2026-11-02 only"
+    },
+    "observations": {
+      "archived_missing": {
+        "count": 239,
+        "examples": [
+          [
+            "docs/history/repository-notes-20261111/PLAN.original.md",
+            "docs/history/repository-notes-20261111/docs/v5-sharing-leaderboard-plan.md"
+          ],
+          [
+            "docs/history/repository-notes-20261111/PLAN.original.md",
+            "docs/history/repository-notes-20261111/evidence/project/human-reviews/v5-sharing-leaderboard/round-01/review.md"
+          ],
+          [
+            "docs/history/repository-notes-20261111/PLAN.original.md",
+            "docs/history/repository-notes-20261111/evidence/project/stages/v5-sharing-leaderboard/reviews/delivery.md"
+          ],
+          [
+            "docs/history/repository-notes-20261111/PLAN.original.md",
+            "docs/history/repository-notes-20261111/evidence/project/stages/v5-sharing-leaderboard/stage.json"
+          ],
+          [
+            "docs/history/repository-notes-20261111/PLAN.original.md",
+            "docs/history/repository-notes-20261111/evidence/project/stages/v5-conservative-recovery/reviews/execution.md"
+          ],
+          [
+            "docs/history/repository-notes-20261111/PLAN.original.md",
+            "docs/history/repository-notes-20261111/docs/v5-conservative-recovery-plan.md"
+          ],
+          [
+            "docs/history/repository-notes-20261111/PLAN.original.md",
+            "docs/history/repository-notes-20261111/evidence/project/stages/v5-conservative-recovery/stage.json"
+          ],
+          [
+            "docs/history/repository-notes-20261111/PLAN.original.md",
+            "docs/history/repository-notes-20261111/evidence/project/stages/v5-current-evaluation/reviews/delivery.md"
+          ],
+          [
+            "docs/history/repository-notes-20261111/PLAN.original.md",
+            "docs/history/repository-notes-20261111/evidence/project/human-reviews/v5-current-evaluation/round-01/review.md"
+          ],
+          [
+            "docs/history/repository-notes-20261111/PLAN.original.md",
+            "docs/history/repository-notes-20261111/docs/V5-TAKEOVER-CHECK.md"
+          ],
+          [
+            "docs/history/repository-notes-20261111/PLAN.original.md",
+            "docs/history/repository-notes-20261111/docs/v5-completion-plan-20261102.md"
+          ],
+          [
+            "docs/history/repository-notes-20261111/PLAN.original.md",
+            "docs/history/repository-notes-20261111/evidence/project/stages/v5-current-evaluation/stage.json"
+          ]
+        ]
+      },
+      "archived_parse": {
+        "count": 3,
+        "examples": [
+          "evidence/qa/T26-evaluation-20261002T130450797665Z/boundaries/reader-root/big.json",
+          "evidence/qa/T26-evaluation-20261002T164628071232Z/boundaries/reader-root/big.json",
+          "evidence/qa/T26-evaluation-20261002T165331450690Z/boundaries/reader-root/big.json"
+        ]
+      }
+    },
+    "scope": "All tracked regular files. Static checks do not prove execution or exhaustive security."
+  },
+  "additional_checks": {
+    "selected_documents": 25,
+    "local_target_references": 429,
+    "github_targets_checked_against_local_git": 22,
+    "link_anchors_within_selection": 20,
+    "incoming_live_guide_anchors": 15,
+    "unresolved_targets": 0,
+    "archived_paths_matched_by_git_object": 239,
+    "note": "Local Git and relative targets checked. External services not queried. Earlier paths still require the cited archive map."
+  }
+}

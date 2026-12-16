@@ -31,3 +31,6 @@ evaluation/schemas/*.json -text
 evaluation/v5/*.json -text
 evaluation/v5/fixtures/*.json -text
 tests/v5/fixtures/peer_challenge_20261204/cases.json -text
+
+# Verbatim historical documents, including mixed Windows line endings.
+docs/history/document-roles-20261216/**/*.original.txt -text -whitespace
