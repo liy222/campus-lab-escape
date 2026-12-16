@@ -3,7 +3,7 @@
   "title": "全仓复审、离线评价与交付复现",
   "date": "2026-12-16",
   "baseline": "932ea6971ccef6877e740a700269ca1cdfc3e099",
-  "status": "offline_checks_passed_human_review_optional_pending",
+  "status": "offline_checks_passed_owner_playtest_completed",
   "specification": "../../../../docs/v5-comprehensive-review.md",
   "delivery": "README.md",
   "previous_registry": "automated/current/run.json",
@@ -12,6 +12,12 @@
   "assessment": "automated/portable/assessment.json",
   "first_assessment": "automated/first-run/assessment.json",
   "review": "../../human-reviews/v5-comprehensive-review-20261216/round-01/review.md",
+  "owner_playtest": {
+    "revision": "738c0032377fe17e9464d8c59aa88ba6e4710245",
+    "input": "../../human-reviews/v5-comprehensive-review-20261216/round-01/playtest.json",
+    "events": "../../human-reviews/v5-comprehensive-review-20261216/round-01/attempt.tsv",
+    "offline_cohorts": { "author": 1, "repeat": 1, "eligible_first_attempts": 0 }
+  },
   "formal_verification": {
     "python": "tests/api + tests/v5",
     "passed": 810,

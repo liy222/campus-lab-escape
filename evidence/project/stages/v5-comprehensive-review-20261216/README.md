@@ -3,9 +3,21 @@
 **最终提交使用[逐文件核验的源码包和复测登记](portable.md)。** 下方 `automated/current/` 为首次完整通过的版本 `ee52699a`，浏览器、工程实验和原失败证据仍对应各自运行。后续只改了评阅包导出、检查器及说明。
 
 
-[复现说明](../../../../REPRODUCE.md) · [17 项处置](../../../../docs/v5-comprehensive-review.md) · [当前判断](automated/current/assessment.json) · [课程对照](../../../../docs/review/course-check.md) · [可选的本人核对](../../human-reviews/v5-comprehensive-review-20261216/round-01/review.md)
+[复现说明](../../../../REPRODUCE.md) · [17 项处置](../../../../docs/v5-comprehensive-review.md) · [当前判断](automated/portable/assessment.json) · [课程对照](../../../../docs/review/course-check.md) · [本人试玩与历史记录](../../human-reviews/v5-comprehensive-review-20261216/round-01/review.md)
 
-基线 [932ea69](https://github.com/liy222/campus-lab-escape/commit/932ea6971ccef6877e740a700269ca1cdfc3e099)。本轮交付的 Python 自动检查在去掉 Git 元数据和历史证据的独立源码包中进行。操作人为项目方使用的 Codex，独立复核为另一个 Codex 检查角色。外部模型调用 0，费用 0，真人样本 0。发布与同伴签署均未发生。
+基线 [932ea69](https://github.com/liy222/campus-lab-escape/commit/932ea6971ccef6877e740a700269ca1cdfc3e099)。本轮交付的 Python 自动检查在去掉 Git 元数据和历史证据的独立源码包中进行。操作人为项目方使用的 Codex，独立复核为另一个 Codex 检查角色。该批自动检查未使用真人样本或外部模型，费用 0。发布与同伴签署均未发生。
+
+## 轻量检出与本人试玩
+
+在 `738c003` 上[实测轻量检出](automated/light-checkout.txt)并核对便携包和 8 项已有结论。随后用 `python -m scripts.run_v5 --dev --database <独立副本>` 启动，开发者本人通过 Edge 试玩。标签页自动截图和副本服务均已停止，两个进程退出码均为 0。原库及附属文件的大小、修改时间和 SHA-256 前后一致。没有付费调用。
+
+在仓库根目录可用以下命令核对[同关两次真实成绩](../../human-reviews/v5-comprehensive-review-20261216/round-01/playtest.json)的分组。轻量检出先按[说明](../../../../README.md#轻量获取)补充真人材料。输出文件须使用未占用的新路径。
+
+```powershell
+python -B scripts/import_human_playtest.py --input evidence/project/human-reviews/v5-comprehensive-review-20261216/round-01/playtest.json --output output/playtest-local/check-replay-cohorts.json
+```
+
+本次导入检查退出 0，未写数据库。结果为 `total_input_records=2`，`levels[0].cohorts.author.records=1`，`levels[0].cohorts.repeat.records=1`，`levels[0].sample_size=0`，`levels_calibrated=0`。这两次使用同一玩家代号。未附外部签署清单，导入状态保留为 `imported_unverified`。外部攻略使用情况未采集，不从默认字段推断。原离线评价和得分未变。
 
 ## 先核查两项事实
 
@@ -34,7 +46,7 @@
 1. 首轮 804 通过、2 失败。缓存启用后，检查器仍强制每次重新提取特征。改为核对事务提交后的实际校准行为。内部 500 日志也缺少能定位处理入口的路由信息，现保留路由模板、异常类别与调用位置，不记原始请求数据。另修复经典测试会在临时源码包目录生成预算库的问题。复查后包内无 SQLite 文件。[定向复查](automated/repair-checks.json)和完整复测分别记录，不能相加。
 2. [独立反例](automated/independent-regressions.json)发现自制合成功能日志可在未提供独立摘要时被接受，另有仅一人通关的简单组能抬高另一档置信度。修复后前者证据不足，后者不提供时间基准，普通档由高降至中。[样本观察](automated/current/batch-calibration.json)和[跨批去重](automated/current/batch-repeats.json)均为合成数据。
 3. 第一次重测排行榜时实验夹具缺少 `metadata_json`，以 `KeyError` 中止。两边使用相同元数据后才开始有效对照。首次测试和修复后的计时不混用。
-4. 运行目录中的截图按自动来源选存 [经典场景](automated/desktop/classic-1280.png)、[生成场景](automated/desktop/generated-1280.png)、[排行榜](automated/desktop/leaderboard-1920.png)、[密钥清空](automated/desktop/after-success-key-cleared.png)。日志中的其他截图名为本地执行时的输出名。本人截图与本阶段实测意见尚未收到。
+4. 运行目录中的截图按自动来源选存 [经典场景](automated/desktop/classic-1280.png)、[生成场景](automated/desktop/generated-1280.png)、[排行榜](automated/desktop/leaderboard-1920.png)、[密钥清空](automated/desktop/after-success-key-cleared.png)。日志中的其他截图名为本地执行时的输出名。后续本人实玩时的自动截屏另存于[真人记录](../../human-reviews/v5-comprehensive-review-20261216/round-01/review.md)。
 
 ## 文件覆盖与历史路径
 

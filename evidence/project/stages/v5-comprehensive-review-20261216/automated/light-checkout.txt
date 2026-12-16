@@ -1,0 +1,20 @@
+轻量检出实测 · 2026-12-16T19:07:52+08:00
+Git 738c0032377fe17e9464d8c59aa88ba6e4710245
+
+首次使用 --sparse 在拉取工作区文件时连接超时，退出 128。该目录内补取未完成，退出 128。下列结果来自另一个全新目录。
+
+git clone --filter=blob:none --depth 1 --branch main --no-checkout https://github.com/liy222/campus-lab-escape.git <新目录>  [0]
+git sparse-checkout set --cone backend contracts docs/review evaluation/schemas evaluation/v5 evaluation/trusted experiments/v5 frontend scripts tests/api tests/v5 evidence/project/stages/v5-comprehensive-review-20261216  [0]
+git checkout main  [0]
+git status --porcelain  [0]  clean
+git count-objects -vH  [0]  size-pack: 46.87 MiB
+git ls-tree -rlz HEAD 原始内容合计  15298 个文件，716,703,436 B (683.50 MiB)
+git ls-files -t 检出集合与实际文件集合一致  783 个文件，原始内容 54,019,499 B (51.52 MiB)，本地占用按文件长度 54,082,224 B (51.58 MiB)
+
+便携包提交  35bbd8c055719dc25f13edb99dc8cd5cdfd0e2a2
+ZIP SHA-256  ecd4a919d5fdd178ca7cc290e1308f13b5cbea16c76f10ba51367373f5e9f4a9
+对照 ZIP 成员和检出路径，缺失 0。逐个按 Git blob 计算 ZIP 内文件的对象 ID，与检出提交对照，578/578 一致。
+
+python -B -m evaluation.current evidence/project/stages/v5-comprehensive-review-20261216/automated/portable --expected-sha256 4a9f86b4fdda9512430900c8b4e9fc8895fec1264c0bbaa7c97bc2def58627bd  [0]
+DQ-01=PASS  DQ-02=PASS  K1-K6=PASS  RECOVERY=PASS  SHARE=PASS  V5-C1=PASS  V5-C2=PASS  V5-C3=PASS
+与原 assessment.json 解析内容一致。以上仅复核既有证据，未重跑产品测试。

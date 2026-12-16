@@ -4,19 +4,30 @@
 
 项目由本人开发，AI 协助实现与验证。目标为本机运行的 V5 桌面游戏。[当前状态](../STATUS.md)区分技术结果和实际反馈，[文档导航](DOCUMENT-MAP.md)说明如何核对旧版原文。
 
+| 评阅目的 | 推荐入口 | 可直接核对的材料 |
+|---|---|---|
+| 运行游戏、复核下方 8 项结果 | [轻量 Git 检出](../README.md#轻量获取) | 源码、运行素材、测试及 12 月 16 日离线证据。检出后可直接运行下方核验命令 |
+| 离线重新采集 | [便携源码包复现方法](../REPRODUCE.md) | 解压后按包内说明执行，结果写入新目录。包中不含已有运行结果 |
+| 核对本人实际试玩 | [真人记录与时间线](../evidence/project/human-reviews/v5-comprehensive-review-20261216/round-01/review.md) | 14 张历史原图、10 张本次自动截取的游戏画面和[同关两次通关数据](../evidence/project/human-reviews/v5-comprehensive-review-20261216/round-01/playtest.json)。轻量检出可运行 `git sparse-checkout add evidence/project/human-reviews` |
+| 查历史原件及变更过程 | [完整仓库](https://github.com/liy222/campus-lab-escape) | 在相同提交查看原始材料，或按轻量获取说明补齐本地文件和历史 |
+
+在 [738c003](https://github.com/liy222/campus-lab-escape/commit/738c0032377fe17e9464d8c59aa88ba6e4710245) 实测，轻量检出 783 个文件，按 Git 原始内容合计约 51.52 MiB，覆盖便携包全部 578 个文件。[检出记录](../evidence/project/stages/v5-comprehensive-review-20261216/automated/light-checkout.txt)包含首次连接失败、后续命令与核对结果。体积不含 Git 元数据、依赖或本地数据，实际传输量随 Git 服务与缓存变化。
+
 1. [问题、边界与 17 项处置](v5-comprehensive-review.md)说明要验证哪些承诺，其中哪些保留为限制。
 2. [当前架构与数据边界](ARCHITECTURE-CURRENT.md)可追到 Web 入口、规则、临时密钥、计时和存档。
 3. [一次离线复现](../REPRODUCE.md)提供正例、反例和空白结对记录。无需真实账号或模型调用。
 4. [实测与第一次失败](../evidence/project/stages/v5-comprehensive-review-20261216/README.md)包含同条件对照、命令、退出码、截图和回归。先看完整结果，再读单个通过项。
 5. [课程要求与评阅结论](review/course-check.md)逐条注明可判定范围、尚需谁提供证据，以及怎样核对评价器本身。
 
-[最终导出与复核记录](../evidence/project/stages/v5-comprehensive-review-20261216/portable.md)对应 578 个文件全部与 Git 原件一致的源码包。本次完整离线运行使用 466 个输入。810 项 Python 测试通过，另有 496 个子测试通过及 1 条依赖弃用警告。8 项有限主张通过。需要复核这次运行时，在同一版本的完整检出根目录执行以下命令。便携包不含历史记录，按复现说明重新采集即可。
+[最终导出与复核记录](../evidence/project/stages/v5-comprehensive-review-20261216/portable.md)对应 578 个文件全部与 Git 原件一致的源码包。原离线运行使用 466 个输入。810 项 Python 测试通过，另有 496 个子测试通过及 1 条依赖弃用警告。8 项有限主张通过。需要复核这次运行时，在对应版本的完整或轻量检出根目录执行以下命令。便携包不含历史记录，按复现说明重新采集即可。
 
 ```powershell
 python -B -m evaluation.current evidence/project/stages/v5-comprehensive-review-20261216/automated/portable --expected-sha256 4a9f86b4fdda9512430900c8b4e9fc8895fec1264c0bbaa7c97bc2def58627bd
 ```
 
-请从已核实的 Git 提交读取上方摘要。它只用于核对文件与来源的一致性，无法证明执行人身份。完整日志中的第 265 行对应 DQ-02，第 717 行对应迁移与恢复副本。使用模拟伙伴、合成玩家和临时数据库。本阶段未收集真人样本、未取得外组结论或发布认可。
+请从已核实的 Git 提交读取上方摘要。它只用于核对文件与来源的一致性，无法证明执行人身份。完整日志中的第 265 行对应 DQ-02，第 717 行对应迁移与恢复副本。该次自动运行使用模拟伙伴、合成玩家和临时数据库。
+
+本人另在 Edge 实际通关，正式用时 **3:52.903**，主观难度 **2/5**。11 月 5 日同关作者成绩为 **9:53.383**。两条记录都用于检查可玩性与计时，按[难度协议](v5-difficulty-calibration-protocol.md)分别归为复玩和作者。该关尚无可用于独立首玩校准的本人样本。外组结论和正式发布仍待确认。
 
 ## 快速复现
 

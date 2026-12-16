@@ -2,7 +2,7 @@
 
 一款在本机浏览器运行的校园密室逃脱游戏。玩家通过观察场景、收集线索和解开机关离开房间。项目使用 React、TypeScript、Phaser、FastAPI 和 SQLite。
 
-[本地运行](#本地运行) · [离线复现](REPRODUCE.md) · [教师评阅](docs/TEACHER-REVIEW.md) · [当前状态](STATUS.md) · [文档导航](docs/DOCUMENT-MAP.md)
+[轻量获取](#轻量获取) · [本地运行](#本地运行) · [离线复现](REPRODUCE.md) · [教师评阅](docs/TEACHER-REVIEW.md) · [当前状态](STATUS.md) · [文档导航](docs/DOCUMENT-MAP.md)
 
 ## 当前功能与状态
 
@@ -13,6 +13,26 @@
 - **难度**　优先显示规则预测。有足够合格样本时可显示校准结果，挑战保留开局难度快照。[难度口径](docs/v5-difficulty-calibration-protocol.md)
 
 项目面向本机桌面，检查尺寸为 1280×720 和 1920×1080。无须启动服务即可看[美术图集](美术图集.html)。要核对完成情况和未验证范围，请看[状态摘要](STATUS.md)。
+
+## 轻量获取
+
+只想体验游戏或复核最近一次离线结果时，在一个新目录的上级打开 PowerShell，使用以下命令。已有完整仓库的开发者无需切换自己的工作区。
+
+```powershell
+git clone --filter=blob:none --depth 1 --branch main --no-checkout https://github.com/liy222/campus-lab-escape.git campus-lab-light
+if ($LASTEXITCODE -ne 0) { throw "请检查 GitHub 连接和仓库访问权限" }
+Set-Location -LiteralPath campus-lab-light
+git sparse-checkout set --cone backend contracts docs/review evaluation/schemas evaluation/v5 evaluation/trusted experiments/v5 frontend scripts tests/api tests/v5 evidence/project/stages/v5-comprehensive-review-20261216
+if ($LASTEXITCODE -ne 0) { throw "请检查 Git 是否支持稀疏检出" }
+git checkout main
+```
+
+这份检出含 V5 源码、运行素材、测试和本轮离线证据。按下方说明运行，或从[教师评阅索引](docs/TEACHER-REVIEW.md)核对已有结果。按需补充以下材料时通常需要联网。
+
+- 查看[本人试玩记录、原话和截图](evidence/project/human-reviews/v5-comprehensive-review-20261216/round-01/review.md)，在新目录运行 `git sparse-checkout add evidence/project/human-reviews`。
+- 需要当前版本的全部文件时运行 `git sparse-checkout disable`。需要更早提交时再运行 `git fetch --unshallow origin`。
+
+也可以直接使用作者按[便携包导出说明](REPRODUCE.md)提供的源码 ZIP，无需 Git。解压后先打开 `REPRODUCE.md`。
 
 ## 本地运行
 

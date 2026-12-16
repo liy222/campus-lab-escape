@@ -55,7 +55,7 @@
 |---|---|---|
 | DEF-01 | 解释清楚 [Host 决定结构](../backend/app/domain/structure_variants.py)，AI 决定主题内故事、物件名和谜面参数，程序生成操作说明 | 四种顺序结构仍有限。扩大玩法暂缓，不能宣称任意拓扑 |
 | DEF-02 | 186 张运行 PNG 转为高质量 WebP，按文件核对尺寸、透明通道与实体摘要。原始版本见 [932ea69 运行资源](https://github.com/liy222/campus-lab-escape/tree/932ea6971ccef6877e740a700269ca1cdfc3e099/frontend/public) | 老提交不会随之缩小。另供不含历史归档的运行包 |
-| DEF-03 | [结构预测](../backend/app/domain/difficulty_calibration.py)只用规则动作与房间规模等特征，去掉标签和谜题数直推。提供[离线试玩表](review/playtest.html) | 同一生成器内的结构验证仍有关联性。真人样本为零，不能推断人群难度 |
+| DEF-03 | [结构预测](../backend/app/domain/difficulty_calibration.py)只用规则动作与房间规模等特征，去掉标签和谜题数直推。提供[离线试玩表](review/playtest.html)和[本人实际试玩数据](../evidence/project/human-reviews/v5-comprehensive-review-20261216/round-01/review.md) | 同一生成器内的结构验证仍有关联性。作者与复玩记录用于体验检查，独立首玩样本不足，不能推断人群难度 |
 | DEF-04 | 新执行入口生成当前登记，读回检查来源、测试节点与观察值。旧版 71 文件清单按原时点保留 | 旧付费判读不适用于当前源码。新检查器只处理有限离线主张 |
 | DEF-05 | [基础存储](../backend/app/storage/core.py)与旧规则分开。V5 启动不加载早期规则链，进入经典会话时才用兼容层 | 多代规则继续服务原存档。仍需维护兼容入口 |
 | DEF-06 | [生成工作线程](../backend/app/api/generation_worker.py)配合事务，账户最多 1 个，全局 2 个。请求重放不再次派发。关停后晚到结果不能覆盖终态 | 适用于本机单进程。持久化任务状态，不落盘凭据，不在重启后自动外发。不承诺多机任务恢复 |

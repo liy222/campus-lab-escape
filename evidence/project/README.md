@@ -8,7 +8,7 @@
 
 ## 当前阶段 · 12 月 16 日全仓复审与离线评价
 
-[测试、实验、反例、截图及历史路径对照](stages/v5-comprehensive-review-20261216/README.md) · [本人核对入口](human-reviews/v5-comprehensive-review-20261216/round-01/review.md) · [课程对照](../../docs/review/course-check.md)。本人和对抗组可按需参与，当前未据此认定完成。
+[测试、实验、反例、截图及历史路径对照](stages/v5-comprehensive-review-20261216/README.md) · [本人试玩与历史原图](human-reviews/v5-comprehensive-review-20261216/round-01/review.md) · [课程对照](../../docs/review/course-check.md)。本人在 Edge 完成计时挑战，难度自评 2/5。[同关两条记录](human-reviews/v5-comprehensive-review-20261216/round-01/playtest.json)分别来自作者和复玩。外组复现及整版认可尚未确认。
 
 ## 前阶段 · 共享与通关排行榜
 
