@@ -1,5 +1,7 @@
 # GenerationContent 2.0.0（模型内部合同）
 
+2026-12-16确定性守卫整合：当前 `NARRATIVE_GUARD_REVISION='2'`，生成准入与语义校准共用 `backend/app/domain/narrative_policy.py` 的 `unsupported_narrative_operations(text, material_names=())`。操作表返回 `return_item`、`drop_item`、`combine_items`，覆盖有限的归还、丢弃/销毁、合成/组装道具指令；动态目标仍仅按实际物品/线索名称作字面匹配。引语是否作废根据引号范围与明确取消语处理，不再绑定“旧标语/往年”特定句型；否定取消与后续新指令仍独立检查。修订1的原例子保留为回归子集。此处仍是有限词汇政策，不能证明任意中文语义正确；模型回复Schema、Host权威、原始文本、完整旧定义和存档不改。
+
 2026-10-30生成指导补充：请求manifest的每个puzzle新增name_requirements，由原后缀/门禁词表导出allowed_suffixes、must_end_with、require_access_word、allowed_access_words和合法examples；提示明确合法后缀必须位于名称末尾。接受/拒绝集合保持；非法名字仍为GENERATION_PUZZLE_NAME_INVALID，内部safe reason细分name_suffix/name_access/name_container，不记录名字或模型正文。narrative仅保留叙事guard阶段，旧合并日志不追补细因。只改请求指导，不改模型回复Schema或2.0.0版本，不代表已提高真实成功率。
 
 2026-10-29通行语义补充（新生成入口）：`puzzle_purpose.py`按真实前置祖先，找出覆盖本房其余任务的唯一末题，标为`passage_control`；manifest的各puzzle增加Host确定的`effect`，包含用途、实际`carrier`、真实可释放的本房资料/物品槽位，门禁另含目的房间槽位或EXIT。其余题为`puzzle_control`，当前不新增柜体、钥匙获取步骤或机制。Host基础说明补充真实通行效果，不显示答案、参数或未发现的资料ID。

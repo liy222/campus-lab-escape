@@ -5,7 +5,6 @@ import {
   readSession,
   storeSession,
   type ActionArguments,
-  type CircuitPuzzle,
   type Receipt,
   type SaveSlot,
   type Session,
@@ -13,6 +12,9 @@ import {
   type VisibleState
 } from './api';
 import Assistant from './Assistant';
+import Icon from './components/GameIcon';
+import CircuitBoard from './components/ClassicCircuitBoard';
+import { durationLabel, saveTimeLabel, saveRoomLabel } from './game/presentationLogic';
 import RoomLoader from './components/RoomLoader';
 import Entry from './components/Entry';
 import { useGamePresentation } from './game/preferences';
@@ -46,170 +48,6 @@ const hotspotPosition: Record<string, string> = {
   r3_panel: 'r3-panel',
   exit_door: 'r3-exit'
 };
-function Icon({
-  kind
-}: {
-  kind: string;
-}) {
-  const paths: Record<string, React.ReactNode> = {
-    clue: <>
-      <path d="M5 3h10l4 4v14H5V3ZM14 3v5h5M8 12h8M8 16h6" />
-    </>,
-    container: <>
-      <rect
-        x="4"
-        y="3"
-        width="16"
-        height="18"
-        rx="2"
-      />
-      <path
-        d="M4 12h16M12 3v18M9 8v1M15 8v1M9 16v1M15 16v1"
-      />
-    </>,
-    door: <path d="M5 21V3h14v18M3 21h18M9 6h7v15M13 13h.01" />,
-    device: <>
-      <rect
-        x="3"
-        y="4"
-        width="18"
-        height="13"
-        rx="2"
-      />
-      <path d="M8 21h8M12 17v4M7 9h10M7 12h5" />
-    </>,
-    item: <>
-      <rect
-        x="3"
-        y="5"
-        width="18"
-        height="14"
-        rx="2"
-      />
-      <path d="M3 9h18M7 14h4M16 14h1" />
-    </>,
-    bag: <path d="M7 7V5a5 5 0 0 1 10 0v2M5 7h14l2 14H3L5 7ZM8 12h8" />,
-    spark: <path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5L12 2Z" />
-  };
-  return <svg
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.5"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    {paths[kind] || paths.clue}
-  </svg>;
-}
-function circuitPorts(shape: 'I' | 'L', rotation: number): string[] {
-  const base = shape === 'I' ? ['N', 'S'] : ['N', 'E'];
-  const clockwise = ['N', 'E', 'S', 'W'];
-  return base.map(side => clockwise[(clockwise.indexOf(side) + rotation) % 4]);
-}
-function durationLabel(totalSeconds: number): string {
-  const seconds = Math.max(0, Math.floor(totalSeconds));
-  return `${Math.floor(seconds / 3600)}:${String(Math.floor(seconds / 60) % 60).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
-}
-const saveRoomLabel: Record<string, string> = {
-  R1: '第一房间',
-  R2: '第二房间',
-  R3: '第三房间',
-  EXIT: '出口'
-};
-function saveTimeLabel(value: string): string {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString('zh-CN', {
-    hour12: false
-  });
-}
-function CircuitBoard({
-  circuit,
-  disabled,
-  onRotate
-}: {
-  circuit: CircuitPuzzle;
-  disabled: boolean;
-  onRotate: (moduleId: string) => void;
-}) {
-  const sourceId = circuit.source.module_id;
-  const sinkId = circuit.sink.module_id;
-  const sideLabel: Record<string, string> = {
-    N: '上侧',
-    E: '右侧',
-    S: '下侧',
-    W: '左侧'
-  };
-  return <div
-    className={`circuit-board ${circuit.status === 'completed' ? 'is-complete' : ''}`}
-    role="group"
-    aria-label="三乘三线路模块"
-  >
-    {Array.from({
-      length: circuit.rows * circuit.columns
-    }, (_, index) => {
-      const row = Math.floor(index / circuit.columns);
-      const column = index % circuit.columns;
-      const module = circuit.modules.find(item => item.row === row && item.column === column);
-      if (!module) return <div
-      key={`empty-${row}-${column}`}
-      className="circuit-cell circuit-cell-empty"
-      aria-hidden="true"
-    />;
-      const ports = circuitPorts(module.shape, module.rotation);
-      const portPoint: Record<string, [number, number]> = {
-        N: [50, 7],
-        E: [93, 50],
-        S: [50, 93],
-        W: [7, 50]
-      };
-      const isSource = module.module_id === sourceId;
-      const isSink = module.module_id === sinkId;
-      return <button
-      key={module.module_id}
-      type="button"
-      className={`circuit-cell ${isSource ? 'circuit-cell-source' : ''} ${isSink ? 'circuit-cell-sink' : ''}`}
-      data-module-id={module.module_id}
-      data-source={isSource || undefined}
-      data-sink={isSink || undefined}
-      disabled={disabled || circuit.status === 'completed'}
-      onClick={() => onRotate(module.module_id)}
-      aria-label={`旋转线路模块 ${module.module_id} 顺时针90度`}
-    >
-      <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
-        <circle
-          className="circuit-junction"
-          cx="50"
-          cy="50"
-          r="8"
-        />
-        {ports.map(side => {
-            const [x, y] = portPoint[side];
-            return <g key={side}>
-          <path className="circuit-wire" d={`M50 50 L${x} ${y}`} />
-          <circle
-            className="circuit-port"
-            cx={x}
-            cy={y}
-            r="5"
-          />
-        </g>;
-          })}
-      </svg>
-      <span className="circuit-module-id">{module.module_id}</span>
-      {isSource && <span
-        className={`circuit-terminal-label terminal-${circuit.source.side.toLowerCase()}`}
-      >{sideLabel[circuit.source.side]}电源</span>}
-      {isSink && <span
-        className={`circuit-terminal-label terminal-${circuit.sink.side.toLowerCase()}`}
-      >{sideLabel[circuit.sink.side]}主系统</span>}
-    </button>;
-    })}
-  </div>;
-}
 export interface AppConnection {
   api: typeof legacyApi;
   session: Session;

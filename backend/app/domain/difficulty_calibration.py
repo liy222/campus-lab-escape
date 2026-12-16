@@ -13,8 +13,9 @@ import statistics
 from typing import Any
 
 from .generated import CompiledLevel, TOOL_MODELS
+from .narrative_policy import unsupported_narrative_operations
 
-CALIBRATION_ALGORITHM_VERSION = "2.0.0"
+CALIBRATION_ALGORITHM_VERSION = "2.1.0"
 THRESHOLD_VERSION = "1.0.0"
 MIN_SAMPLE_SIZE = 10
 HIGH_CONFIDENCE_SAMPLE_SIZE = 20
@@ -54,11 +55,6 @@ PROVISIONAL_THRESHOLDS: dict[str, dict[str, Any]] = {
 }
 
 _MISLEADING_KEY_PATTERNS = ("不必带走", "无需带走", "不需要带走", "不用带走", "不必携带", "无需携带")
-_UNIMPLEMENTED_STORY_VERBS = (
-    ("归还材料", "return_item"),
-    ("放回档案袋", "return_item"),
-    ("交还道具", "return_item"),
-)
 
 
 @dataclass(frozen=True)
@@ -106,9 +102,10 @@ def protocol_spec() -> dict[str, Any]:
         "provisional_thresholds": copy.deepcopy(PROVISIONAL_THRESHOLDS),
         "freeze_rule": "Thresholds are frozen prior to holdout evaluation and may not be edited post-hoc.",
         "legacy_version_handling": (
-            "Historical 1.0.0 calibration rows remain append-only untouched; "
+            "Historical 1.0.0 and 2.0.0 rows remain append-only untouched. "
             "2.0.0 unifies cohorts/records denominators, rejects <0.15 as extreme_low_clear_rate_anomaly, "
-            "and gates high confidence on Wilson 95% CI and room_baseline."
+            "and gates high confidence on Wilson 95% CI and room_baseline. "
+            "2.1.0 uses action density and qualified same-room batch time references."
         ),
     }
 
@@ -178,7 +175,7 @@ def audit_level_semantics(
         raise TypeError("subject must be CompiledLevel or SemanticAuditSubject")
 
     operations = set(subject.unimplemented_story_operations)
-    operations.update(tool for phrase, tool in _UNIMPLEMENTED_STORY_VERBS if phrase in subject.story)
+    operations.update(unsupported_narrative_operations(subject.story, [obj.name for obj in subject.objects]))
     for operation in sorted(operations - subject.available_tools):
         findings.append({
             "code": "story_operation_unavailable",
@@ -244,29 +241,26 @@ def predict_structural_difficulty(profile: Mapping[str, Any]) -> tuple[str, floa
     min_actions = int(profile["minimal_required_actions"])
     mechanisms = int(profile["distinct_mechanisms"])
 
-    # Within-same-room-count reasoning complexity score
-    relative_puzzle_load = puzzle_count - room_count
-    score = round(
-        relative_puzzle_load * 2.0
-        + combos * 2.5
-        + depth * 2.0
-        + max(0, mechanisms - 2) * 1.0
-        + cross_room * 0.75
-        + (min_actions / max(1, room_count)) * 0.15,
-        2,
-    )
+    # A structural prior, never a human label. Fixed complexity bands do not read
+    # the generator's requested tier or its formula for choosing puzzle counts.
+    if room_count < 1 or min(combos, depth, cross_room, min_actions, mechanisms) < 0:
+        raise ValueError("INVALID_STRUCTURAL_PROFILE")
+    action_density = min_actions / room_count
+    integration = combos * 2.0 + max(0, depth - 1) * 0.5
+    variation = min(2, max(0, mechanisms - 2)) * 0.5 + min(1.0, cross_room / room_count) * 0.5
+    score = round(action_density + integration + variation, 2)
     reasons = [
-        f"room_count={room_count}",
-        f"puzzle_count={puzzle_count} (relative_load={relative_puzzle_load:+d})",
-        f"combination_puzzles={combos}",
-        f"max_dependency_depth={depth}",
-        f"cross_room_dependencies={cross_room}",
-        f"minimal_required_actions={min_actions}",
-        f"distinct_mechanisms={mechanisms}",
+        "proxy=action_density_v1",
+        f"room_count={room_count}", f"puzzle_count={puzzle_count} (descriptive only)",
+        f"combination_puzzles={combos}", f"max_dependency_depth={depth}",
+        f"cross_room_dependencies={cross_room}", f"minimal_required_actions={min_actions}",
+        f"actions_per_room={action_density:.2f}", f"distinct_mechanisms={mechanisms}",
     ]
-    if combos >= 2 and depth >= 3 and relative_puzzle_load >= 3:
+    # Many rotations alone do not establish reasoning complexity. Require both
+    # multi-clue integration and a sustained path for the high band.
+    if combos >= 2 and depth >= 3 and score >= 20:
         tier = "hard"
-    elif (combos >= 1 or depth >= 2) and relative_puzzle_load >= 2:
+    elif (combos or depth >= 2) and (score >= 16 or (action_density >= 9 and score >= 11)):
         tier = "normal"
     else:
         tier = "easy"
@@ -352,6 +346,7 @@ def extract_structural_profile(
         raise TypeError("compiled_or_dict must be CompiledLevel or Mapping")
 
     predicted_tier, score, features = predict_structural_difficulty(profile)
+    profile["proxy_version"] = "action_density_v1"
     profile["structural_predicted_difficulty"] = predicted_tier
     profile["structural_complexity_score"] = score
     profile["structural_feature_summary"] = features
@@ -505,6 +500,7 @@ def aggregate_cohorts(telemetry_payload: Mapping[str, Any]) -> dict[str, Any]:
         summary_out: dict[str, Any] = {
             "sample_size": total_first,
             "unaided_sample_size": unaided_n,
+            "unaided_first_clears": unaided.get("completed_records"),
             "unaided_first_clear_rate": (
                 round(unaided_completed / total_first, 4) if (total_first and unaided_completed is not None) else None
             ),
@@ -564,6 +560,7 @@ def aggregate_cohorts(telemetry_payload: Mapping[str, Any]) -> dict[str, Any]:
             "unaided_first_clear_summary": {
                 "sample_size": total_first,
                 "unaided_sample_size": len(unaided_items),
+                "unaided_first_clears": unaided_completed_count,
                 "unaided_first_clear_rate": round(unaided_completed_count / total_first, 4) if total_first else None,
                 "median_first_clear_seconds": unaided.get("median_first_clear_seconds"),
                 "p75_first_clear_seconds": unaided.get("p75_first_clear_seconds"),
@@ -633,6 +630,9 @@ def infer_observed_difficulty(
         return None
 
     baseline_s = (room_baseline or {}).get(baseline_tier)
+    if baseline_s is not None and (type(baseline_s) not in (int, float)
+                                   or not 0 < baseline_s < float("inf")):
+        raise ValueError("INVALID_ROOM_BASELINE")
     ratio = thresholds[tier][f"relative_median_seconds_min_vs_{baseline_tier}"]
     if baseline_s and (median_s is None or float(median_s) < baseline_s * ratio):
         return None
@@ -668,13 +668,13 @@ def calibrate_room_group(
         med = float(stats["median_first_clear_seconds"])
         hint = float(stats["any_hint_rate"])
         clear = float(stats["unaided_first_clear_rate"])
-        post_hint = float(stats.get("post_full_hint_completion_rate", 1.0))
+        post_hint = stats.get("post_full_hint_completion_rate")
         medians[tier] = med
         hint_rates[tier] = hint
         clear_rates[tier] = clear
         if sample_size < MIN_SAMPLE_SIZE:
             violations.append(f"insufficient_samples:{tier}:{sample_size}")
-        if post_hint < min_post_hint:
+        if post_hint is not None and float(post_hint) < min_post_hint:
             violations.append(f"post_full_hint_below_floor:{tier}:{post_hint:.2f}")
 
     if all(t in medians for t in DIFFICULTY_TIERS):
@@ -801,7 +801,7 @@ def calibrate_level(
     )
 
     reasons: list[str] = []
-    baseline_checked = bool(room_baseline)
+    baseline_checked = False
     if not audit["healthy"]:
         evidence_status = "content_or_hint_defect"
         calibrated_difficulty = None
@@ -869,7 +869,8 @@ def calibrate_level(
             "hard": (float(hard_low), float(hard_high)),
         }[calibrated_difficulty]
         ci_within_tier = bool(
-            ci_95 is not None and ci_95["low"] >= tier_bounds[0] and ci_95["high"] <= tier_bounds[1]
+            ci_95 is not None and ci_95["low"] >= tier_bounds[0]
+            and (ci_95["high"] <= 1.0 if calibrated_difficulty == "easy" else ci_95["high"] < tier_bounds[1])
         )
         baseline_checked = (calibrated_difficulty == "easy") or bool(
             room_baseline and room_baseline.get("easy" if calibrated_difficulty == "normal" else "normal")

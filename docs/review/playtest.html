@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>试玩记录 · 逃离校园实验室</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#102b30;color:#f8edcf;font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1120px;margin:32px auto;padding:0 28px}h1,h2,p{margin:0 0 12px}h1{font:700 36px/1.4 serif}
+header{border-bottom:1px solid #5f766f;margin-bottom:22px}header small,.count{color:#efc486;letter-spacing:.14em}
+section,form{border:1px solid #59736c;border-radius:12px;padding:22px;background:#19383a}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:20px;align-items:start}
+fieldset{margin:0 0 15px;padding:0;border:0;min-width:0}legend{font-weight:bold;color:#efc486;margin-bottom:10px}
+.fields,.checks{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}input,select,button{font:inherit}
+input:not([type=checkbox]),select{width:100%;padding:6px 10px;border:1px solid #afc3b8;background:#fdf6e5;color:#132f2c;border-radius:5px}
+input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid #e7af61;outline-offset:3px}
+input[type=checkbox]{width:17px;height:17px;vertical-align:middle;accent-color:#d9b76e}
+button{background:#f3d49c;color:#153331;font-weight:bold;padding:9px 18px;border:0;border-radius:6px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}.minor{background:#284c4c;color:#ffe6b6;border:1px solid #91aca1}
+small,aside{font-size:14px;color:#d0dfd5}aside{margin:8px 0 15px}#message{color:#ffd78a;min-height:1.6em;overflow-wrap:anywhere}
+ul{padding:0 0 0 18px;overflow-wrap:anywhere}#list{max-height:280px;overflow:auto}.wide{grid-column:span 2}
+details{border-top:1px solid #64796d;padding:12px 0}summary{cursor:pointer}section button{margin:4px 4px 4px 0}
+</style>
+<main>
+<header><small>校园实验室　/　离线采集</small><h1>试玩记录单</h1>
+<p>每次尝试记录一条，放弃也记录。用匿名编号，避免填写姓名、游戏账号、密码或密钥。</p></header>
+<div class="grid">
+<form id="entry" autocomplete="off">
+<fieldset><legend>01　试玩结果</legend><div class="fields">
+<label>参与者代号<input required name="player_id" maxlength="36" pattern="[A-Za-z0-9_-]+" placeholder="例如 P017"></label>
+<label>关卡代号<input required name="level_id" maxlength="80" pattern="[A-Za-z0-9_-]+" placeholder="例如 L02"></label>
+<label>本次结果<select name="outcome" required><option value="">请选择</option><option value="won">通关</option><option value="quit">放弃</option></select></label>
+<label>用时（秒）<input type="number" step="0.001" min="0.001" name="elapsed_seconds" placeholder="通关时必填"></label>
+<label>误操作次数<input type="number" min="0" step="1" required name="mistakes" value="0"></label>
+<label>感受难度（可选）<select name="subjective_difficulty"><option value="">未填写</option><option value="1">1 很容易</option><option value="2">2 较易</option><option value="3">3 适中</option><option value="4">4 较难</option><option value="5">5 很难</option></select></label>
+</div></fieldset>
+<fieldset><legend>02　辅助与经历</legend><div class="fields">
+<label>提示次数<input type="number" min="0" step="1" required name="hint_count" value="0"></label>
+<label>AI 伙伴回复次数<input type="number" min="0" step="1" required name="companion_count" value="0"></label>
+<label class="wide">完整提示后是否通关<select name="post_full_hint_completed"><option value="">未看完整提示或未记录</option><option value="yes">通关</option><option value="no">仍未通关</option></select></label>
+</div>
+<div class="checks"><label><input type="checkbox" name="repeat_attempt"> 已试过这关</label>
+<label><input type="checkbox" name="is_author"> 关卡作者</label>
+<label><input type="checkbox" name="used_external_walkthrough"> 看过外部攻略</label>
+<label><input type="checkbox" name="assisted"> 其他帮助</label></div></fieldset>
+<details id="organizer"><summary>03　组织者补录房数与预设难度</summary>
+<aside>先收集体验，再填此处。游戏里能看见难度时，请将记录注明为普通试玩，避免称为盲测。</aside>
+<div class="fields">
+<label>房间数<select name="room_count"><option value="">请选择</option><option>1</option><option>2</option><option>3</option></select></label>
+<label>预设难度<select name="requested_difficulty"><option value="">请选择</option><option value="easy">简单</option><option value="normal">普通</option><option value="hard">困难</option></select></label>
+<label class="wide">关卡定义摘要（选填）<input name="definition_hash" placeholder="仅在比对原关卡时需要 64 位 SHA-256" maxlength="64"></label>
+</div></details>
+<button type="submit">加入本批记录</button>
+<p role="status" id="message"></p></form>
+<section><h2>本批记录　<span class="count" id="count">0</span></h2>
+<aside>仅暂存在本页内存，刷新或关闭即清空。请先下载，再关闭窗口。保存顺序应与实际尝试顺序一致。</aside>
+<ul id="list"></ul>
+<button type="button" id="save" disabled>下载 JSON</button><button type="button" id="undo" class="minor" disabled>撤销最后一条</button>
+<hr><h2>记录边界</h2>
+<aside>页面完全离线，不上传数据，不连接游戏或写入数据库。导出的原始记录由组织者私下保管。导入工具默认按未核验数据汇总。</aside>
+<aside>同关同人沿用同一代号。作者和重复尝试单独统计，辅助记录与无辅助首通分开。没有真实参与时，请保持空白。</aside>
+</section></div></main>
+<script>
+'use strict';
+const get = id => document.getElementById(id);
+const form = get('entry'), rows = [];
+const message = text => { get('message').textContent = text; };
+function draw(){
+  get('count').textContent = rows.length;
+  get('save').disabled = get('undo').disabled = !rows.length;
+  get('list').replaceChildren(...rows.map(r => {
+    const li = document.createElement('li');
+    li.textContent = r.player_id+' · '+r.level_id+' · '+(r.completed?'通关':'放弃')+(r.repeat_attempt?' · 重复':'');
+    return li;
+  }));
+}
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  const data = new FormData(form);
+  const value = key => data.get(key)?.trim() || '';
+  const completed = value('outcome')==='won';
+  if(completed && !value('elapsed_seconds')) return message('请填写通关用时。');
+  const after = value('post_full_hint_completed');
+  if(after && (Number(value('hint_count')) < 1 || (after==='yes')!==completed)) return message('请核对完整提示、提示次数和实际结果。');
+  const hash = value('definition_hash').toLowerCase();
+  if(!value('room_count') || !value('requested_difficulty') || hash && !/^[0-9a-f]{64}$/.test(hash)){
+    get('organizer').open = true;
+    return message('请组织者补录房数和难度。摘要可留空，填写时须为 64 位十六进制。');
+  }
+  const record = {player_id:value('player_id'),level_id:value('level_id'),room_count:Number(value('room_count')),
+    requested_difficulty:value('requested_difficulty'),completed,abandoned:!completed,attempt_index:rows.length+1};
+  if(hash) record.definition_hash = hash;
+  for(const key of ['elapsed_seconds','subjective_difficulty','mistakes','hint_count','companion_count']){
+    if(value(key)) record[key] = Number(value(key));
+  }
+  for(const key of ['is_author','repeat_attempt','used_external_walkthrough','assisted']) record[key] = data.has(key);
+  if(after) record.post_full_hint_completed = after==='yes';
+  const prior = rows.filter(r=>r.level_id===record.level_id);
+  if(prior.some(r=>r.room_count!==record.room_count || r.requested_difficulty!==record.requested_difficulty || r.definition_hash!==record.definition_hash)){
+    return message('同一关卡的房数、难度或定义摘要不一致，请核对关卡代号。');
+  }
+  if(prior.some(r=>r.player_id===record.player_id)) record.repeat_attempt=true;
+  rows.push(record);
+  form.reset();get('organizer').open=false;draw();message(record.repeat_attempt?'已加入，标为重复尝试。':'已加入本批记录。');
+  form.elements.player_id.focus();
+});
+get('undo').onclick=()=>{rows.pop();draw();message('已撤销最后一条记录。');};
+get('save').onclick=()=>{
+  if(!rows.length) return;
+  const blob = new Blob([JSON.stringify({records:rows},null,2)+'\n'],{type:'application/json'});
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);link.download='playtest-'+Date.now()+'.json';
+  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000);
+  message('已请求浏览器下载，请确认文件已保存。');
+};
+</script>
+</html>

@@ -7,10 +7,12 @@ requested_difficulty, answers, or historical scores.
 from __future__ import annotations
 
 from contextlib import closing
+from copy import deepcopy
+from threading import Lock
 import json
 from typing import Any
 
-from .sqlite import canonical, new_id, utc_now
+from .core import canonical, new_id, utc_now
 from ..domain.difficulty_calibration import (
     THRESHOLD_VERSION, calibrate_level, extract_structural_profile, summarize_attempt_rows,
 )
@@ -18,14 +20,16 @@ from ..domain.generated import CompiledLevel, compile_level
 
 _STRUCTURAL_PROFILE_CACHE: dict[tuple[str, str], dict[str, Any]] = {}
 _STRUCTURAL_PROFILE_CACHE_LIMIT = 256
+_CACHE_LOCK = Lock()
 
 
 def _cache_structural_profile(definition_hash: str, requested_difficulty: str, profile: dict[str, Any]) -> None:
     key = (definition_hash, requested_difficulty)
-    if key not in _STRUCTURAL_PROFILE_CACHE and len(_STRUCTURAL_PROFILE_CACHE) >= _STRUCTURAL_PROFILE_CACHE_LIMIT:
-        oldest = next(iter(_STRUCTURAL_PROFILE_CACHE))
-        _STRUCTURAL_PROFILE_CACHE.pop(oldest, None)
-    _STRUCTURAL_PROFILE_CACHE[key] = dict(profile)
+    with _CACHE_LOCK:
+        if key not in _STRUCTURAL_PROFILE_CACHE and len(_STRUCTURAL_PROFILE_CACHE) >= _STRUCTURAL_PROFILE_CACHE_LIMIT:
+            del _STRUCTURAL_PROFILE_CACHE[next(iter(_STRUCTURAL_PROFILE_CACHE))]
+        _STRUCTURAL_PROFILE_CACHE[key] = deepcopy(profile)
+
 
 
 def resolve_structural_profile(
@@ -37,27 +41,29 @@ def resolve_structural_profile(
 ) -> dict[str, Any]:
     """Return cached structural profile when possible, compiling only once on cache miss."""
     definition_hash = level_row["definition_hash"]
-    if compiled is not None:
-        if compiled.definition_hash != definition_hash:
-            raise ValueError("DEFINITION_HASH")
-        profile = extract_structural_profile(compiled, requested_difficulty=requested_difficulty)
-        _cache_structural_profile(definition_hash, requested_difficulty, profile)
-        return profile
+    if compiled is not None and compiled.definition_hash != definition_hash:
+        raise ValueError("DEFINITION_HASH")
+    with _CACHE_LOCK:
+        cached = _STRUCTURAL_PROFILE_CACHE.get((definition_hash, requested_difficulty))
+    if cached is not None:
+        return deepcopy(cached)
 
-    if (
+    if compiled is not None:
+        profile = extract_structural_profile(compiled, requested_difficulty=requested_difficulty)
+    elif (
         isinstance(current_summary, dict)
         and current_summary.get("calibration_id") is not None
         and current_summary.get("definition_hash") == definition_hash
         and isinstance(current_summary.get("structural_profile"), dict)
-        and current_summary["structural_profile"]
+        and current_summary["structural_profile"].get("definition_hash") == definition_hash
+        and current_summary["structural_profile"].get("proxy_version") == "action_density_v1"
     ):
-        profile = dict(current_summary["structural_profile"])
+        profile = deepcopy(current_summary["structural_profile"])
+    else:
+        profile = None
+    if profile is not None:
         _cache_structural_profile(definition_hash, requested_difficulty, profile)
         return profile
-
-    cached = _STRUCTURAL_PROFILE_CACHE.get((definition_hash, requested_difficulty))
-    if cached is not None:
-        return dict(cached)
 
     private = json.loads(level_row["definition_json"])
     metadata = json.loads(level_row["metadata_json"])

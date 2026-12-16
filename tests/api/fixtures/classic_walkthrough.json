@@ -1,0 +1,509 @@
+{
+  "route": [
+    [
+      "inspect",
+      {
+        "object_id": "r1_clock"
+      }
+    ],
+    [
+      "inspect",
+      {
+        "object_id": "r1_record"
+      }
+    ],
+    [
+      "inspect",
+      {
+        "object_id": "r1_plaque"
+      }
+    ],
+    [
+      "inspect",
+      {
+        "object_id": "r1_microscope"
+      }
+    ],
+    [
+      "inspect",
+      {
+        "object_id": "sample_slide"
+      }
+    ],
+    [
+      "take",
+      {
+        "item_id": "sample_slide"
+      }
+    ],
+    [
+      "use_item",
+      {
+        "item_id": "sample_slide",
+        "target_id": "r1_microscope"
+      }
+    ],
+    [
+      "inspect",
+      {
+        "object_id": "r1_microscope"
+      }
+    ],
+    [
+      "inspect",
+      {
+        "object_id": "r1_cabinet"
+      }
+    ],
+    [
+      "submit_code",
+      {
+        "target_id": "r1_cabinet",
+        "code": "4217"
+      }
+    ],
+    [
+      "interact",
+      {
+        "target_id": "r1_cabinet"
+      }
+    ],
+    [
+      "inspect",
+      {
+        "object_id": "r1_symbols"
+      }
+    ],
+    [
+      "inspect",
+      {
+        "object_id": "r1_fuse"
+      }
+    ],
+    [
+      "take",
+      {
+        "item_id": "fuse"
+      }
+    ],
+    [
+      "inspect",
+      {
+        "object_id": "r1_photo"
+      }
+    ],
+    [
+      "inspect",
+      {
+        "object_id": "r1_door"
+      }
+    ],
+    [
+      "interact",
+      {
+        "target_id": "r1_door"
+      }
+    ],
+    [
+      "move",
+      {
+        "destination_id": "R2"
+      }
+    ],
+    [
+      "inspect",
+      {
+        "object_id": "r2_maintenance"
+      }
+    ],
+    [
+      "inspect",
+      {
+        "object_id": "r2_powerbox"
+      }
+    ],
+    [
+      "interact",
+      {
+        "target_id": "r2_powerbox"
+      }
+    ],
+    [
+      "interact",
+      {
+        "target_id": "r2_powerbox"
+      }
+    ],
+    [
+      "use_item",
+      {
+        "item_id": "fuse",
+        "target_id": "r2_powerbox"
+      }
+    ],
+    [
+      "rotate_circuit",
+      {
+        "target_id": "r2_powerbox",
+        "module_id": "c00"
+      }
+    ],
+    [
+      "rotate_circuit",
+      {
+        "target_id": "r2_powerbox",
+        "module_id": "c01"
+      }
+    ],
+    [
+      "rotate_circuit",
+      {
+        "target_id": "r2_powerbox",
+        "module_id": "c02"
+      }
+    ],
+    [
+      "rotate_circuit",
+      {
+        "target_id": "r2_powerbox",
+        "module_id": "c02"
+      }
+    ],
+    [
+      "rotate_circuit",
+      {
+        "target_id": "r2_powerbox",
+        "module_id": "c10"
+      }
+    ],
+    [
+      "rotate_circuit",
+      {
+        "target_id": "r2_powerbox",
+        "module_id": "c10"
+      }
+    ],
+    [
+      "rotate_circuit",
+      {
+        "target_id": "r2_powerbox",
+        "module_id": "c21"
+      }
+    ],
+    [
+      "rotate_circuit",
+      {
+        "target_id": "r2_powerbox",
+        "module_id": "c22"
+      }
+    ],
+    [
+      "rotate_circuit",
+      {
+        "target_id": "r2_powerbox",
+        "module_id": "c22"
+      }
+    ],
+    [
+      "rotate_circuit",
+      {
+        "target_id": "r2_powerbox",
+        "module_id": "c22"
+      }
+    ],
+    [
+      "submit_circuit",
+      {
+        "target_id": "r2_powerbox"
+      }
+    ],
+    [
+      "interact",
+      {
+        "target_id": "r2_powerbox"
+      }
+    ],
+    [
+      "inspect",
+      {
+        "object_id": "r2_service_label"
+      }
+    ],
+    [
+      "inspect",
+      {
+        "object_id": "r2_monitor"
+      }
+    ],
+    [
+      "interact",
+      {
+        "target_id": "r2_monitor"
+      }
+    ],
+    [
+      "interact",
+      {
+        "target_id": "r2_monitor"
+      }
+    ],
+    [
+      "submit_login",
+      {
+        "target_id": "r2_monitor",
+        "username": "LAB-42",
+        "password": "2117"
+      }
+    ],
+    [
+      "interact",
+      {
+        "target_id": "r2_monitor"
+      }
+    ],
+    [
+      "inspect",
+      {
+        "object_id": "research_strip"
+      }
+    ],
+    [
+      "inspect",
+      {
+        "object_id": "access_card"
+      }
+    ],
+    [
+      "take",
+      {
+        "item_id": "research_strip"
+      }
+    ],
+    [
+      "take",
+      {
+        "item_id": "access_card"
+      }
+    ],
+    [
+      "inspect",
+      {
+        "object_id": "r2_door"
+      }
+    ],
+    [
+      "interact",
+      {
+        "target_id": "r2_door"
+      }
+    ],
+    [
+      "move",
+      {
+        "destination_id": "R3"
+      }
+    ],
+    [
+      "inspect",
+      {
+        "object_id": "r3_legend"
+      }
+    ],
+    [
+      "inspect",
+      {
+        "object_id": "r3_panel"
+      }
+    ],
+    [
+      "use_item",
+      {
+        "item_id": "research_strip",
+        "target_id": "r3_panel"
+      }
+    ],
+    [
+      "inspect",
+      {
+        "object_id": "exit_door"
+      }
+    ],
+    [
+      "use_item",
+      {
+        "item_id": "access_card",
+        "target_id": "exit_door"
+      }
+    ],
+    [
+      "interact",
+      {
+        "target_id": "exit_door"
+      }
+    ],
+    [
+      "submit_sequence",
+      {
+        "target_id": "r3_panel",
+        "device_ids": [
+          "ventilation",
+          "cooling",
+          "lighting",
+          "safety"
+        ]
+      }
+    ],
+    [
+      "interact",
+      {
+        "target_id": "exit_door"
+      }
+    ],
+    [
+      "interact",
+      {
+        "target_id": "exit_door"
+      }
+    ],
+    [
+      "move",
+      {
+        "destination_id": "EXIT"
+      }
+    ]
+  ],
+  "template_rendering": {
+    "sample_time": {
+      "1": {
+        "answer": "已发现的记录和时间信息之间可能存在联系。",
+        "clue_refs": [
+          "r1_record_clue",
+          "r1_clock_clue"
+        ]
+      },
+      "2": {
+        "answer": "可以对照已读过的样本编号规则和实验开始时间。",
+        "clue_refs": [
+          "r1_record_clue",
+          "r1_clock_clue"
+        ]
+      },
+      "3": {
+        "answer": "记录把编号末两位指向开始时间的分钟数。先确定这一部分，另一部分仍需从样本信息推理。",
+        "clue_refs": [
+          "r1_record_clue",
+          "r1_clock_clue"
+        ]
+      }
+    },
+    "sample_mark": {
+      "1": {
+        "answer": "样本上的标记也许能补充记录中的编号规则。",
+        "clue_refs": [
+          "r1_record_clue",
+          "r1_sample_clue"
+        ]
+      },
+      "2": {
+        "answer": "可以对照已发现的样本标记和样本编号规则。",
+        "clue_refs": [
+          "r1_record_clue",
+          "r1_sample_clue"
+        ]
+      },
+      "3": {
+        "answer": "记录说明编号前两位来自样本编号。先处理这部分，再用已发现的时间信息补足余下部分。",
+        "clue_refs": [
+          "r1_record_clue",
+          "r1_sample_clue"
+        ]
+      }
+    },
+    "circuit": {
+      "1": {
+        "answer": "可以先关注当前线路盘起点与终点附近的接口方向。",
+        "clue_refs": []
+      },
+      "2": {
+        "answer": "只看目前暴露的线路盘，检查相邻两格的端口是否朝向彼此。",
+        "clue_refs": []
+      },
+      "3": {
+        "answer": "相邻格两端同时朝向彼此才算接通。先检查公开起点的西侧端口，再逐格核对连接。",
+        "clue_refs": []
+      }
+    },
+    "login_identity": {
+      "1": {
+        "answer": "先前记录的环境编号可能对当前终端有帮助。",
+        "clue_refs": [
+          "r1_plaque_clue",
+          "r2_maintenance_clue"
+        ]
+      },
+      "2": {
+        "answer": "可以把已发现的实验室铭牌与终端维护说明放在一起读。",
+        "clue_refs": [
+          "r1_plaque_clue",
+          "r2_maintenance_clue"
+        ]
+      },
+      "3": {
+        "answer": "维护说明要求完整实验室编号，铭牌的字母前缀也属于编号的一部分。这里仍需自行输入。",
+        "clue_refs": [
+          "r1_plaque_clue",
+          "r2_maintenance_clue"
+        ]
+      }
+    },
+    "login_time": {
+      "1": {
+        "answer": "维护要求中的时间格式可以与已经读过的钟面对照。",
+        "clue_refs": [
+          "r1_clock_clue",
+          "r2_maintenance_clue"
+        ]
+      },
+      "2": {
+        "answer": "可以对照已发现的维护说明和实验开始时间。",
+        "clue_refs": [
+          "r1_clock_clue",
+          "r2_maintenance_clue"
+        ]
+      },
+      "3": {
+        "answer": "维护说明要求HHMM格式且不含冒号，可以从已经读过的钟面分别取小时和分钟。",
+        "clue_refs": [
+          "r1_clock_clue",
+          "r2_maintenance_clue"
+        ]
+      }
+    },
+    "sequence": {
+      "1": {
+        "answer": "先前保存的源序与现在的转录规则可以组合使用。",
+        "clue_refs": [
+          "r1_symbols_clue",
+          "r2_indices_clue",
+          "r3_legend_clue"
+        ]
+      },
+      "2": {
+        "answer": "可以对照已发现的批次源序、纸条读取位置和设备对应表。",
+        "clue_refs": [
+          "r1_symbols_clue",
+          "r2_indices_clue",
+          "r3_legend_clue"
+        ]
+      },
+      "3": {
+        "answer": "纸条要求先读取源序的第3位，再在对应表找同一符号的设备。其余位置请继续自行转录。",
+        "clue_refs": [
+          "r1_symbols_clue",
+          "r2_indices_clue",
+          "r3_legend_clue"
+        ]
+      }
+    }
+  }
+}

@@ -1,8 +1,27 @@
 # 课程评阅与评分材料索引
 
-《逃离校园实验室》由用户本人开发，AI 参与实现、检查及材料整理。12 月 9–10 日的 `main` 增加难度标签、共享挑战快照隔离和便携启动，并同步契约及跨平台测试。外部复审基线为 `f8bfa11`。本次交付的自动运行见[实际结果](../evidence/project/stages/course-review-current-20261210/README.md)，共享玩法的本人检查见 `eea8e97` 归档。
+## 12 月 16 日交付 · 建议先看这五处
 
-## 快速复现
+1. [问题、边界与 17 项处置](v5-comprehensive-review.md)说明要验证哪些承诺，其中哪些保留为限制。
+2. [当前架构与数据边界](ARCHITECTURE-CURRENT.md)可追到 Web 入口、规则、临时密钥、计时和存档。
+3. [一次离线复现](../REPRODUCE.md)提供正例、反例和空白结对记录。无需真实账号或模型调用。
+4. [实测与第一次失败](../evidence/project/stages/v5-comprehensive-review-20261216/README.md)包含同条件对照、命令、退出码、截图和回归。先看完整结果，再读单个通过项。
+5. [课程要求与评阅结论](review/course-check.md)逐条注明可判定范围、尚需谁提供证据，以及怎样核对评价器本身。
+
+本次完整离线运行使用 466 个输入。810 项 Python 测试通过，另有 496 个子测试通过及 1 条依赖弃用警告。8 项有限主张通过。需要复核这次运行时，在同一版本的完整检出根目录执行以下命令。便携包不含历史记录，按复现说明重新采集即可。
+
+```powershell
+python -B -m evaluation.current evidence/project/stages/v5-comprehensive-review-20261216/automated/current --expected-sha256 cc9054812149f5c96f813bcd759c153bd4c8b835297666576eaf4982e5f2c1a5
+```
+
+请从已核实的 Git 提交读取上方摘要。它只用于核对文件与来源的一致性，无法证明执行人身份。完整日志中的第 265 行对应 DQ-02，第 717 行对应迁移与恢复副本。使用模拟伙伴、合成玩家和临时数据库。本阶段未收集真人样本、未取得外组结论或发布认可。
+
+## 12 月 9–10 日交付记录
+
+
+《逃离校园实验室》由用户本人开发，AI 参与实现、检查及材料整理。12 月 9–10 日的 `main` 增加难度标签、共享挑战快照隔离和便携启动，并同步契约及跨平台测试。外部复审基线为 `f8bfa11`。当时交付的自动运行见[实际结果](../evidence/project/stages/course-review-current-20261210/README.md)，共享玩法的本人检查见 `eea8e97` 归档。
+
+### 单项复现
 
 在仓库根目录使用已安装 [Python 锁定依赖](../backend/requirements.lock.txt)的解释器。下列命令检查共享挑战的难度快照隔离，使用仓库合成夹具和 pytest 临时数据库。
 
@@ -10,9 +29,9 @@
 python -m pytest -q tests/v5/test_difficulty_calibration.py::test_dq02_live_recalibration_during_active_shared_challenge
 ```
 
-预期 1 项通过。先开赛的玩家保留旧快照，后开赛的玩家拿到新版本，关卡定义和旧尝试记录可以对照。 [快照规约](v5-difficulty-calibration-protocol.md#33-并发时序保证玩家-a-挑战中--后台升版-110--玩家-b-加入--玩家-a-结算) · [测试入口](../tests/v5/test_difficulty_calibration.py) · [本次验证日志](../evidence/project/stages/course-review-current-20261210/automated/pytest-fixture-recheck.txt)
+预期 1 项通过。先开赛的玩家保留旧快照，后开赛的玩家拿到新版本，关卡定义和旧尝试记录可以对照。 [快照规约](v5-difficulty-calibration-protocol.md#33-并发时序保证玩家-a-挑战中--后台升版-110--玩家-b-加入--玩家-a-结算) · [测试入口](../tests/v5/test_difficulty_calibration.py) · [12 月 10 日验证日志](../evidence/project/stages/course-review-current-20261210/automated/pytest-fixture-recheck.txt)
 
-## 12 月外部复审核对
+### 12 月 10 日外部复审核对（历史基线）
 
 | 外部复审发现 | 当前核对结论 | 凭据 |
 |---|---|---|
@@ -37,7 +56,7 @@ python -m pytest -q tests/v5/test_difficulty_calibration.py::test_dq02_live_reca
 | 可执行代码与评测证据 | [后端](../backend/app/)、[前端](../frontend/src/v5/)、[测试](../tests/v5/)、[固定证据入口](../evidence/project/README.md)、[全部阶段索引](../evidence/project/index.json) | 代码、实际测试入口、运行结果/退出码、截图、失败与修复、真人反馈 |
 | 其他：数据/训练说明 | [V5工程实验](../experiments/v5/README.md)、[评价器](../evaluation/v5/README.md)、[历史实验目录](../experiments/) | 使用有限合成数据与真实样本；本项目没有声称训练或微调模型，无需虚构训练材料 |
 
-## 优先核查的实际证据
+## 历史阶段的实际证据
 
 2026-11-25 [对抗组反馈改进与验证记录](../evidence/project/stages/course-review-improvements-20261125/README.md)汇集旧评价字节校验、排行榜对照和两项定向测试。同行复现入口见[同轮读档保留挑战计时](peer-sharing-check.md)。
 

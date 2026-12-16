@@ -34,7 +34,7 @@ from backend.app.domain.difficulty_calibration import (
     summarize_attempt_rows,
 )
 from scripts.run_difficulty_holdout_eval import build_full_report
-from .conftest import Actor, FixtureGenerator, compile_level, private_game_hash, rid
+from .conftest import Actor, FixtureGenerator, compile_level, observed_output, private_game_hash, rid
 from tests.v5.fixtures_generated import make_fixture
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -381,6 +381,7 @@ def test_ch01_ac05_and_bb04_persistence_recalibration_reload_and_saves(tmp_path,
 def test_dq01_real_9cell_matrix_and_deterministic_algorithm_cases():
     """DQ-01 & BB-01: real 9-cell V5 blueprint matrix + deterministic calibration cases."""
     report = build_full_report()
+    observed_output("difficulty.json", report)
     matrix = report["real_blueprint_matrix"]
     assert len(matrix) == 9
     # Verify 1-room hard / 2-room normal / 3-room easy boundary on real V5 blueprints.
@@ -497,6 +498,19 @@ def test_dq02_live_recalibration_during_active_shared_challenge(tmp_path, monkey
         assert by_user["dq02_player_a"]["calibration_sample_window"] == "2026-11-01/2026-11-30"
         assert by_user["dq02_player_b"]["calibration_version"] == "1.1.0"
         assert by_user["dq02_player_b"]["calibration_sample_window"] == "2026-12-01/2026-12-06"
+        observed_output("difficulty-change.json", {
+            "clock": "controlled_ms",
+            "definition_matches": shared_detail_b["definition_hash"] == compiled.definition_hash,
+            "current_version": board["level_calibration"]["calibration_version"],
+            "scope": board["leaderboard_scope"],
+            "entries": [
+                {"state": state["status"], "elapsed_ms": by_user[name]["elapsed_ms"],
+                 "snapshot": state["challenge"]["calibration_snapshot"]["calibration_version"],
+                 "board_version": by_user[name]["calibration_version"],
+                 "window": by_user[name]["calibration_sample_window"]}
+                for state, name in ((st_a, "dq02_player_a"), (st_b, "dq02_player_b"))
+            ],
+        })
     finally:
         for actor in (author, player_a, player_b):
             actor.client.close()
@@ -549,11 +563,14 @@ def test_live_calibration_refreshes_after_finish_and_reset_commit(tmp_path, monk
         lid = author.generate(1, "easy")["level_id"]
         share = author.post(f"/levels/{lid}/sharing", {"published": True, "revision": 0}).json()["data"]["sharing"]
         db = app.state.v5_database
-        original_profile = calibration.extract_structural_profile
+        # Measure each post-commit resolution, including cache hits. Extraction
+        # itself is deliberately skipped when the same profile was seen before.
+        original_profile = calibration.resolve_structural_profile
         terminal_statuses = []
 
-        def check_profile(level, **kwargs):
-            assert level.definition_hash == compiled.definition_hash
+        def check_profile(level, requested, **kwargs):
+            assert level["definition_hash"] == compiled.definition_hash
+            assert requested == "easy"
             with closing(db.base.connect()) as probe:
                 probe.execute("PRAGMA busy_timeout=0")
                 probe.execute("BEGIN IMMEDIATE")
@@ -562,12 +579,14 @@ def test_live_calibration_refreshes_after_finish_and_reset_commit(tmp_path, monk
                     (share["share_id"],),
                 )))
                 probe.rollback()
-            return original_profile(level, **kwargs)
+            resolved = original_profile(level, requested, **kwargs)
+            assert resolved["definition_hash"] == compiled.definition_hash
+            return resolved
 
         def unexpected_compile(*args, **kwargs):
             pytest.fail("Live refresh must reuse the compiled challenge definition")
 
-        monkeypatch.setattr(calibration, "extract_structural_profile", check_profile)
+        monkeypatch.setattr(calibration, "resolve_structural_profile", check_profile)
         monkeypatch.setattr(calibration, "compile_level", unexpected_compile)
         endpoint = f'/shared-levels/{share["share_id"]}/sessions'
         state = finisher.post(endpoint, {"request_id": rid()}).json()["data"]["visible_state"]
@@ -597,7 +616,7 @@ def test_live_calibration_refreshes_after_finish_and_reset_commit(tmp_path, monk
             return connection
 
         with monkeypatch.context() as patch:
-            patch.setattr(calibration, "extract_structural_profile", original_profile)
+            patch.setattr(calibration, "resolve_structural_profile", original_profile)
             patch.setattr(db.base, "connect", trace_connect)
             assert calibration.refresh_live_calibration_post_commit(
                 db, share["share_id"], compiled=compiled,
@@ -743,7 +762,8 @@ def test_appendix_launcher_portability_and_ui_difficulty_semantics():
     workspace_tsx = (REPO_ROOT / "frontend/src/v5/Workspace.tsx").read_text(encoding="utf-8")
     play_tsx = (REPO_ROOT / "frontend/src/v5/GeneratedPlay.tsx").read_text(encoding="utf-8")
     board_tsx = (REPO_ROOT / "frontend/src/v5/Leaderboard.tsx").read_text(encoding="utf-8")
-    assert "房间数决定探索规模" in workspace_tsx
+    generation_form = (REPO_ROOT / "frontend/src/v5/GenerationForm.tsx").read_text(encoding="utf-8")
+    assert "<GenerationForm" in workspace_tsx and "房间数决定探索规模" in generation_form
     assert "规则难度（待实测）" in workspace_tsx
     assert "规则难度（待实测）" in play_tsx
     assert "单关卡最快用时榜" in board_tsx

@@ -1,7 +1,7 @@
 # V5 难度标签校准预注册协议与并发隔离规范
 
 > **适用范围**：`campus-lab-escape` V5 生成关卡难度校准（`FP-DIFF-01`）及 `DQ-01` / `DQ-02` 核查口径。  
-> **协议版本**：`calibration_version = 2.0.0` · `threshold_version = 1.0.0`（既有 `1.0.0` 历史记录保持只追加留存、按 `calibration_version` 区分新旧口径）
+> **协议版本**：`calibration_version = 2.1.0` · `threshold_version = 1.0.0`（既有 `1.0.0`、`2.0.0` 历史记录保持只追加留存、按 `calibration_version` 区分新旧口径）
 > **代码锚点**：`backend/app/domain/difficulty_calibration.py`、`backend/app/storage/calibration.py`、`scripts/run_difficulty_holdout_eval.py`
 
 ---
@@ -55,7 +55,7 @@
   - `post_full_hint_completion_rate >= 0.85`；
   - `critical_ambiguities == 0`（故事承诺缺少对应工具、物件说明与必需规则冲突、提示指向不可见物件、完整提示后仍卡死均判为 `content_or_hint_defect`，拒绝标为健康困难）。
 - **低置信度与偏差停止条件**：
-  - 有效无辅助首次通关样本 `< 10`，或观测难度与请求难度偏差 `> 1` 档，或存在关键语义缺陷时，必须显式标记为 `uncalibrated` / `insufficient_human_samples` / `label_mismatch_exceeds_one_tier` / `content_or_hint_defect`，展示为“规则难度（待实测）”或“内容/提示缺陷（待修复）”，`calibrated_difficulty_eligible = false`，禁止进入以校准难度为前提的竞争榜单。
+  - 有效首次非作者尝试总数 `< 10`，或观测难度与请求难度偏差 `> 1` 档，或存在关键语义缺陷时，必须显式标记为 `uncalibrated` / `insufficient_human_samples` / `label_mismatch_exceeds_one_tier` / `content_or_hint_defect`，展示为“规则难度（待实测）”或“内容/提示缺陷（待修复）”，`calibrated_difficulty_eligible = false`，禁止进入以校准难度为前提的竞争榜单。
 - **留出集验收门槛**：在未参与阈值设定的独立留出集上，预测难度与观测难度误差 `<= 1` 档的比例需 `>= 85%`（`HOLDOUT_TARGET_WITHIN_ONE_TIER_RATE = 0.85`）。
 
 ### 2.4 严格数据分级声明
@@ -66,6 +66,13 @@
 3. **真人小样本（`human_playtest`）**：当前阶段尚未开展独立盲测真人采集，状态明确记录为 `not_collected_pending_human_playtest`；上线前新关卡默认展示“规则难度（待实测）”。
 
 ---
+
+### 2.5 结构预测和离线批次修订（2.1.0）
+
+1. `action_density_v1` 根据每房最少行动量、组合谜题数、依赖深度、跨房依赖和机制数计算结构分。请求难度不进入公式，谜题总数仅用于解释。[实现](../backend/app/domain/difficulty_calibration.py)和[改变标签、谜题数的反例](../tests/v5/test_calibration_batch.py)均可核对。这些特征仍由同一生成规则产生，不能充当独立玩家难度验证。
+2. 导入时只读一次原始字节，每一关按匿名玩家去重。批次写库时，先排除该关历史批次的重复尝试，再计算本次分关统计与同房基准。普通与困难需要相邻低档时间参照。时间基准至少需要 10 条合格的无辅助首次通关时间，且参考组能归入原请求档，未触发内容或时长异常。全部首次尝试的分母仍用于通关率。只有一人通关的 100 次尝试不能提供可靠的时间中位数。
+3. 不跨房间数量借用基准，不用目标档自身做参照。`room_reference_audit` 记录合格时间数、实际档位及采纳情况。基准不足时，即使 Wilson 区间合格，普通和困难最多标为中置信。现有站内实时统计没有跨关批次基准，不能把离线结果外推到所有实时关卡。
+4. [离线表](review/playtest.html)由记录者填写匿名结果。操作者须在结束后补录关卡 ID、房间数和预设档位，保存前核准编号。默认按未核验材料处理。人工核对来源和记录人后才可另附清单，清单与摘要相符仅说明对应同一批数据。没有本人或对抗组的真实参与记录时继续标记未采集。新生成的统计文件应使用新路径。
 
 ## 3. `DQ-02` 在线重校准与活动挑战并发隔离规范
 

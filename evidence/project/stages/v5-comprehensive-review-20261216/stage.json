@@ -1,0 +1,28 @@
+{
+  "stage": "v5-comprehensive-review-20261216",
+  "title": "全仓复审、离线评价与交付复现",
+  "date": "2026-12-16",
+  "baseline": "932ea6971ccef6877e740a700269ca1cdfc3e099",
+  "status": "offline_checks_passed_human_review_optional_pending",
+  "specification": "../../../../docs/v5-comprehensive-review.md",
+  "delivery": "README.md",
+  "current_registry": "automated/current/run.json",
+  "current_registry_sha256": "cc9054812149f5c96f813bcd759c153bd4c8b835297666576eaf4982e5f2c1a5",
+  "assessment": "automated/current/assessment.json",
+  "first_assessment": "automated/first-run/assessment.json",
+  "review": "../../human-reviews/v5-comprehensive-review-20261216/round-01/review.md",
+  "formal_verification": {
+    "python": "tests/api + tests/v5",
+    "passed": 810,
+    "subtests": 496,
+    "warnings": 1,
+    "frontend_unit": 16,
+    "desktop_observations": 111,
+    "browser_key_checks": 11,
+    "external_providers": 0,
+    "paid_calls": 0
+  },
+  "human_signoff": null,
+  "external_replication": null,
+  "release_approved": false
+}

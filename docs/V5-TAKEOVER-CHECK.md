@@ -11,7 +11,14 @@
 
 ## B. 切到经典版，再回到新版
 
-5. 在自己打开的新版启动窗口按Ctrl+C停止；双击[启动游戏.cmd](../启动游戏.cmd)。它使用经典版原库和免费mock模式，按启动器自动打开的地址进入。确认能看到经典房间即可，不必重新通关。
+5. 在自己打开的新版启动窗口按 Ctrl+C 停止。经典版旧快捷脚本已退役。请从仓库根目录另开 PowerShell 窗口，用已安装依赖的 Python 执行[经典版启动器](../scripts/dev.py)。仅在该窗口指定以下两个环境变量，避免继承新版数据库路径。确认能看到经典房间即可。使用后关闭该窗口。
+
+```powershell
+$env:GAMEPLAY_VERSION = "v3.4"
+$env:SQLITE_PATH = Join-Path (Get-Location) "data/game-v3.4.sqlite"
+python -m scripts.dev --provider mock --open-browser
+```
+
 6. 在本次经典版启动窗口按Ctrl+C停止；再次启动新版.cmd，登录原账号，读取A中的同一份存档，核对它仍可读且位置/背包/门状态正常。
 
 两个启动器已分别指定data/game-v5.sqlite与data/game-v3.4.sqlite。全程不移动、删除、改名或互相替换数据库；新版存档不要求经典版读取。遇到端口占用或启动错误，保留错误文字，先不要结束不明Python进程或重装依赖。

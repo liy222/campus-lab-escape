@@ -23,8 +23,8 @@ from tests.api import test_upgrade_v33 as manual
 
 RECORDS = []
 KEY = 'SYNTHETIC_COMPANION_QA_NOT_A_REAL_KEY'
-ROOT = Path(__file__).resolve().parents[2]
-ROUTE = [(x['tool'], x['arguments']) for x in json.loads((ROOT / 'evidence/documentation/gameplay-walkthrough-20261018/verification.json').read_text(encoding='utf-8'))['route_steps']]
+FIXTURE = json.loads((Path(__file__).with_name('fixtures') / 'classic_walkthrough.json').read_text(encoding='utf-8'))
+ROUTE = [(tool, arguments) for tool, arguments in FIXTURE['route']]
 
 
 def reply(answer='先想想你已经观察到了什么，再把疑问缩小成眼前的一小步。', refs=(), **extra):

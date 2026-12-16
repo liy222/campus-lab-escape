@@ -1,5 +1,9 @@
 # V5 offline engineering experiments
 
+## 2026-12-16 comparison
+
+Run `python -B -m experiments.v5.compare_circuit_witness` and `python -B -m experiments.v5.compare_sharing_rank_storage` from the repository root. Check identical solutions and ranked responses before comparing median time. [Individual runs and decisions](../../evidence/project/stages/v5-comprehensive-review-20261216/README.md) cover the fixed 3×3 board and in-memory SQLite only.
+
 These are Backend-owner development experiments, not independent QA, real AI generation, a public exploit demonstration, or human difficulty research. They never open a production database. All accounts, inputs and SQLite files are isolated synthetic fixtures; database files are removed with the temporary workspace. No network or paid provider call is made.
 
 Run from the repository root using the existing Python interpreter. Preparation writes expectations and source/input hashes before execution. Use a new evidence directory for each execution epoch; completed outputs cannot be overwritten.

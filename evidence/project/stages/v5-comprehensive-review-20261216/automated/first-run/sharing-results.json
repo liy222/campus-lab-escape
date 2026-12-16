@@ -1,0 +1,131 @@
+[
+  {
+    "actual": {
+      "generator_calls_total": 1,
+      "new_join_after_cancel": 404,
+      "share_id_preserved": true
+    },
+    "case": "fixed-definition-cancel",
+    "expected": {
+      "generator_calls_total": 1,
+      "new_join_after_cancel": 404,
+      "share_id_preserved": true
+    }
+  },
+  {
+    "actual": {
+      "elapsed_ms": 123456,
+      "scores": 1
+    },
+    "case": "continuous-time-reopen-replay",
+    "expected": {
+      "elapsed_ms": 123456,
+      "scores": 1
+    }
+  },
+  {
+    "actual": {
+      "after_slower_ms": 5000,
+      "author": true,
+      "faster_ms": 5000,
+      "players": 3,
+      "rank": 1,
+      "tied_ms": [
+        10000,
+        10000,
+        10000
+      ]
+    },
+    "case": "rank-best",
+    "expected": {
+      "after_slower_ms": 5000,
+      "author": true,
+      "faster_ms": 5000,
+      "players": 3,
+      "rank": 1,
+      "tied_ms": [
+        10000,
+        10000,
+        10000
+      ]
+    }
+  },
+  {
+    "actual": {
+      "companion_count": 1,
+      "hint_count": 1,
+      "synthetic_companion_invocations": 5
+    },
+    "case": "assistance-counters",
+    "expected": {
+      "companion_count": 1,
+      "hint_count": 1,
+      "synthetic_companion_invocations": 5
+    }
+  },
+  {
+    "actual": {
+      "consistent_backup_count": 1,
+      "old_definition_unchanged": true,
+      "schema_version": "5"
+    },
+    "case": "migration-backup",
+    "expected": {
+      "consistent_backup_count": 1,
+      "old_definition_unchanged": true,
+      "schema_version": "5"
+    }
+  },
+  {
+    "actual": {
+      "classic_save_loads_after_upgrade": true,
+      "classic_save_matches_backup": true,
+      "existing_target_rejected": true,
+      "generated_save_loads_after_upgrade": true,
+      "generated_save_matches_backup": true,
+      "sessions_match_backup": true,
+      "shared_level_count_after_upgrade": 0
+    },
+    "case": "migration-recovery-copy",
+    "expected": {
+      "classic_save_loads_after_upgrade": true,
+      "classic_save_matches_backup": true,
+      "existing_target_rejected": true,
+      "generated_save_loads_after_upgrade": true,
+      "generated_save_matches_backup": true,
+      "sessions_match_backup": true,
+      "shared_level_count_after_upgrade": 0
+    }
+  },
+  {
+    "actual": {
+      "own_rank": 52,
+      "total_players": 52,
+      "visible_entries": 50
+    },
+    "case": "leaderboard-window",
+    "expected": {
+      "own_rank": 52,
+      "total_players": 52,
+      "visible_entries": 50
+    }
+  },
+  {
+    "actual": {
+      "attempt_unchanged": true,
+      "definition_unchanged": true,
+      "different_process": true,
+      "elapsed_ms": 654321,
+      "finished": true,
+      "generation_calls": 0,
+      "one_score": true,
+      "start_unchanged": true
+    },
+    "case": "actual-child-process-continuation",
+    "expected": {
+      "elapsed_ms": 654321,
+      "generation_calls": 0,
+      "same_attempt": true
+    }
+  }
+]

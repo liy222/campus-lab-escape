@@ -12,7 +12,8 @@ from contextlib import closing
 from pathlib import Path
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
-from .sqlite import Store, canonical, new_id, utc_now, select_rules
+from .core import CoreStore, canonical, new_id, utc_now
+from .sqlite import Store, select_rules
 from .import sharing
 from .import calibration
 from ..domain.generated import compile_level, GeneratedRules
@@ -54,7 +55,7 @@ class V5Database(sharing.SharingDatabaseMixin):
             c.execute('CREATE TABLE IF NOT EXISTS v5_metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL)')
             c.execute("INSERT OR IGNORE INTO v5_metadata VALUES('database_version','5')")
             c.commit()
-        self.base = Store(self.path, rules=select_rules('3.4'))
+        self.base = CoreStore(self.path)
         self._compiled_cache = {}
         with self.base.transaction() as c:
             c.executescript('''
@@ -396,14 +397,16 @@ class V5Database(sharing.SharingDatabaseMixin):
         c.execute('INSERT INTO generation_job_events(job_id,stage,recorded_at,reason,counts_json,source_json) VALUES(?,?,?,?,?,?)',
                   (job_id, stage, utc_now(), safe_reason(reason), canonical(safe_counts(counts)), canonical(source_snapshot())))
 
-    def job_phase(self, job_id, phase, error=None, *, reason='unspecified', counts=None):
+    def job_phase(self, job_id, phase, error=None, *, reason='unspecified', counts=None, expected=None):
         with self.transaction() as c:
+            guard = ' AND status IN (' + ','.join('?' for _ in expected) + ')' if expected else ''
             changed = c.execute(
-                'UPDATE level_generations SET status=?,error_code=?,updated_at=? WHERE job_id=?',
-                (phase, error, time.time(), job_id)
+                'UPDATE level_generations SET status=?,error_code=?,updated_at=? WHERE job_id=?' + guard,
+                (phase, error, time.time(), job_id, *(expected or ()))
             )
             if changed.rowcount:
                 self.record_job_event(c, job_id, phase, reason=reason, counts=counts)
+            return bool(changed.rowcount)
 
     def commit_level(self, job_id, compiled):
         with self.transaction() as c:

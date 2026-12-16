@@ -1,309 +1,155 @@
-"""Run four current-evidence nodes once and archive only observed outputs.
-
-This entry point is deliberately inert without the explicit --execute flag.
-Synthetic inputs run through the current product compiler/API/storage fixtures;
-they are not evidence of real-AI content quality.
-"""
+"""Run fixed V5 offline checks once, using temporary SQLite and redacted observations."""
 from __future__ import annotations
 
 import argparse
-import getpass
-import hashlib
-import json
+from datetime import datetime, timezone
 import os
 from pathlib import Path
+import platform
 import re
 import subprocess
 import sys
 import tempfile
-import uuid
-from datetime import datetime, timezone
-
+import time
+from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[2]
-FIXED_AUTOMATED = ROOT / "evidence/project/stages/v5-current-evaluation/automated"
-LEGACY_QA_ROOT = ROOT / "evidence/upgrade/v5.0/qa"
-INPUTS = ROOT / "evidence/upgrade/v5.0/experiments-owner/run1/inputs.json"
-EXPECTED_INPUTS_SHA256 = "7609c5b66fcaaf662c04a5783d3ffac6e3d00c89cda0ed7ba1a804e1fe111cef"
-SYNTHETIC_CANARY = "QA-SYNTHETIC-CREDENTIAL-ONLY-9c584e"
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-TESTS = [
-    "tests/v5/test_planner_fixed.py::test_affected_nine_and_twenty_original_inputs",
-    "tests/v5/test_security.py::test_all_private_ids_read_write_denied_without_owner_change",
-    "tests/v5/test_integration.py::test_three_archives_restore_delete_reset_relogin_reopen",
-    "tests/v5/test_integration.py::test_bad_definition_or_archive_does_not_overwrite[checksum]",
-]
+from evaluation.common import json_bytes, sha256, strict_json
+from evaluation.current import ARTIFACTS, VERSION, assess, command, source_map
 
-PRODUCT_SOURCES = [
-    "backend/requirements.in",
-    "backend/requirements.lock.txt",
-]
-TEST_SOURCES = [
-    "backend/__init__.py",
-    "backend/app/__init__.py",
-    "tests/v5/test_planner_fixed.py",
-    "tests/v5/test_security.py",
-    "tests/v5/test_integration.py",
-    "tests/__init__.py",
-    "tests/v5/__init__.py",
-    "tests/v5/conftest.py",
-    "tests/v5/run_current_evidence.py",
-    "evidence/upgrade/v5.0/experiments-owner/run1/inputs.json",
-    "frontend/src/assets/generated-catalog.json",
-    "frontend/src/assets/manifest.ts",
-]
+DEFAULT = ROOT / "output" / "offline-review"
+TEST_LINE = re.compile(r"^(tests/[^\r\n]+?::.+?)\s+(PASSED|FAILED|SKIPPED|ERROR|XFAIL|XPASS)\s*(?:\[.*\])?$")
 
 
-def utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+def utc():
+    return datetime.now(timezone.utc).isoformat()
 
 
-def relative(path: Path) -> str:
-    return path.resolve().relative_to(ROOT.resolve()).as_posix()
+def project_log(output, cmd, code):
+    """Only publish node names and actual statuses, never payloads or tracebacks."""
+    lines = [" ".join(cmd)]
+    for line in output.splitlines():
+        match = TEST_LINE.fullmatch(line.strip())
+        if match:
+            name, result = match.groups()
+            # Keep named finite checks locatable. Unrelated parameter payloads are private.
+            if not name.startswith(("tests/v5/test_evaluation.py::test_independent_k1_k6_four_states_no_false_pass[",
+                                    "tests/v5/test_integration.py::test_bad_definition_or_archive_does_not_overwrite[")):
+                name = re.sub(r"\[.*", "[parameter]", name)
+            lines.append(name + " " + result)
+        elif re.match(r"^=+ [0-9]+ .* in [0-9.]+s", line):
+            lines.append(line.strip(" ="))
+        elif re.fullmatch(r"[0-9.]+s (call|setup|teardown) tests/[\w/]+\.py::[\w:]+(?:\[.*\])?", line):
+            lines.append("duration " + re.sub(r"\[.*", "[parameter]", line))
+    lines.append(f"exit={code}")
+    return ("\n".join(lines) + "\n").encode()
 
 
-def digest_bytes(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
+def publish_artifacts(scratch, dest):
+    for name in ARTIFACTS[1:]:
+        path = scratch / name
+        if name == "sharing-results.json":
+            source = scratch / "observations.jsonl"
+            if source.is_file():
+                items = [strict_json(line) for line in source.read_bytes().splitlines() if line]
+                (dest / name).write_bytes(json_bytes(items))
+            continue
+        if name == "calibration-cases.json":
+            items = sorted(scratch.glob("k-case-*.json"))
+            if items:
+                (dest / name).write_bytes(json_bytes([strict_json(p.read_bytes()) for p in items]))
+            continue
+        if path.is_file():
+            raw = strict_json(path.read_bytes())
+            for key in ("session_id", "save_id", "hash_method"):
+                raw.pop(key, None)
+            # Preserve equality and distinctness without disclosing runtime identifiers.
+            for key in ("owner_id", "intruder_id"):
+                if isinstance(raw.get(key), str) and raw[key]:
+                    raw[key] = sha256(raw[key].encode())
+            for row in raw.get("restores", ()):
+                if isinstance(row.get("moment_id"), str) and row["moment_id"]:
+                    row["moment_id"] = sha256(row["moment_id"].encode())
+            (dest / name).write_bytes(json_bytes(raw))
 
 
-def current_sources() -> list[Path]:
-    paths = [ROOT / value for value in PRODUCT_SOURCES + TEST_SOURCES]
-    paths.extend((ROOT / "backend/app").rglob("*.py"))
-    paths.extend(path for path in (ROOT / "contracts/v2").rglob("*") if path.is_file() and path.suffix.lower() in {".json", ".py"})
-    # Include all registered visual manifests as metadata dependencies, not the
-    # full binary art tree (these four selected nodes do not render images).
-    paths.extend(sorted((ROOT / "frontend/src/assets/themes").glob("*/manifest.json")))
-    return sorted({path.resolve() for path in paths}, key=lambda path: path.as_posix().lower())
-
-
-def source_map() -> list[dict]:
-    result = []
-    for path in current_sources():
-        if not path.is_file():
-            raise FileNotFoundError(f"required source missing: {relative(path)}")
-        raw = path.read_bytes()
-        result.append({"path": relative(path), "bytes": len(raw), "sha256": digest_bytes(raw)})
-    return result
-
-
-def safe_pytest_output(raw: bytes) -> str:
-    text = raw.decode("utf-8", errors="replace")
-    text = text.replace(SYNTHETIC_CANARY, "[SYNTHETIC-CANARY]")
-    text = re.sub(r"(?im)((?:set-cookie|cookie|authorization|x-csrf-token|x-auth-context|x-ai-api-key)\s*:\s*)[^\r\n]+", r"\1[REDACTED]", text)
-    text = re.sub(
-        r'(?i)(["\']?(?:csrf_token|x-csrf-token|auth_context|x-auth-context|campus_v5_session|campus_v5_csrf|session[_-]?(?:token|id)|authorization|cookie|token|password|password_hash|api[_-]?key|x-ai-api-key)["\']?\s*[:=]\s*["\'])[^"\']*(["\'])',
-        r"\1[REDACTED]\2",
-        text,
-    )
-    return text
-
-
-def copy_observed_outputs(legacy_output: Path, destination: Path) -> list[dict]:
-    destination.mkdir(parents=True, exist_ok=False)
-    copied = []
-    for source in sorted(legacy_output.glob("*.json")):
-        target = destination / source.name
-        raw = source.read_bytes()
-        target.write_bytes(raw)
-        copied.append({
-            "source": relative(source),
-            "copy": relative(target),
-            "bytes": len(raw),
-            "sha256": digest_bytes(raw),
-            "copied_byte_for_byte": source.read_bytes() == target.read_bytes(),
-            "source_note": "written by the selected test's observed_output helper during this actual invocation; copied without modification",
-        })
-    return copied
-
-
-def derive_observations(raw_dir: Path) -> dict:
-    """Produce compact proof fields from actual helper JSON; never synthesize rows."""
-    derived: dict = {"format": "observed-current-evidence-v1", "from_actual_raw_files": True}
-    c1_path = raw_dir / "C1-admission-affected.json"
-    if c1_path.is_file():
-        c1 = json.loads(c1_path.read_text(encoding="utf-8"))
-        admissions = c1.get("admissions", [])
-        rejections = c1.get("rejections", [])
-        derived["C1"] = {
-            "frozen_input_file_sha256": c1.get("frozen_input_file_sha256"),
-            "scope": c1.get("scope"),
-            "admitted_count": len(admissions),
-            "rejected_count": len(rejections),
-            "all_admitted_have_witness_exit": bool(admissions) and all(row.get("admitted") is True and row.get("replay_won") is True and row.get("steps", 0) > 0 for row in admissions),
-            "all_negative_cases_rejected": bool(rejections) and all(row.get("rejected") is True for row in rejections),
-            "admissions": [
-                {key: row.get(key) for key in ("case_id", "room_count", "difficulty", "steps", "replay_won", "definition_hash")}
-                for row in admissions
-            ],
-            "rejections": [
-                {key: row.get(key) for key in ("case_id", "category", "error_code", "rejected")}
-                for row in rejections
-            ],
-        }
-    else:
-        derived["C1"] = {"observed_file": None, "complete": False}
-
-    c2_path = raw_dir / "C2-observations.json"
-    if c2_path.is_file():
-        c2 = json.loads(c2_path.read_text(encoding="utf-8"))
-        requests = c2.get("requests", [])
-        derived["C2"] = {
-            "request_count": len(requests),
-            "all_http_404": bool(requests) and all(row.get("http_status") == 404 for row in requests),
-            "all_target_state_hashes_unchanged": bool(requests) and all(row.get("target_before_sha256") == row.get("target_after_sha256") for row in requests),
-            "request_kinds": {name: sum(row.get("operation") == name for row in requests) for name in sorted({row.get("operation") for row in requests})},
-            "private_identifiers_copied_only_to_raw_artifact": True,
-        }
-    else:
-        derived["C2"] = {"observed_file": None, "complete": False}
-
-    c3_moments_path = raw_dir / "C3-moments.json"
-    c3_checksum_path = raw_dir / "C3-bad-checksum.json"
-    moments = json.loads(c3_moments_path.read_text(encoding="utf-8")) if c3_moments_path.is_file() else None
-    checksum = json.loads(c3_checksum_path.read_text(encoding="utf-8")) if c3_checksum_path.is_file() else None
-    restores = moments.get("restores", []) if moments else []
-    derived["C3"] = {
-        "three_moment_restores_observed": len(restores),
-        "all_moment_hashes_match": len(restores) == 3 and all(row.get("http_status") == 200 and row.get("saved_state_sha256") == row.get("restored_state_sha256") for row in restores),
-        "moment_definition_hashes_match": bool(restores) and all(row.get("restored_definition_sha256") == moments.get("original_definition_sha256") for row in restores),
-        "checksum_bad_restore_observed": bool(checksum),
-        "checksum_rejected_with_409": bool(checksum and checksum.get("rejected") is True and checksum.get("http_status") == 409),
-        "checksum_failure_preserved_current_state": bool(checksum and checksum.get("current_before_sha256") == checksum.get("current_after_sha256")),
-    }
-    derived["complete_observed_artifacts"] = bool(c1_path.is_file() and c2_path.is_file() and c3_moments_path.is_file() and c3_checksum_path.is_file())
-    c1_result, c2_result, c3_result = derived["C1"], derived["C2"], derived["C3"]
-    derived["required_observations_match_actual_counts"] = bool(
-        c1_result.get("admitted_count") == 9
-        and c1_result.get("rejected_count") == 20
-        and c1_result.get("all_admitted_have_witness_exit") is True
-        and c1_result.get("all_negative_cases_rejected") is True
-        and c2_result.get("request_count") == 11
-        and c2_result.get("all_http_404") is True
-        and c2_result.get("all_target_state_hashes_unchanged") is True
-        and c3_result.get("three_moment_restores_observed") == 3
-        and c3_result.get("all_moment_hashes_match") is True
-        and c3_result.get("moment_definition_hashes_match") is True
-        and c3_result.get("checksum_rejected_with_409") is True
-        and c3_result.get("checksum_failure_preserved_current_state") is True
-    )
-    return derived
-
-
-def execute() -> int:
-    FIXED_AUTOMATED.mkdir(parents=True, exist_ok=True)
-    run_id = f"current-evidence-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{uuid.uuid4().hex[:8]}"
-    output = FIXED_AUTOMATED / run_id
-    output.mkdir(exist_ok=False)
-    raw_copy = output / "observed"
-    temp_root = Path(tempfile.mkdtemp(prefix="campus-current-evaluation-"))
-    pytest_base = temp_root / "pytest-basetemp"
-    legacy_output = LEGACY_QA_ROOT / "current-evaluation" / run_id
-    legacy_output.mkdir(parents=True, exist_ok=False)
-    (temp_root / "import").mkdir()
-    isolated_import_db = temp_root / "import" / "game-v5.sqlite"
-
-    started = utc_now()
+def execute(dest: Path, full: bool):
     before = source_map()
-    command = [
-        sys.executable, "-B", "-X", "utf8", "-m", "pytest", "-q", "--tb=short", "-p", "no:cacheprovider",
-        "--basetemp", str(pytest_base), *TESTS,
-    ]
-    env = os.environ.copy()
-    env.update({
-        "PYTHONUTF8": "1",
-        "PYTHONDONTWRITEBYTECODE": "1",
-        "GAMEPLAY_VERSION": "v5",
-        "AI_PROVIDER": "mock",
-        "SQLITE_PATH": str(isolated_import_db),
-        "V5_QA_OUTPUT": str(legacy_output),
-        "TERM": "dumb",
-        "NO_COLOR": "1",
-    })
-    proc = subprocess.run(command, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
-    finished = utc_now()
+    cmd = command(full)
+    dest.mkdir(parents=True, exist_ok=False)
+    start, started = time.perf_counter(), utc()
+    with tempfile.TemporaryDirectory(prefix="campus-review-") as directory:
+        scratch = Path(directory)
+        # Even the classic mock path may initialize a budget DB during provider
+        # construction. No .env, player DB, local evidence, or credentials travel.
+        project = scratch / "src"
+        for name in before:
+            target = project / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes((ROOT / name).read_bytes())
+        if source_map(project) != before:
+            raise ValueError("SOURCE_CHANGED_DURING_COPY")
+        env = {k: v for k, v in os.environ.items() if not (
+            k.endswith("_QA_OUTPUT") or k.startswith(("PYTEST_", "AI_", "DEEPSEEK_", "MODEL_", "OPENAI_", "CAMPUS_"))
+            or k in {"PYTHONPATH", "EVALUATION_MODEL_API_KEY", "PEER_CHALLENGE_FIXTURES_DIR"})}
+        env.update(PYTHONDONTWRITEBYTECODE="1", PYTHONUTF8="1", AI_PROVIDER="mock",
+                   SQLITE_PATH=str(scratch / "game-v5.sqlite"), GAMEPLAY_VERSION="v5",
+                   V5_QA_OUTPUT=str(scratch), SHARING_QA_OUTPUT=str(scratch), PYTEST_DISABLE_PLUGIN_AUTOLOAD="1")
+        try:
+            result = subprocess.run([sys.executable, *cmd[1:]], env=env, cwd=project,
+                                    timeout=900 if full else 300,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        except subprocess.TimeoutExpired as timeout:
+            result = subprocess.CompletedProcess(cmd, 124, timeout.stdout or b"")
+        output = result.stdout.decode("utf-8", errors="replace")
+        (dest / "pytest.txt").write_bytes(project_log(output, cmd, result.returncode))
+        publish_artifacts(scratch, dest)
+        verified = source_map(project) == before
     after = source_map()
-    copied = copy_observed_outputs(legacy_output, raw_copy)
-    derived = derive_observations(raw_copy)
-    derived_path = output / "derived-observations.json"
-    derived_path.write_text(json.dumps(derived, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-
-    raw_stdout_hash = digest_bytes(proc.stdout)
-    local_raw_log = temp_root / "raw-pytest-sensitive.log"
-    local_raw_log.write_bytes(proc.stdout)
-    sanitized = safe_pytest_output(proc.stdout)
-    log_path = output / "pytest-output-redacted.log"
-    log_path.write_text(sanitized, encoding="utf-8")
-    sources_equal = before == after
-    outputs_byte_exact = all(row["copied_byte_for_byte"] for row in copied)
-    complete = derived.get("complete_observed_artifacts") is True
-    exit_code = proc.returncode if sources_equal and outputs_byte_exact else (proc.returncode or 1)
-    observations_match = derived.get("required_observations_match_actual_counts") is True
-    if proc.returncode == 0 and (not sources_equal or not outputs_byte_exact or not complete or not observations_match):
-        exit_code = 1
-
-    result = {
-        "kind": "current V5 deterministic evidence refresh",
-        "run_id": run_id,
-        "started_at_utc": started,
-        "finished_at_utc": finished,
-        "operator_role": "Independent AI QA agent /root/passage_qa_exec_luna",
-        "host_account": getpass.getuser(),
-        "command": command,
-        "pytest_exit_code": proc.returncode,
-        "runner_exit_code": exit_code,
-        "selected_nodes": TESTS,
-        "synthetic_input": True,
-        "current_product_code_executed": True,
-        "real_ai_quality_tested": False,
-        "real_model_calls": 0,
-        "paid_calls": 0,
-        "player_database_access": False,
-        "database_isolation": {
-            "SQLITE_PATH_seeded_from_owned_temp": isolated_import_db.is_relative_to(temp_root),
-            "pytest_tmp_base_is_owned_temp": pytest_base.is_relative_to(temp_root),
-            "existing_conftest_uses_its_own_temporary_import_home": True,
-            "temp_root_name": temp_root.name,
-        },
-        "observed_output_helper_source_root": relative(LEGACY_QA_ROOT),
-        "observed_output_helper_run_directory": relative(legacy_output),
-        "fixed_stage_raw_copy_directory": relative(raw_copy),
-        "raw_observed_files": copied,
-        "derived_observations_file": relative(derived_path),
-        "derived_observations": derived,
-        "pytest_output_redacted_log": relative(log_path),
-        "raw_pytest_stdout_sha256": raw_stdout_hash,
-        "raw_pytest_sensitive_log_local_path": str(local_raw_log),
-        "raw_pytest_sensitive_log_in_public_stage_or_git": False,
-        "public_result_contains_credentials_or_session_tokens": False,
-        "local_raw_log_may_contain_synthetic_credentials_or_tokens": True,
-        "source_map": {"before": before, "after": after, "identical": sources_equal},
-        "all_observed_output_copies_byte_exact": outputs_byte_exact,
-        "required_observations_match_actual_counts": observations_match,
-        "scope_note": "Actual current product compiler/rules/API/storage ran with offline Synthetic fixture inputs. This does not establish real-AI quality or full-suite status.",
-    }
-    (output / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({
-        "run_id": run_id,
-        "output": relative(output),
-        "pytest_exit_code": proc.returncode,
-        "runner_exit_code": exit_code,
-        "source_map_identical": sources_equal,
-        "observed_files": len(copied),
-        "observed_artifacts_complete": complete,
-        "real_model_calls": 0,
-        "paid_calls": 0,
-    }, ensure_ascii=False))
-    return exit_code
+    run = {"contract": VERSION, "mode": "full" if full else "focused",
+           "operator": "automated-local", "started": started, "ended": utc(),
+           "python": platform.python_version(), "platform": platform.system(),
+           "provider": "mock", "elapsed_seconds": round(time.perf_counter() - start, 3),
+           "command": cmd, "exit_code": result.returncode,
+           "workspace": "temporary-source-copy", "source_copy_verified": verified,
+           "source_normalization": "Text CRLF to LF, binary artwork unchanged", "sources": before,
+           "after_sha256": sha256(json_bytes(after)),
+           "artifacts": {name: sha256((dest / name).read_bytes()) for name in ARTIFACTS
+                         if (dest / name).is_file()}}
+    raw = json_bytes(run)
+    (dest / "run.json").write_bytes(raw)
+    print(f"{dest}\nregistry sha256 {sha256(raw)}")
+    if result.returncode:
+        print("Tests failed. Re-run the failed node(s) in a private console for a traceback.")
+    print("\n".join((dest / "pytest.txt").read_text(encoding="utf-8").splitlines()[-2:]))
+    if not verified or before != after or len(run["artifacts"]) != len(ARTIFACTS):
+        print("Source changed or required observations are missing.")
+        return result.returncode or 2
+    # Bind immediately to the bytes retained by the executing process. Archived
+    # runs need an expected digest obtained separately from the evaluated files.
+    assessment = assess(dest, sha256(raw))
+    (dest / "assessment.json").write_bytes(json_bytes(assessment))
+    print("Offline checks:", assessment["status"])
+    return result.returncode or {"PASS": 0, "FAIL": 1, "INSUFFICIENT_EVIDENCE": 2}[assessment["status"]]
 
 
-def main() -> int:
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--execute", action="store_true", help="run the four assigned pytest nodes once")
+    parser.add_argument("--execute", action="store_true", help="execute exactly one isolated run")
+    parser.add_argument("--full", action="store_true", help="include all API and V5 pytest modules")
+    parser.add_argument("--output", type=Path, help="new directory, never overwrite an earlier run")
     args = parser.parse_args()
     if not args.execute:
-        print(json.dumps({"status": "NOT_RUN", "reason": "Explicit --execute required; preparation mode performs no tests or writes."}, ensure_ascii=False))
+        print("Preview only. Add --execute to run.\n" + " ".join(command(args.full)))
         return 0
-    return execute()
+    try:
+        return execute((args.output or DEFAULT / uuid4().hex).resolve(), args.full)
+    except FileExistsError:
+        print("Output already exists. Choose a new output directory.", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

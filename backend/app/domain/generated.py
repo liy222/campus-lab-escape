@@ -5,7 +5,6 @@ The private compiler derives solutions and proves a real-action witness.
 """
 from __future__ import annotations
 import hashlib
-import itertools
 import json
 import random
 import re
@@ -388,8 +387,8 @@ class GeneratedRules:
 def solve(compiled):
     rules=GeneratedRules(compiled); start=rules.initial_state(); deadline=time.monotonic()+5
     # Circuit geometry is fixed. A derived reciprocal-connected witness is expanded.
-    rotation=next((list(r) for r in itertools.product(range(4),repeat=9) if circuit.connected(r)),None)
-    if rotation is None: raise ValueError('CIRCUIT_UNPROVEN')
+    rotation=circuit.PROVEN_ROTATIONS
+    if not circuit.connected(rotation): raise ValueError('CIRCUIT_UNPROVEN')
     def key(s): return (s.room_id,tuple(sorted(s.inventory)),tuple(sorted(s.discovered_clue_ids)),tuple(sorted(s.observed_object_ids)),tuple(sorted(s.solved_puzzle_ids)))
     seen={key(start)}; queue=deque([(start,[])])
     while queue:
@@ -560,8 +559,8 @@ def explore_playability_paths(compiled: CompiledLevel, *, trials: int = 8, seed:
     rules = GeneratedRules(compiled)
     clues_by_id = {c.clue_id: c for c in compiled.draft.clues}
     puzzles_by_id = {p.puzzle_id: p for p in compiled.draft.puzzles}
-    circuit_rotation = next((list(r) for r in itertools.product(range(4), repeat=9) if circuit.connected(r)), None)
-    if circuit_rotation is None:
+    circuit_rotation = circuit.PROVEN_ROTATIONS
+    if not circuit.connected(circuit_rotation):
         raise ValueError('CIRCUIT_UNPROVEN')
 
     rng = random.Random(seed)

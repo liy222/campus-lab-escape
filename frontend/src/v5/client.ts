@@ -171,7 +171,7 @@ export class V5Client {
           };
           this.onInvalid?.();
         }
-        throw new ApiError(code, sanitize(value?.error?.message || '请求未完成，请同步后重试。'), value?.visible_state || null, value?.event_id || null);
+        throw new ApiError(code, sanitize(value?.error?.message || '请求未完成，请同步后重试。', extra['X-AI-Api-Key'] || ''), value?.visible_state || null, value?.event_id || null);
       }
       return value;
     } catch (e) {

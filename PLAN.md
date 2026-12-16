@@ -1,8 +1,12 @@
-# 当前计划（2026-11-11）
+# 当前计划（2026-12-16）
 
 ## 已接受的范围
 
 主规格为[正式构建计划](docs/v5-build-plan.md)，共享与排行榜按[扩展计划](docs/v5-sharing-leaderboard-plan.md)实施。范围为同一本地服务内的桌面玩法；继续复用后端、规则、API、AI、账号、存档与五类主题素材。当前没有新增谜题、公网、手机或社交功能的实施授权。
+
+## 本轮交付
+
+[全仓复审任务 CR-01 至 CR-05](docs/v5-comprehensive-review.md)依次覆盖规则和素材、校准、服务、桌面交付与证据复核。优先保证可运行、可核对和旧档兼容。变更玩法、真实模型调用和发布需另行讨论。本次要求交付[试玩表](docs/review/playtest.html)和[结对复现入口](REPRODUCE.md)，人员是否实际参加单独记录。[本阶段证据与验收状态](evidence/project/stages/v5-comprehensive-review-20261216/README.md)
 
 ## 实施进度
 

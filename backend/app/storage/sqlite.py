@@ -2,19 +2,15 @@ import hashlib
 import hmac
 import json
 import secrets
-import sqlite3
-from contextlib import closing, contextmanager
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 
 from pydantic import ValidationError
 
-from .ai import AIStoreMixin
-from .saves import SaveStoreMixin
 from ..domain.models import ActionRequest, EmptyRequest, GameState, RuleError, TOOL_MODELS, VersionRequest, validate_generation
-from ..domain.rules import LEVEL_VERSION, SCHEMA_VERSION, apply_action, validate_invariants, visible_state
+from .core import CoreStore, canonical, utc_now, new_id, checksum, error_body
 
 ERROR_STATUS = {
     "BAD_ARGUMENT": 422,
@@ -30,15 +26,15 @@ ERROR_STATUS = {
 }
 GAME_FIELDS = {"room_id", "inventory", "discovered_clue_ids", "flags", "opened_containers", "status"}
 SNAPSHOT_FIELDS = {"schema_version", "level_version", "session_id", "game_fields", "saved_at", "checksum"}
-LEGACY_RULES = SimpleNamespace(state_model=GameState, initial_state=GameState,
-                              SCHEMA_VERSION=SCHEMA_VERSION, LEVEL_VERSION=LEVEL_VERSION,
-                              apply_action=apply_action, validate_invariants=validate_invariants,
-                              visible_state=visible_state, tool_models=TOOL_MODELS, game_fields=GAME_FIELDS)
 
 
 def select_rules(gameplay_version="legacy"):
     if gameplay_version == "legacy":
-        return LEGACY_RULES
+        from ..domain import rules
+        return SimpleNamespace(state_model=GameState, initial_state=GameState,
+            SCHEMA_VERSION=rules.SCHEMA_VERSION, LEVEL_VERSION=rules.LEVEL_VERSION,
+            apply_action=rules.apply_action, validate_invariants=rules.validate_invariants,
+            visible_state=rules.visible_state, tool_models=TOOL_MODELS, game_fields=GAME_FIELDS)
     if gameplay_version in {"3.1", "3.1.0", "v3.1"}:
         from ..domain import upgrade_rules
         return upgrade_rules
@@ -54,28 +50,9 @@ def select_rules(gameplay_version="legacy"):
     raise ValueError("Unsupported gameplay version")
 
 
-def canonical(value) -> str:
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-
-
-def utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-
-
-def new_id() -> str:
-    return uuid4().hex
-
-
-def checksum(snapshot: dict) -> str:
-    return hashlib.sha256(canonical({key: value for key, value in snapshot.items() if key != "checksum"}).encode("utf-8")).hexdigest()
-
-
-def error_body(event_id: str, code: str, message: str, state=None) -> dict:
-    return {"ok": False, "event_id": event_id, "error": {"code": code, "message": message}, "visible_state": state}
-
-
-def validate_snapshot(raw: str, session_id: str, current: GameState, rules=LEGACY_RULES) -> GameState:
+def validate_snapshot(raw: str, session_id: str, current: GameState, rules=None) -> GameState:
     """Validate the entire private snapshot before constructing replacement state."""
+    rules = rules if rules is not None else select_rules("legacy")
     try:
         snapshot = json.loads(raw)
         if not isinstance(snapshot, dict) or set(snapshot) != SNAPSHOT_FIELDS:
@@ -108,66 +85,15 @@ def validate_snapshot(raw: str, session_id: str, current: GameState, rules=LEGAC
         raise RuleError("INVALID_SNAPSHOT", "存档损坏或不符合游戏规则。") from None
 
 
-class Store(AIStoreMixin, SaveStoreMixin):
-    def __init__(self, path: str | Path, *, rules=LEGACY_RULES):
-        self.rules = rules
-        self.runtime_owner = new_id()
-        self.path = str(path)
-        if self.path == ":memory:":
-            raise ValueError("Use a file-backed SQLite path so requests share state")
-        Path(self.path).parent.mkdir(parents=True, exist_ok=True)
-        with closing(self.connect()) as connection:
-            connection.execute("PRAGMA journal_mode=WAL")
-            connection.executescript("""
-                CREATE TABLE IF NOT EXISTS sessions (
-                    session_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL,
-                    state_json TEXT NOT NULL, created_at TEXT NOT NULL
-                );
-                CREATE TABLE IF NOT EXISTS events (
-                    sequence INTEGER PRIMARY KEY AUTOINCREMENT, event_id TEXT NOT NULL UNIQUE,
-                    session_id TEXT, created_at TEXT NOT NULL, operation TEXT NOT NULL,
-                    outcome TEXT NOT NULL, request_json TEXT, result_json TEXT NOT NULL,
-                    revision_before INTEGER, revision_after INTEGER, generation TEXT
-                );
-                CREATE TABLE IF NOT EXISTS action_receipts (
-                    session_id TEXT NOT NULL, request_id TEXT NOT NULL,
-                    request_hash TEXT NOT NULL, generation TEXT NOT NULL,
-                    response_json TEXT NOT NULL, http_status INTEGER NOT NULL,
-                    PRIMARY KEY (session_id, request_id)
-                );
-                CREATE TABLE IF NOT EXISTS saves (
-                    session_id TEXT PRIMARY KEY REFERENCES sessions(session_id),
-                    snapshot_json TEXT NOT NULL, summary_json TEXT NOT NULL
-                );
-            """)
-
-            self.migrate_ai(connection)
-            self.migrate_saves(connection)
+class Store(CoreStore):
+    def __init__(self, path: str | Path, *, rules=None):
+        self.rules = rules if rules is not None else select_rules('legacy')
+        super().__init__(path)
 
     def parse_state(self, raw):
         state = self.rules.state_model.model_validate(json.loads(raw))
         self.rules.validate_invariants(state)
         return state
-
-    def connect(self):
-        connection = sqlite3.connect(self.path, timeout=10, isolation_level=None)
-        connection.row_factory = sqlite3.Row
-        connection.execute("PRAGMA foreign_keys=ON")
-        connection.execute("PRAGMA busy_timeout=10000")
-        return connection
-
-    @contextmanager
-    def transaction(self):
-        connection = self.connect()
-        try:
-            connection.execute("BEGIN IMMEDIATE")
-            yield connection
-            connection.commit()
-        except Exception:
-            connection.rollback()
-            raise
-        finally:
-            connection.close()
 
     def projection(self, connection, session_id, state):
         row = connection.execute("SELECT summary_json FROM saves WHERE session_id=?", (session_id,)).fetchone()

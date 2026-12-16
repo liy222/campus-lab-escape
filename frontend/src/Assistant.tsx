@@ -266,7 +266,7 @@ export default function Assistant({
   async function ask() {
     if (busy.current || manualPending || needsSync || state.status === 'won') return;
     if (missingApiKey) {
-      setError('请先填写 DeepSeek API Key，再询问伙伴。');
+      setError(apiOverride ? '请先填写模型 API Key，再询问伙伴。' : '请先填写 DeepSeek API Key，再询问伙伴。');
       return;
     }
     if (invalidApiKey) {
@@ -415,7 +415,7 @@ export default function Assistant({
           : currentTurn.usage.provider === 'mock'
           ? '本次回答：免费模拟'
           : currentTurn.usage.provider === 'deepseek'
-          ? '本次回答：真实 DeepSeek'
+          ? (apiOverride ? '本次回答：真实模型' : '本次回答：真实 DeepSeek')
           : `本次回答服务：${currentTurn.usage.provider}`}
       </span>}
     </div>
@@ -489,7 +489,7 @@ export default function Assistant({
         </label>
       </div>
       {provider === 'deepseek' && <div className="ai-key-settings">
-        <label htmlFor="ai-api-key">DeepSeek API Key</label>
+        <label htmlFor="ai-api-key">{apiOverride ? '模型 API Key' : 'DeepSeek API Key'}</label>
         <div className="ai-key-row">
           <input
             id="ai-api-key"
@@ -513,7 +513,9 @@ export default function Assistant({
           {missingApiKey ? '请先填写 API Key，才能询问真实伙伴。' : 'API Key 格式不正确，请重新输入，避免空格、中文或换行。'}
         </p>}
         <p className="ai-real-note">
-          {companionMode
+          {apiOverride
+            ? '仅向本机服务配置的模型服务商发送，请使用与该服务匹配的 Key。每次交流会发送当前问题、最近3轮对话、已发现线索和当前公开进度；不会读取未发现内容或代你操作。请求会使用你的 API 账户用量。'
+            : companionMode
             ? '每次交流会发送当前问题、最近3轮对话、已发现线索和当前公开进度；不会读取未发现内容或代你操作。回答是简短引导，不会直接给出完整答案。请求会使用你的 API 账户用量。使用模型：deepseek-flash。'
             : hintMode
             ? '点击“获取提示”会根据已发现的信息请求一个受限提示。发送给 DeepSeek 的仅是符合条件的提示主题名称和已发现线索 ID，不包含你的问题、对话历史或线索全文；请求会使用你的 API 账户用量。AI 伙伴当前仍提供受限提示，不会按问题自由聊天。使用模型：deepseek-flash。'

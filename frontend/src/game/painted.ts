@@ -31,7 +31,7 @@ export function knownClue(state: VisibleState, objectId: string) { return state.
 export function clockFace(scene: Phaser.Scene, box: RoomBox) {
   const cx = box[0] + box[2] / 2, cy = box[1] + box[3] / 2, r = Math.min(box[2], box[3]) / 2;
   // Reuse an unmarked patch of the original painted dial, with uniform scale and a circular mask.
-  // No PNG is altered and no generated needle or lettering remains as puzzle authority.
+  // Artwork is decorative. Puzzle values come from game state.
   const texture = scene.textures.get('closeup_clock'), paperFrame = '__clock_paper';
   if (!texture.has(paperFrame)) texture.add(paperFrame, 0, 730, 250, 190, 80);
   const maskShape = scene.add.graphics().setVisible(false); maskShape.fillStyle(0xffffff).fillCircle(cx, cy, r);

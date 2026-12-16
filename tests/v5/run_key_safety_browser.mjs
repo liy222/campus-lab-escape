@@ -13,7 +13,7 @@ import {fileURLToPath} from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const base = 'http://127.0.0.1:8001';
-const stageRoot = path.join(root, 'evidence/project/stages/v5-key-safety/automated');
+const stageRoot = process.env.V5_BROWSER_OUTPUT || path.join(root, 'evidence/project/stages/v5-key-safety/automated');
 const started = new Date().toISOString(), runId = randomUUID();
 const out = path.join(stageRoot, `browser-${started.replace(/[:.]/g, '-')}-${runId.slice(0, 8)}`);
 const canaryId = 'KEY-CANARY-01';
@@ -70,13 +70,12 @@ async function waitForResponseScans() {
 async function waitDashboard(page, username) {
   await page.getByRole('heading', {name: '我的关卡', exact: true}).waitFor();
   await page.locator('.v5-account').filter({hasText: username}).waitFor();
-  await page.getByLabel(/本次生成的 DeepSeek API Key/).waitFor();
+  await page.getByLabel(/本次生成的模型 API Key/).waitFor();
 }
 
 async function registerOrLogin(page, account, register) {
   if (register) await page.getByRole('button', {name: '第一次来？注册本地账户', exact: true}).click();
-  if (register) await page.getByLabel('用户名（3–24位字母、数字或下划线）', {exact: true}).fill(account.username);
-  else await page.locator('.v5-auth-panel select').first().selectOption(account.username);
+  await page.getByLabel('用户名（3–24位字母、数字或下划线）', {exact: true}).fill(account.username);
   await page.getByLabel('密码（12–128位）', {exact: true}).fill(account.password);
   await page.getByRole('button', {name: register ? '注册并进入' : '登录', exact: true}).click();
   await waitDashboard(page, account.username);
@@ -132,7 +131,7 @@ async function run() {
   };
   const page = await context.newPage(); attachObservers(page); page.setDefaultTimeout(15000);
   phase = 'load-and-register-alpha';
-  gitHead = execFileSync('git', ['rev-parse', 'HEAD'], {cwd: root, encoding: 'utf8', windowsHide: true}).trim();
+  if (fsSync.existsSync(path.join(root, '.git'))) gitHead = execFileSync('git', ['rev-parse', 'HEAD'], {cwd: root, encoding: 'utf8', windowsHide: true}).trim();
   await page.goto(base);
   loadedScriptFiles = await page.evaluate(() => [...document.scripts].map(script => script.src ? new URL(script.src, location.href).pathname.split('/').pop() : null).filter(Boolean));
   await page.getByRole('heading', {name: '欢迎回来', exact: true}).waitFor();
@@ -141,7 +140,7 @@ async function run() {
   await page.locator('.v5-generator select').first().selectOption('图书馆档案');
   await page.getByLabel(/^房间数量/).selectOption('1');
   await page.getByLabel(/^难度/).selectOption('hard');
-  const keyInput = page.getByLabel(/本次生成的 DeepSeek API Key/);
+  const keyInput = page.getByLabel(/本次生成的模型 API Key/);
   const generate = page.locator('.v5-generator button.v5-primary');
 
   await keyInput.fill('');
@@ -201,16 +200,21 @@ async function run() {
   await registerOrLogin(second, accountB, false);
   await page.locator('.v5-account').filter({hasText: accountB.username}).waitFor({timeout: 12000});
   await waitDashboard(page, accountB.username);
-  const firstTabKeyEmpty = await page.getByLabel(/本次生成的 DeepSeek API Key/).inputValue() === '';
+  const firstTabKeyEmpty = await page.getByLabel(/本次生成的模型 API Key/).inputValue() === '';
   check('real second-tab logout/login identity change clears first-tab key', {key_empty: firstTabKeyEmpty, second_tab_user_is_beta: (await second.locator('.v5-account').innerText()).includes(accountB.username)}, {key_empty: true, second_tab_user_is_beta: true}, firstTabKeyEmpty && (await second.locator('.v5-account').innerText()).includes(accountB.username), 'cross-tab');
 
   phase = 'successful-synthetic-generation';
+  await page.locator('.v5-generator select').first().selectOption('雨夜天文社');
+  await page.getByLabel(/^房间数量/).selectOption('1');
+  await page.getByLabel(/^难度/).selectOption('hard');
   await keyInput.fill(canary);
   const successResponse = page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/v2/level-generations');
   await generate.click();
   const success = await successResponse;
   await page.waitForFunction(() => document.querySelector('.v5-generator input[type="password"]')?.value === '');
   check('Synthetic generation request accepted locally and key cleared after response', {http_status: success.status(), key_empty: await keyInput.inputValue() === '', only_local_target_header_count: exposure.allowed_key_header}, {http_accepted: true, key_empty: true, key_header_present: true}, success.ok() && await keyInput.inputValue() === '' && exposure.allowed_key_header === 2);
+  await page.getByRole('heading', {name:'Synthetic · 雨夜天文社', exact:true}).waitFor();
+  check('accepted request reaches the saved level list', await keyInput.inputValue() === '', true, await keyInput.inputValue() === '');
   await page.screenshot({path: path.join(out, 'after-success-key-cleared.png')}); screenshots.push('after-success-key-cleared.png');
 
   const stores = await Promise.all(pages.map(storageScan));
@@ -221,6 +225,7 @@ async function run() {
 }
 
 async function main() {
+  await fs.mkdir(stageRoot, {recursive: true});
   await fs.mkdir(out, {recursive: false});
   await fs.writeFile(path.join(out, 'records.jsonl'), '', {flag: 'wx'});
   await run();

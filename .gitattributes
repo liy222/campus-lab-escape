@@ -1,3 +1,6 @@
+# Check spaces and blank lines in both LF and original Windows CRLF files.
+* whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+
 # Preserve archived evidence bytes and recorded SHA256 values on every checkout.
 evidence/project/** -text
 evidence/upgrade/v5.0/evaluation-observability-20261028/** -text
@@ -17,3 +20,14 @@ evidence/upgrade/v5.0/evaluator-owner/runs/20261102T065648260580Z/** -text
 
 # The peer fixture manifest validates the original workspace bytes.
 tests/v5/fixtures/peer_challenge_20261204/workspace/** -text
+
+# Cross-platform source archives retain the exact 16 historical evaluator pins.
+evaluation/common.py -text
+evaluation/engine.py -text
+evaluation/provider.py -text
+evaluation/reader.py -text
+evaluation/trust.py -text
+evaluation/schemas/*.json -text
+evaluation/v5/*.json -text
+evaluation/v5/fixtures/*.json -text
+tests/v5/fixtures/peer_challenge_20261204/cases.json -text

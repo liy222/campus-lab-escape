@@ -6,7 +6,6 @@ probe disables only the deadline in memory and reports actual wall time.
 import hashlib
 import json
 from pathlib import Path
-import sys
 import time
 from types import SimpleNamespace
 import pytest
@@ -54,21 +53,18 @@ def test_affected_nine_and_twenty_original_inputs():
 
 def test_exact_25000_registered_states_remains_unknown():
     row=next(r for r in frozen_rows() if r['case_id']=='LIMIT-03')
-    original_time=domain.time;original_trace=sys.gettrace();observed={};started=time.perf_counter()
-    def trace(frame,event,arg):
-        if event=='call':
-            if frame.f_code.co_name!='solve' or frame.f_globals.get('__name__')!='backend.app.domain.generated':return None
-            frame.f_trace_lines=False
-        if event=='exception' and frame.f_code.co_name=='solve' and str(arg[1])=='PROOF_UNKNOWN':
-            observed['registered_abstract_states']=len(frame.f_locals.get('seen',()))
-        return trace
+    original_time=domain.time;observed={};started=time.perf_counter()
     try:
         domain.time=SimpleNamespace(monotonic=lambda:0.0)
-        sys.settrace(trace)
-        with pytest.raises(ValueError,match='^PROOF_UNKNOWN$'):
+        with pytest.raises(ValueError,match='^PROOF_UNKNOWN$') as raised:
             domain.compile_level(row['raw'],row['room_count'],row['difficulty'])
+        frame=raised.value.__traceback__
+        while frame:
+            if frame.tb_frame.f_code is domain.solve.__code__:
+                observed['registered_abstract_states']=len(frame.tb_frame.f_locals['seen'])
+            frame=frame.tb_next
     finally:
-        sys.settrace(original_trace);domain.time=original_time
+        domain.time=original_time
         observed.update(case_id='LIMIT-03',controlled_clock='deadline_disabled_only',
             real_elapsed_seconds=time.perf_counter()-started,
             limit=25000,classification='PROOF_UNKNOWN',playable=False,

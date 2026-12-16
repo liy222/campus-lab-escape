@@ -1,12 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
-import App from '../App';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { PageLoadBoundary } from '../components/PageLoadBoundary';
 import { ApiError } from '../api';
 import { V5Client, localSession, sanitize, type Auth, type Job, type Level, type Run, type SharedLevel } from './client';
-import GeneratedPlay from './GeneratedPlay';
 import SharedLibrary from './SharedLibrary';
+import GenerationForm from './GenerationForm';
+import { useGenerationPolling } from './useGenerationPolling';
 import { LeaderboardDialog } from './Leaderboard';
 import { packBackground, themeCoverage } from './visual/registry';
 import './v5.css';
+
+// Neither renderer (and therefore Phaser) belongs to the login/workspace graph.
+const App = lazy(() => import('../App'));
+const GeneratedPlay = lazy(() => import('./GeneratedPlay'));
 
 const jobLabel: Record<Job['status'], string> = {
   pending: '等待生成',
@@ -22,7 +27,6 @@ const difficultyLabel: Record<string, string> = {
   normal: '普通',
   hard: '困难'
 };
-const campusThemes = ['雨夜天文社', '图书馆档案', '化学实验室', '计算机机房', '校园广播室'];
 const jobError: Record<string, string> = {
   PROCESS_RESTARTED: '本地服务重启中断任务，请查询结果；不会自动重复付费生成。',
   MODEL_TIMEOUT: '模型超时，生成结果未知；不会自动重试。',
@@ -37,7 +41,7 @@ function coverFor(level: Level) {
   return coverage.pack ? packBackground(coverage.pack, 'neutral_lab', {
     level_id: level.level_id,
     created_at: level.created_at
-  }).background.src : '/art-handpainted/backgrounds/r1-room-shell.png';
+  }).background.src : '/art-handpainted/backgrounds/r1-room-shell.webp';
 }
 export default function Workspace() {
   const client = useRef(new V5Client()).current;
@@ -153,38 +157,7 @@ export default function Workspace() {
       broadcast.close();
     };
   }, []);
-  useEffect(() => {
-    if (!job || !['pending', 'generating', 'validating'].includes(job.status)) return;
-    let alive = true;
-    const stamp = client.epoch;
-    const timer = window.setTimeout(() => {
-      void client.request<{
-        job: Job;
-      }>(`level-generations/${encodeURIComponent(job.job_id)}`).then(r => {
-        if (alive && stamp === client.epoch) {
-          setJob(r.data.job);
-          if (r.data.job.status === 'ready') {
-            void refresh();
-            window.setTimeout(() => {
-              if (alive) void refresh().catch(() => {});
-            }, 1500);
-          }
-        }
-      }).catch(e => {
-        if (alive) {
-          setJob(j => j ? {
-            ...j,
-            status: 'unknown'
-          } : null);
-          setError((e as Error).message);
-        }
-      });
-    }, 1500);
-    return () => {
-      alive = false;
-      window.clearTimeout(timer);
-    };
-  }, [job]);
+  useGenerationPolling(client, job, setJob, refresh, setError);
   async function task(work: () => Promise<void>) {
     if (taskBusy.current) return;
     taskBusy.current = true;
@@ -263,7 +236,7 @@ export default function Workspace() {
     const owner = liveAuth.current;
     const temporaryKey = key.trim();
     if (!temporaryKey) {
-      setError('生成关卡需要你自己的 DeepSeek API Key。');
+      setError('请填写服务端所配置模型的 API Key。');
       return;
     }
     if (temporaryKey.length > 256 || /[^\x21-\x7E]/.test(temporaryKey)) {
@@ -331,6 +304,7 @@ export default function Workspace() {
         <span className="v5-play-id">{auth.user.username} · {active.mode === 'classic' ? '经典校园实验室' : active.share_id ? '计时挑战' : '私人关卡'}</span>
         <button onClick={logout}>退出登录</button>
       </nav>
+      <PageLoadBoundary key={`${auth.auth_context}:${active.session_id}`}><Suspense fallback={<p role="status">正在打开关卡画面…</p>}>
       {active.mode === 'classic' ? <App
         key={`${auth.auth_context}:${active.session_id}`}
         connection={{
@@ -345,6 +319,7 @@ export default function Workspace() {
         level={active.share_id ? activeShared ?? undefined : levels.find(level => level.level_id === active.level_id)}
         authorUsername={activeShared?.author_username}
       />}
+      </Suspense></PageLoadBoundary>
     </div>;
   }
   return <main className="v5-shell" aria-busy={busy}>
@@ -460,67 +435,9 @@ export default function Workspace() {
           <p className="v5-kicker">一段故事，从这里开始 / CREATE</p>
           <h2 id="create-title">选择校园主题，开始探索</h2>
           <p className="v5-generator-lead">从已有五类手绘主题中选择，AI 围绕所选主题创作故事与谜面，程序安排可解的关卡结构；数字、设备顺序和对应关系随谜底变化，生成结果仍需通过校验。</p>
-          <form
-            onSubmit={event => {
-            event.preventDefault();
-            void generate();
-          }}
-          >
-            <label className="v5-field">
-              <span className="v5-step">01 / 选择主题</span>
-              校园主题
-              <select value={theme} onChange={event => setTheme(event.target.value)}>
-              {campusThemes.map(name => <option key={name} value={name}>{name}</option>)}
-            </select>
-            </label>
-            {coverage.pack && <p className="v5-coverage is-on"><span aria-hidden="true">✦</span> 已支持主题素材「{coverage.pack.display_name}」：{coverage.pack.coverage
-              || '使用本主题的场景与代表物件，部分角色沿用通用手绘素材。'}</p>}
-            <p className="v5-step">02 / 探索的规模</p>
-            <div className="v5-fields">
-              <label>房间数量<select
-                value={roomCount}
-                onChange={event => setRoomCount(Number(event.target.value))}
-              >
-                <option
-                  value={1}
-                >1 间</option>
-                <option
-                  value={2}
-                >2 间</option>
-                <option
-                  value={3}
-                >3 间</option>
-              </select></label>
-              <label>难度<select value={difficulty} onChange={event => setDifficulty(event.target.value)}>
-                <option
-                  value="easy"
-                >简单</option>
-                <option
-                  value="normal"
-                >普通</option>
-                <option
-                  value="hard"
-                >困难</option>
-              </select></label>
-            </div>
-            <p className="v5-difficulty-guide">房间数决定探索规模，难度决定同房间数下的推理复杂度；新生成关卡默认标为“规则难度（待实测）”，不等同于真人实测难度。</p>
-            <label className="v5-field">
-              <span className="v5-step">03 / 开启创作</span>
-              本次生成的 DeepSeek API Key
-              <input
-              type="password"
-              maxLength={256}
-              autoComplete="off"
-              spellCheck={false}
-              value={key}
-              onChange={event => setKey(event.target.value)}
-            />
-              <small>仅当前页面临时使用，提交后清除；不会保存到账户或关卡。点击生成会使用你的 API 额度。</small>
-            </label>
-            <button className="v5-primary" disabled={busy || generating}>{busy ? '正在提交…' : '生成关卡'} <span
-              aria-hidden="true"
-            >→</span></button>
-          </form>
+          <GenerationForm theme={theme} setTheme={setTheme} roomCount={roomCount} setRoomCount={setRoomCount}
+            difficulty={difficulty} setDifficulty={setDifficulty} apiKey={key} setApiKey={setKey}
+            busy={busy} generating={generating} generate={generate} />
           {job && <div className="v5-job" role="status">
             <strong>{jobLabel[job.status] || '结果未知'}</strong>
             {job.job_id && <small>任务 {job.job_id}</small>}

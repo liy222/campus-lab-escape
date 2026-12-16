@@ -1,5 +1,6 @@
 """R1 black-box acceptance based on SPEC 1.0.0, never private implementation."""
 import copy
+from functools import lru_cache
 import json
 import os
 from pathlib import Path
@@ -14,6 +15,11 @@ from jsonschema import Draft202012Validator, FormatChecker
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = json.loads((ROOT / 'contracts/api.schema.json').read_text(encoding='utf-8'))
 EXCHANGES, SECRETS = [], set()
+
+
+@lru_cache(maxsize=128)
+def _validator(name):
+    return Draft202012Validator({'$ref': f'#/$defs/{name}', '$defs': SCHEMA['$defs']}, format_checker=FormatChecker())
 
 
 def semantic_text(value):
@@ -47,6 +53,13 @@ def sanitize(value):
 class HTTPFixture(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix='campus-qa-r1-')
+        # A mocked completion still constructs a provider. Its default ledger
+        # must always be under this test's directory, even for inherited tests.
+        from backend.app.ai.budget import BudgetLedger
+        root = Path(self.temp.name)
+        self.enterContext(patch('backend.app.ai.provider.PROJECT_ROOT', root))
+        self.enterContext(patch('backend.app.ai.provider.BudgetLedger',
+                                side_effect=lambda: BudgetLedger(root / 'data' / 'ai-budget.sqlite')))
         self.enterContext(patch.dict(os.environ, {
             'AI_PROVIDER': 'mock', 'GAMEPLAY_VERSION': 'legacy',
             'SQLITE_PATH': str(Path(self.temp.name) / 'default.sqlite'),
@@ -74,11 +87,12 @@ class HTTPFixture(unittest.TestCase):
         EXCHANGES.append(sanitize({'test': self.id(), 'method': method, 'path': path, 'request': kwargs, 'http_status': response.status_code, 'response': payload}))
         name = definition if payload.get('ok') else 'error_response'
         self.assertIsNotNone(name, 'Missing success response definition')
-        validator = Draft202012Validator({'$ref': f'#/$defs/{name}', '$defs': SCHEMA['$defs']}, format_checker=FormatChecker())
+        validator = _validator(name)
         errors = list(validator.iter_errors(payload))
         self.assertFalse(errors, 'Frozen public schema mismatch: ' + '; '.join(str(e.path) + ' ' + sanitize(e.message) for e in errors))
         if path != '/api/sessions':
-            self.assertTrue(all(token not in json.dumps(payload) for token in SECRETS), 'Session capability leaked')
+            serialized = json.dumps(payload)
+            self.assertTrue(all(token not in serialized for token in SECRETS), 'Session capability leaked')
         return response.status_code, payload
 
     def create(self):

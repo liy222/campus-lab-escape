@@ -1,0 +1,1189 @@
+{
+  "command": "node tests/v5/run_sharing_browser.mjs",
+  "reused_key_check": null,
+  "run_id": "55ab613d-302d-4329-a651-ab30b5c2563f",
+  "started": "2026-12-16T07:18:22.827Z",
+  "ended": "2026-12-16T07:19:09.963Z",
+  "exit_code": 0,
+  "records": [
+    {
+      "name": "owned fixture ready",
+      "actual": true,
+      "expected": true,
+      "pass": true,
+      "phase": "setup",
+      "utc": "2026-12-16T07:18:25.077Z"
+    },
+    {
+      "name": "actual UI POST /auth/register",
+      "actual": {
+        "status": 201
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "author-1280",
+      "utc": "2026-12-16T07:18:28.507Z"
+    },
+    {
+      "name": "actual UI POST /auth/register",
+      "actual": {
+        "status": 201
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "author-1280",
+      "utc": "2026-12-16T07:18:29.050Z"
+    },
+    {
+      "name": "dashboard loads no Phaser bundle",
+      "actual": [],
+      "expected": [],
+      "pass": true,
+      "phase": "author-1280",
+      "utc": "2026-12-16T07:18:29.143Z"
+    },
+    {
+      "name": "classic engine loaded on demand",
+      "actual": {
+        "loaded": [
+          "/assets/phaser-lfjrd5S3.js"
+        ],
+        "bounds": {
+          "x": 49.78125,
+          "y": 56,
+          "width": 1180.4375,
+          "height": 663.984375
+        }
+      },
+      "expected": "Phaser and visible canvas",
+      "pass": true,
+      "phase": "author-1280",
+      "utc": "2026-12-16T07:18:30.843Z"
+    },
+    {
+      "name": "browser decodes complete runtime WebP set",
+      "actual": {
+        "files": 186,
+        "failed": []
+      },
+      "expected": "186 successful WebP decodes",
+      "pass": true,
+      "phase": "author-1280",
+      "utc": "2026-12-16T07:18:40.458Z"
+    },
+    {
+      "name": "switching to shared view clears generation Key",
+      "actual": true,
+      "expected": true,
+      "pass": true,
+      "phase": "author-1280",
+      "utc": "2026-12-16T07:18:40.669Z"
+    },
+    {
+      "name": "three actual generation selectors",
+      "actual": 3,
+      "expected": 3,
+      "pass": true,
+      "phase": "author-1280",
+      "utc": "2026-12-16T07:18:40.672Z"
+    },
+    {
+      "name": "selected Synthetic one easy room",
+      "actual": {
+        "rooms": "1",
+        "difficulty": "easy"
+      },
+      "expected": {
+        "rooms": "1",
+        "difficulty": "easy"
+      },
+      "pass": true,
+      "phase": "author-1280",
+      "utc": "2026-12-16T07:18:40.702Z"
+    },
+    {
+      "name": "actual UI POST /level-generations",
+      "actual": {
+        "status": 202
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "author-1280",
+      "utc": "2026-12-16T07:18:40.831Z"
+    },
+    {
+      "name": "actual UI POST /levels/d0833c64e9f34b3fb3b19cc4b03987f1/sharing",
+      "actual": {
+        "status": 200
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "author-1280",
+      "utc": "2026-12-16T07:18:42.824Z"
+    },
+    {
+      "name": "desktop no horizontal overflow published 1280",
+      "actual": {
+        "width": 1280,
+        "scroll": 1280
+      },
+      "expected": "scroll <= width",
+      "pass": true,
+      "phase": "author-1280",
+      "utc": "2026-12-16T07:18:42.834Z"
+    },
+    {
+      "name": "actual UI POST /shared-levels/06106053ba1f4d25a8271f8c7ef6b86b/sessions",
+      "actual": {
+        "status": 201
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "author-1280",
+      "utc": "2026-12-16T07:18:43.386Z"
+    },
+    {
+      "name": "shared challenge same definition",
+      "actual": "253c9b23e68da32dd510811880fa3229cdf5e6494ad67d75dc084bb4ba173ee2",
+      "expected": "253c9b23e68da32dd510811880fa3229cdf5e6494ad67d75dc084bb4ba173ee2",
+      "pass": true,
+      "phase": "author-1280",
+      "utc": "2026-12-16T07:18:44.234Z"
+    },
+    {
+      "name": "generated scene has matching theme and textures",
+      "actual": {
+        "theme": "library-archive",
+        "background": "/art-themes/library-archive/variation-v1/backgrounds/neutral_lab-b.webp",
+        "textureCount": 11,
+        "hotspots": 5
+      },
+      "expected": "library archive without missing assets",
+      "pass": true,
+      "phase": "author-1280",
+      "utc": "2026-12-16T07:18:44.256Z"
+    },
+    {
+      "name": "Synthetic API prerequisite setup",
+      "actual": {
+        "status": 200,
+        "tool": "take"
+      },
+      "expected": "200; not a UI puzzle claim",
+      "pass": true,
+      "phase": "author-1280",
+      "utc": "2026-12-16T07:18:45.043Z"
+    },
+    {
+      "name": "Synthetic API prerequisite setup",
+      "actual": {
+        "status": 200,
+        "tool": "inspect"
+      },
+      "expected": "200; not a UI puzzle claim",
+      "pass": true,
+      "phase": "author-1280",
+      "utc": "2026-12-16T07:18:45.084Z"
+    },
+    {
+      "name": "Synthetic API prerequisite setup",
+      "actual": {
+        "status": 200,
+        "tool": "inspect"
+      },
+      "expected": "200; not a UI puzzle claim",
+      "pass": true,
+      "phase": "author-1280",
+      "utc": "2026-12-16T07:18:45.122Z"
+    },
+    {
+      "name": "Synthetic API prerequisite setup",
+      "actual": {
+        "status": 200,
+        "tool": "inspect"
+      },
+      "expected": "200; not a UI puzzle claim",
+      "pass": true,
+      "phase": "author-1280",
+      "utc": "2026-12-16T07:18:45.158Z"
+    },
+    {
+      "name": "Synthetic API prerequisite setup",
+      "actual": {
+        "status": 200,
+        "tool": "submit_code"
+      },
+      "expected": "200; not a UI puzzle claim",
+      "pass": true,
+      "phase": "author-1280",
+      "utc": "2026-12-16T07:18:45.194Z"
+    },
+    {
+      "name": "Synthetic API prerequisite setup",
+      "actual": {
+        "status": 200,
+        "tool": "inspect"
+      },
+      "expected": "200; not a UI puzzle claim",
+      "pass": true,
+      "phase": "author-1280",
+      "utc": "2026-12-16T07:18:45.230Z"
+    },
+    {
+      "name": "Synthetic API prerequisite setup",
+      "actual": {
+        "status": 200,
+        "tool": "use_item"
+      },
+      "expected": "200; not a UI puzzle claim",
+      "pass": true,
+      "phase": "author-1280",
+      "utc": "2026-12-16T07:18:45.268Z"
+    },
+    {
+      "name": "actual UI POST /shared-levels/06106053ba1f4d25a8271f8c7ef6b86b/sessions",
+      "actual": {
+        "status": 200
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "author-1280",
+      "utc": "2026-12-16T07:18:45.507Z"
+    },
+    {
+      "name": "unlocked public exit",
+      "actual": true,
+      "expected": true,
+      "pass": true,
+      "phase": "author-1280",
+      "utc": "2026-12-16T07:18:45.874Z"
+    },
+    {
+      "name": "actual UI POST /sessions/3bd686d0f9314d5d8914275ea90a921f/actions",
+      "actual": {
+        "status": 200
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "author-1280",
+      "utc": "2026-12-16T07:18:46.009Z"
+    },
+    {
+      "name": "author actual UI finished",
+      "actual": "finished",
+      "expected": "finished",
+      "pass": true,
+      "phase": "author-1280",
+      "utc": "2026-12-16T07:18:46.079Z"
+    },
+    {
+      "name": "desktop no horizontal overflow hall 1280",
+      "actual": {
+        "width": 1280,
+        "scroll": 1280
+      },
+      "expected": "scroll <= width",
+      "pass": true,
+      "phase": "participant-1280",
+      "utc": "2026-12-16T07:18:46.627Z"
+    },
+    {
+      "name": "other account author row not marked own",
+      "actual": 0,
+      "expected": 0,
+      "pass": true,
+      "phase": "participant-1280",
+      "utc": "2026-12-16T07:18:47.202Z"
+    },
+    {
+      "name": "actual UI POST /shared-levels/06106053ba1f4d25a8271f8c7ef6b86b/sessions",
+      "actual": {
+        "status": 201
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "participant-1280",
+      "utc": "2026-12-16T07:18:47.371Z"
+    },
+    {
+      "name": "shared challenge same definition",
+      "actual": "253c9b23e68da32dd510811880fa3229cdf5e6494ad67d75dc084bb4ba173ee2",
+      "expected": "253c9b23e68da32dd510811880fa3229cdf5e6494ad67d75dc084bb4ba173ee2",
+      "pass": true,
+      "phase": "participant-1280",
+      "utc": "2026-12-16T07:18:48.244Z"
+    },
+    {
+      "name": "same theme image across accounts",
+      "actual": "/art-themes/library-archive/variation-v1/backgrounds/neutral_lab-b.webp",
+      "expected": "/art-themes/library-archive/variation-v1/backgrounds/neutral_lab-b.webp",
+      "pass": true,
+      "phase": "participant-1280",
+      "utc": "2026-12-16T07:18:48.252Z"
+    },
+    {
+      "name": "participant starts clean own progress",
+      "actual": 0,
+      "expected": 0,
+      "pass": true,
+      "phase": "participant-1280",
+      "utc": "2026-12-16T07:18:48.253Z"
+    },
+    {
+      "name": "actual UI POST /sessions/99a71f194e4d4662bc53eeb9b5dc9f46/saves",
+      "actual": {
+        "status": 201
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "participant-1280",
+      "utc": "2026-12-16T07:18:48.480Z"
+    },
+    {
+      "name": "actual UI POST /sessions/99a71f194e4d4662bc53eeb9b5dc9f46/actions",
+      "actual": {
+        "status": 200
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "participant-1280",
+      "utc": "2026-12-16T07:18:48.767Z"
+    },
+    {
+      "name": "actual UI POST /sessions/99a71f194e4d4662bc53eeb9b5dc9f46/actions",
+      "actual": {
+        "status": 200
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "participant-1280",
+      "utc": "2026-12-16T07:18:49.094Z"
+    },
+    {
+      "name": "actual UI POST /restore",
+      "actual": {
+        "status": 200
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "participant-1280",
+      "utc": "2026-12-16T07:18:49.421Z"
+    },
+    {
+      "name": "same round restore remains active and clock origin unchanged",
+      "actual": {
+        "status": "active",
+        "started_at_same": true,
+        "clues": 0
+      },
+      "expected": {
+        "status": "active",
+        "started_at_same": true,
+        "clues": 0
+      },
+      "pass": true,
+      "phase": "participant-1280",
+      "utc": "2026-12-16T07:18:49.483Z"
+    },
+    {
+      "name": "desktop no horizontal overflow challenge 1280",
+      "actual": {
+        "width": 1280,
+        "scroll": 1280
+      },
+      "expected": "scroll <= width",
+      "pass": true,
+      "phase": "participant-1280",
+      "utc": "2026-12-16T07:18:49.485Z"
+    },
+    {
+      "name": "Synthetic API prerequisite setup",
+      "actual": {
+        "status": 200,
+        "tool": "take"
+      },
+      "expected": "200; not a UI puzzle claim",
+      "pass": true,
+      "phase": "participant-1280",
+      "utc": "2026-12-16T07:18:50.126Z"
+    },
+    {
+      "name": "Synthetic API prerequisite setup",
+      "actual": {
+        "status": 200,
+        "tool": "inspect"
+      },
+      "expected": "200; not a UI puzzle claim",
+      "pass": true,
+      "phase": "participant-1280",
+      "utc": "2026-12-16T07:18:50.168Z"
+    },
+    {
+      "name": "Synthetic API prerequisite setup",
+      "actual": {
+        "status": 200,
+        "tool": "inspect"
+      },
+      "expected": "200; not a UI puzzle claim",
+      "pass": true,
+      "phase": "participant-1280",
+      "utc": "2026-12-16T07:18:50.207Z"
+    },
+    {
+      "name": "Synthetic API prerequisite setup",
+      "actual": {
+        "status": 200,
+        "tool": "inspect"
+      },
+      "expected": "200; not a UI puzzle claim",
+      "pass": true,
+      "phase": "participant-1280",
+      "utc": "2026-12-16T07:18:50.243Z"
+    },
+    {
+      "name": "Synthetic API prerequisite setup",
+      "actual": {
+        "status": 200,
+        "tool": "submit_code"
+      },
+      "expected": "200; not a UI puzzle claim",
+      "pass": true,
+      "phase": "participant-1280",
+      "utc": "2026-12-16T07:18:50.283Z"
+    },
+    {
+      "name": "Synthetic API prerequisite setup",
+      "actual": {
+        "status": 200,
+        "tool": "inspect"
+      },
+      "expected": "200; not a UI puzzle claim",
+      "pass": true,
+      "phase": "participant-1280",
+      "utc": "2026-12-16T07:18:50.321Z"
+    },
+    {
+      "name": "Synthetic API prerequisite setup",
+      "actual": {
+        "status": 200,
+        "tool": "use_item"
+      },
+      "expected": "200; not a UI puzzle claim",
+      "pass": true,
+      "phase": "participant-1280",
+      "utc": "2026-12-16T07:18:50.358Z"
+    },
+    {
+      "name": "actual UI POST /shared-levels/06106053ba1f4d25a8271f8c7ef6b86b/sessions",
+      "actual": {
+        "status": 200
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "participant-1280",
+      "utc": "2026-12-16T07:18:50.624Z"
+    },
+    {
+      "name": "unlocked public exit",
+      "actual": true,
+      "expected": true,
+      "pass": true,
+      "phase": "participant-1280",
+      "utc": "2026-12-16T07:18:50.976Z"
+    },
+    {
+      "name": "actual UI POST /sessions/99a71f194e4d4662bc53eeb9b5dc9f46/actions",
+      "actual": {
+        "status": 200
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "participant-1280",
+      "utc": "2026-12-16T07:18:51.109Z"
+    },
+    {
+      "name": "participant actual UI finished and elapsed is server integer",
+      "actual": {
+        "status": "finished",
+        "elapsed_integer": true
+      },
+      "expected": "finished integer",
+      "pass": true,
+      "phase": "participant-1280",
+      "utc": "2026-12-16T07:18:51.173Z"
+    },
+    {
+      "name": "own row is current account",
+      "actual": "2\tshare_beta_1280你\t0:03.733\t免费提示 0 · 伙伴 0\t0.0.0-rule\t2026/12/16 15:18:51",
+      "expected": "share_beta_1280",
+      "pass": true,
+      "phase": "participant-1280",
+      "utc": "2026-12-16T07:18:51.258Z"
+    },
+    {
+      "name": "desktop no horizontal overflow leaderboard 1280",
+      "actual": {
+        "width": 1280,
+        "scroll": 1280
+      },
+      "expected": "scroll <= width",
+      "pass": true,
+      "phase": "participant-1280",
+      "utc": "2026-12-16T07:18:51.260Z"
+    },
+    {
+      "name": "actual UI POST /reset",
+      "actual": {
+        "status": 200
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "participant-1280",
+      "utc": "2026-12-16T07:18:51.692Z"
+    },
+    {
+      "name": "restart begins clean active attempt",
+      "actual": "active",
+      "expected": "active",
+      "pass": true,
+      "phase": "participant-1280",
+      "utc": "2026-12-16T07:18:51.895Z"
+    },
+    {
+      "name": "actual UI POST /levels/d0833c64e9f34b3fb3b19cc4b03987f1/sharing",
+      "actual": {
+        "status": 200
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "cancel-1280",
+      "utc": "2026-12-16T07:18:52.050Z"
+    },
+    {
+      "name": "cancel keeps existing participant usable",
+      "actual": "图书馆档案\nSynthetic · 图书馆共享挑战\n\n作者 share_author_1280 · 1 间房 · 简单规则难度（待实测）\n\n已取消共享 · 原参与者可继续 · 已有独立进度\n\n图书馆档案\n\n继续计时挑战\n查看排行榜",
+      "expected": "cancelled + continue",
+      "pass": true,
+      "phase": "cancel-1280",
+      "utc": "2026-12-16T07:18:52.340Z"
+    },
+    {
+      "name": "desktop no horizontal overflow cancelled 1280",
+      "actual": {
+        "width": 1280,
+        "scroll": 1280
+      },
+      "expected": "scroll <= width",
+      "pass": true,
+      "phase": "cancel-1280",
+      "utc": "2026-12-16T07:18:52.341Z"
+    },
+    {
+      "name": "actual UI POST /auth/register",
+      "actual": {
+        "status": 201
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "author-1920",
+      "utc": "2026-12-16T07:18:53.634Z"
+    },
+    {
+      "name": "actual UI POST /auth/register",
+      "actual": {
+        "status": 201
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "author-1920",
+      "utc": "2026-12-16T07:18:54.017Z"
+    },
+    {
+      "name": "dashboard loads no Phaser bundle",
+      "actual": [],
+      "expected": [],
+      "pass": true,
+      "phase": "author-1920",
+      "utc": "2026-12-16T07:18:54.092Z"
+    },
+    {
+      "name": "classic engine loaded on demand",
+      "actual": {
+        "loaded": [
+          "/assets/phaser-lfjrd5S3.js"
+        ],
+        "bounds": {
+          "x": 49.78125,
+          "y": 56,
+          "width": 1820.4375,
+          "height": 1023.984375
+        }
+      },
+      "expected": "Phaser and visible canvas",
+      "pass": true,
+      "phase": "author-1920",
+      "utc": "2026-12-16T07:18:55.475Z"
+    },
+    {
+      "name": "switching to shared view clears generation Key",
+      "actual": true,
+      "expected": true,
+      "pass": true,
+      "phase": "author-1920",
+      "utc": "2026-12-16T07:18:57.005Z"
+    },
+    {
+      "name": "three actual generation selectors",
+      "actual": 3,
+      "expected": 3,
+      "pass": true,
+      "phase": "author-1920",
+      "utc": "2026-12-16T07:18:57.008Z"
+    },
+    {
+      "name": "selected Synthetic one easy room",
+      "actual": {
+        "rooms": "1",
+        "difficulty": "easy"
+      },
+      "expected": {
+        "rooms": "1",
+        "difficulty": "easy"
+      },
+      "pass": true,
+      "phase": "author-1920",
+      "utc": "2026-12-16T07:18:57.036Z"
+    },
+    {
+      "name": "actual UI POST /level-generations",
+      "actual": {
+        "status": 202
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "author-1920",
+      "utc": "2026-12-16T07:18:57.125Z"
+    },
+    {
+      "name": "actual UI POST /levels/b5ef8a8fbeb946e8b328aa18594711e4/sharing",
+      "actual": {
+        "status": 200
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "author-1920",
+      "utc": "2026-12-16T07:18:59.055Z"
+    },
+    {
+      "name": "desktop no horizontal overflow published 1920",
+      "actual": {
+        "width": 1920,
+        "scroll": 1920
+      },
+      "expected": "scroll <= width",
+      "pass": true,
+      "phase": "author-1920",
+      "utc": "2026-12-16T07:18:59.068Z"
+    },
+    {
+      "name": "actual UI POST /shared-levels/5a60b319810946cd9da918591ab2762c/sessions",
+      "actual": {
+        "status": 201
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "author-1920",
+      "utc": "2026-12-16T07:18:59.849Z"
+    },
+    {
+      "name": "shared challenge same definition",
+      "actual": "253c9b23e68da32dd510811880fa3229cdf5e6494ad67d75dc084bb4ba173ee2",
+      "expected": "253c9b23e68da32dd510811880fa3229cdf5e6494ad67d75dc084bb4ba173ee2",
+      "pass": true,
+      "phase": "author-1920",
+      "utc": "2026-12-16T07:19:00.689Z"
+    },
+    {
+      "name": "generated scene has matching theme and textures",
+      "actual": {
+        "theme": "library-archive",
+        "background": "/art-themes/library-archive/v1/backgrounds/neutral_lab.webp",
+        "textureCount": 10,
+        "hotspots": 5
+      },
+      "expected": "library archive without missing assets",
+      "pass": true,
+      "phase": "author-1920",
+      "utc": "2026-12-16T07:19:00.703Z"
+    },
+    {
+      "name": "Synthetic API prerequisite setup",
+      "actual": {
+        "status": 200,
+        "tool": "take"
+      },
+      "expected": "200; not a UI puzzle claim",
+      "pass": true,
+      "phase": "author-1920",
+      "utc": "2026-12-16T07:19:01.328Z"
+    },
+    {
+      "name": "Synthetic API prerequisite setup",
+      "actual": {
+        "status": 200,
+        "tool": "inspect"
+      },
+      "expected": "200; not a UI puzzle claim",
+      "pass": true,
+      "phase": "author-1920",
+      "utc": "2026-12-16T07:19:01.374Z"
+    },
+    {
+      "name": "Synthetic API prerequisite setup",
+      "actual": {
+        "status": 200,
+        "tool": "inspect"
+      },
+      "expected": "200; not a UI puzzle claim",
+      "pass": true,
+      "phase": "author-1920",
+      "utc": "2026-12-16T07:19:01.419Z"
+    },
+    {
+      "name": "Synthetic API prerequisite setup",
+      "actual": {
+        "status": 200,
+        "tool": "inspect"
+      },
+      "expected": "200; not a UI puzzle claim",
+      "pass": true,
+      "phase": "author-1920",
+      "utc": "2026-12-16T07:19:01.462Z"
+    },
+    {
+      "name": "Synthetic API prerequisite setup",
+      "actual": {
+        "status": 200,
+        "tool": "submit_code"
+      },
+      "expected": "200; not a UI puzzle claim",
+      "pass": true,
+      "phase": "author-1920",
+      "utc": "2026-12-16T07:19:01.511Z"
+    },
+    {
+      "name": "Synthetic API prerequisite setup",
+      "actual": {
+        "status": 200,
+        "tool": "inspect"
+      },
+      "expected": "200; not a UI puzzle claim",
+      "pass": true,
+      "phase": "author-1920",
+      "utc": "2026-12-16T07:19:01.556Z"
+    },
+    {
+      "name": "Synthetic API prerequisite setup",
+      "actual": {
+        "status": 200,
+        "tool": "use_item"
+      },
+      "expected": "200; not a UI puzzle claim",
+      "pass": true,
+      "phase": "author-1920",
+      "utc": "2026-12-16T07:19:01.597Z"
+    },
+    {
+      "name": "actual UI POST /shared-levels/5a60b319810946cd9da918591ab2762c/sessions",
+      "actual": {
+        "status": 200
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "author-1920",
+      "utc": "2026-12-16T07:19:01.896Z"
+    },
+    {
+      "name": "unlocked public exit",
+      "actual": true,
+      "expected": true,
+      "pass": true,
+      "phase": "author-1920",
+      "utc": "2026-12-16T07:19:02.291Z"
+    },
+    {
+      "name": "actual UI POST /sessions/6513ba09f885419abfcc85e107562cb9/actions",
+      "actual": {
+        "status": 200
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "author-1920",
+      "utc": "2026-12-16T07:19:02.415Z"
+    },
+    {
+      "name": "author actual UI finished",
+      "actual": "finished",
+      "expected": "finished",
+      "pass": true,
+      "phase": "author-1920",
+      "utc": "2026-12-16T07:19:02.539Z"
+    },
+    {
+      "name": "desktop no horizontal overflow hall 1920",
+      "actual": {
+        "width": 1920,
+        "scroll": 1920
+      },
+      "expected": "scroll <= width",
+      "pass": true,
+      "phase": "participant-1920",
+      "utc": "2026-12-16T07:19:03.107Z"
+    },
+    {
+      "name": "other account author row not marked own",
+      "actual": 0,
+      "expected": 0,
+      "pass": true,
+      "phase": "participant-1920",
+      "utc": "2026-12-16T07:19:03.911Z"
+    },
+    {
+      "name": "actual UI POST /shared-levels/5a60b319810946cd9da918591ab2762c/sessions",
+      "actual": {
+        "status": 201
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "participant-1920",
+      "utc": "2026-12-16T07:19:04.096Z"
+    },
+    {
+      "name": "shared challenge same definition",
+      "actual": "253c9b23e68da32dd510811880fa3229cdf5e6494ad67d75dc084bb4ba173ee2",
+      "expected": "253c9b23e68da32dd510811880fa3229cdf5e6494ad67d75dc084bb4ba173ee2",
+      "pass": true,
+      "phase": "participant-1920",
+      "utc": "2026-12-16T07:19:04.984Z"
+    },
+    {
+      "name": "same theme image across accounts",
+      "actual": "/art-themes/library-archive/v1/backgrounds/neutral_lab.webp",
+      "expected": "/art-themes/library-archive/v1/backgrounds/neutral_lab.webp",
+      "pass": true,
+      "phase": "participant-1920",
+      "utc": "2026-12-16T07:19:04.988Z"
+    },
+    {
+      "name": "participant starts clean own progress",
+      "actual": 0,
+      "expected": 0,
+      "pass": true,
+      "phase": "participant-1920",
+      "utc": "2026-12-16T07:19:04.988Z"
+    },
+    {
+      "name": "actual UI POST /sessions/a368374ee3004df284694eb96193de98/saves",
+      "actual": {
+        "status": 201
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "participant-1920",
+      "utc": "2026-12-16T07:19:05.140Z"
+    },
+    {
+      "name": "actual UI POST /sessions/a368374ee3004df284694eb96193de98/actions",
+      "actual": {
+        "status": 200
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "participant-1920",
+      "utc": "2026-12-16T07:19:05.389Z"
+    },
+    {
+      "name": "actual UI POST /sessions/a368374ee3004df284694eb96193de98/actions",
+      "actual": {
+        "status": 200
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "participant-1920",
+      "utc": "2026-12-16T07:19:05.551Z"
+    },
+    {
+      "name": "actual UI POST /restore",
+      "actual": {
+        "status": 200
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "participant-1920",
+      "utc": "2026-12-16T07:19:05.808Z"
+    },
+    {
+      "name": "same round restore remains active and clock origin unchanged",
+      "actual": {
+        "status": "active",
+        "started_at_same": true,
+        "clues": 0
+      },
+      "expected": {
+        "status": "active",
+        "started_at_same": true,
+        "clues": 0
+      },
+      "pass": true,
+      "phase": "participant-1920",
+      "utc": "2026-12-16T07:19:05.928Z"
+    },
+    {
+      "name": "desktop no horizontal overflow challenge 1920",
+      "actual": {
+        "width": 1920,
+        "scroll": 1920
+      },
+      "expected": "scroll <= width",
+      "pass": true,
+      "phase": "participant-1920",
+      "utc": "2026-12-16T07:19:05.929Z"
+    },
+    {
+      "name": "Synthetic API prerequisite setup",
+      "actual": {
+        "status": 200,
+        "tool": "take"
+      },
+      "expected": "200; not a UI puzzle claim",
+      "pass": true,
+      "phase": "participant-1920",
+      "utc": "2026-12-16T07:19:06.441Z"
+    },
+    {
+      "name": "Synthetic API prerequisite setup",
+      "actual": {
+        "status": 200,
+        "tool": "inspect"
+      },
+      "expected": "200; not a UI puzzle claim",
+      "pass": true,
+      "phase": "participant-1920",
+      "utc": "2026-12-16T07:19:06.481Z"
+    },
+    {
+      "name": "Synthetic API prerequisite setup",
+      "actual": {
+        "status": 200,
+        "tool": "inspect"
+      },
+      "expected": "200; not a UI puzzle claim",
+      "pass": true,
+      "phase": "participant-1920",
+      "utc": "2026-12-16T07:19:06.520Z"
+    },
+    {
+      "name": "Synthetic API prerequisite setup",
+      "actual": {
+        "status": 200,
+        "tool": "inspect"
+      },
+      "expected": "200; not a UI puzzle claim",
+      "pass": true,
+      "phase": "participant-1920",
+      "utc": "2026-12-16T07:19:06.558Z"
+    },
+    {
+      "name": "Synthetic API prerequisite setup",
+      "actual": {
+        "status": 200,
+        "tool": "submit_code"
+      },
+      "expected": "200; not a UI puzzle claim",
+      "pass": true,
+      "phase": "participant-1920",
+      "utc": "2026-12-16T07:19:06.593Z"
+    },
+    {
+      "name": "Synthetic API prerequisite setup",
+      "actual": {
+        "status": 200,
+        "tool": "inspect"
+      },
+      "expected": "200; not a UI puzzle claim",
+      "pass": true,
+      "phase": "participant-1920",
+      "utc": "2026-12-16T07:19:06.627Z"
+    },
+    {
+      "name": "Synthetic API prerequisite setup",
+      "actual": {
+        "status": 200,
+        "tool": "use_item"
+      },
+      "expected": "200; not a UI puzzle claim",
+      "pass": true,
+      "phase": "participant-1920",
+      "utc": "2026-12-16T07:19:06.663Z"
+    },
+    {
+      "name": "actual UI POST /shared-levels/5a60b319810946cd9da918591ab2762c/sessions",
+      "actual": {
+        "status": 200
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "participant-1920",
+      "utc": "2026-12-16T07:19:06.959Z"
+    },
+    {
+      "name": "unlocked public exit",
+      "actual": true,
+      "expected": true,
+      "pass": true,
+      "phase": "participant-1920",
+      "utc": "2026-12-16T07:19:07.304Z"
+    },
+    {
+      "name": "actual UI POST /sessions/a368374ee3004df284694eb96193de98/actions",
+      "actual": {
+        "status": 200
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "participant-1920",
+      "utc": "2026-12-16T07:19:07.445Z"
+    },
+    {
+      "name": "participant actual UI finished and elapsed is server integer",
+      "actual": {
+        "status": "finished",
+        "elapsed_integer": true
+      },
+      "expected": "finished integer",
+      "pass": true,
+      "phase": "participant-1920",
+      "utc": "2026-12-16T07:19:07.497Z"
+    },
+    {
+      "name": "own row is current account",
+      "actual": "2\tshare_beta_1920你\t0:03.334\t免费提示 0 · 伙伴 0\t0.0.0-rule\t2026/12/16 15:19:07",
+      "expected": "share_beta_1920",
+      "pass": true,
+      "phase": "participant-1920",
+      "utc": "2026-12-16T07:19:07.633Z"
+    },
+    {
+      "name": "desktop no horizontal overflow leaderboard 1920",
+      "actual": {
+        "width": 1920,
+        "scroll": 1920
+      },
+      "expected": "scroll <= width",
+      "pass": true,
+      "phase": "participant-1920",
+      "utc": "2026-12-16T07:19:07.635Z"
+    },
+    {
+      "name": "actual UI POST /reset",
+      "actual": {
+        "status": 200
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "participant-1920",
+      "utc": "2026-12-16T07:19:07.953Z"
+    },
+    {
+      "name": "restart begins clean active attempt",
+      "actual": "active",
+      "expected": "active",
+      "pass": true,
+      "phase": "participant-1920",
+      "utc": "2026-12-16T07:19:08.115Z"
+    },
+    {
+      "name": "actual UI POST /levels/b5ef8a8fbeb946e8b328aa18594711e4/sharing",
+      "actual": {
+        "status": 200
+      },
+      "expected": "2xx",
+      "pass": true,
+      "phase": "cancel-1920",
+      "utc": "2026-12-16T07:19:08.300Z"
+    },
+    {
+      "name": "cancel keeps existing participant usable",
+      "actual": "图书馆档案\nSynthetic · 图书馆共享挑战\n\n作者 share_author_1920 · 1 间房 · 简单规则难度（待实测）\n\n已取消共享 · 原参与者可继续 · 已有独立进度\n\n图书馆档案\n\n继续计时挑战\n查看排行榜",
+      "expected": "cancelled + continue",
+      "pass": true,
+      "phase": "cancel-1920",
+      "utc": "2026-12-16T07:19:08.555Z"
+    },
+    {
+      "name": "desktop no horizontal overflow cancelled 1920",
+      "actual": {
+        "width": 1920,
+        "scroll": 1920
+      },
+      "expected": "scroll <= width",
+      "pass": true,
+      "phase": "cancel-1920",
+      "utc": "2026-12-16T07:19:08.557Z"
+    },
+    {
+      "name": "no external requests",
+      "actual": 0,
+      "expected": 0,
+      "pass": true,
+      "phase": "cancel-1920",
+      "utc": "2026-12-16T07:19:09.165Z"
+    }
+  ],
+  "issues": [],
+  "screenshots": [
+    "classic-1280.png",
+    "published-1280.png",
+    "generated-1280.png",
+    "author-finished-1280.png",
+    "hall-1280.png",
+    "challenge-restored-1280.png",
+    "leaderboard-1280.png",
+    "cancelled-joined-1280.png",
+    "classic-1920.png",
+    "published-1920.png",
+    "generated-1920.png",
+    "author-finished-1920.png",
+    "hall-1920.png",
+    "challenge-restored-1920.png",
+    "leaderboard-1920.png",
+    "cancelled-joined-1920.png"
+  ],
+  "source": {
+    "tests/v5/run_sharing_browser.mjs": "4416d2b830e2f2e7f34bb2ec39426909f4bac8c54000f0e9e0a4984ff9898f6d",
+    "tests/v5/desktop_art.mjs": "e26c73bbc13c3f1561195d8c01a8f67512fa8799b21fda0cc4d287e299de5d0a",
+    "frontend/src/v5/GenerationForm.tsx": "016482b8ddffc3864f276348c5564999ca44f925b1b17975d75a690e5c9d35e3",
+    "tests/v5/sharing_fixture_server.py": "4222a0df8b89dfd395f3ca74dd2a3ace9caecd0417d2b01d8320e8810decc92b",
+    "backend/app/storage/sharing.py": "12500bde9d539f303552c402491cb22bc924ac2406d182bc19bed16e12174e90",
+    "backend/app/storage/v5.py": "2c78e6c7958f379ddd0ecd6bc73ff7730b6ac7eb353f0d463d05c543b47f3f80",
+    "backend/app/storage/sqlite.py": "a2857e802d613044c67c5f04f88d98afed11cc0e98b520e3d39165590a3eef95",
+    "backend/app/storage/saves.py": "cf3d60b1df103235afbcfcac7c4d179f9d97dc43d7a8bccec67603a94a33d4d0",
+    "backend/app/api/v5.py": "d86346d286b73e0065449628a9a7317f57aa01d8c52bdec3edb75e8c58c97895",
+    "frontend/src/v5/Workspace.tsx": "db250be2c55fa07c284934fd6f55381e3ab7d2166bd381b93d0463b310c02f33",
+    "frontend/src/v5/GeneratedPlay.tsx": "e08b7f5fe17ae712bd01b089ca34029e71f24de0a11d712a68d6e39ff7c1fcf5",
+    "frontend/src/v5/SharedLibrary.tsx": "41624b5ba32b4726b1224c78c504463cb91caf8ba8dcec8bc1ee80537633c835",
+    "frontend/src/v5/Leaderboard.tsx": "42de251bb706c6f409127b249f717394f74c2620b8ec8c06b4724de47eb54dcb",
+    "frontend/src/v5/ChallengeBanner.tsx": "7a436059bec92cd3ce606d17670a26fd1f3367e88d6e32961c004c8625a7a4fb",
+    "frontend/dist-v5/index.html": "e0d12a96ba3eb99e4443a3f382c918e735f8ddd6cc8d8e574179518e9719ecf5"
+  },
+  "owned_temp": "campus-sharing-browser-iE0HDR",
+  "owned_server_stopped": true,
+  "paid_calls": 0,
+  "player8001_contacted": false,
+  "limits": [
+    "Synthetic fixed definition and injected companion; no real model quality claim",
+    "Old puzzle prerequisites use explicit isolated API witness; only final exit is actual UI completion, plus one UI inspect/save/restore",
+    "Desktop 1280x720 and 1920x1080 only",
+    "AI QA; human acceptance pending"
+  ]
+}

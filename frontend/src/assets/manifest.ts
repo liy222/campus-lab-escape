@@ -1,4 +1,4 @@
-// Hand-painted PNGs are served as original bytes. Metadata owns the source-pixel crop.
+// WebP artwork preserves the source dimensions and alpha mask. Metadata owns the source-pixel crop.
 import paintedMetadata from './painted-metadata.json';
 export type RoomBox = [number, number, number, number];
 export const paintedAssets = paintedMetadata;
@@ -9,7 +9,7 @@ export const room1Assets: Record<string, string> = { ...assetsFor('room1'), back
 export const room2Assets: Record<string, string> = { ...assetsFor('room2'), r2_background_dark: paintedMetadata.r2_background_dark.url, r2_background_on: paintedMetadata.r2_background_on.url };
 export const room3Assets: Record<string, string> = { ...assetsFor('room3'), r3_background: paintedMetadata.r3_background.url, r3_background_off: paintedMetadata.r3_background_off.url };
 export const room1Viewport = { width: 1600, height: 900 } as const;
-// Boxes enclose the visible, cropped artwork rather than the transparent PNG canvas.
+// Boxes enclose the visible, cropped artwork rather than the transparent canvas.
 export const room1Layout: Record<string, RoomBox> = {
   r1_clock: [670, 90, 145, 145], r1_plaque: [1250, 190, 190, 82],
   r1_workbench: [415, 505, 770, 315], r1_microscope: [635, 360, 230, 250],

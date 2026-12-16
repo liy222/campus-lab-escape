@@ -136,7 +136,8 @@ def test_publication_fixed_definition_cancel_republish_and_join_reuse(world):
     assert canceled['share_id'] == sid and canceled['revision'] == 2
     assert w.c.get(f'/shared-levels/{sid}').status_code == 404
     assert w.c.get(f'/shared-levels/{sid}/leaderboard').status_code == 404
-    assert w.c.post(f'/shared-levels/{sid}/sessions', {'request_id': rid()}).status_code == 404
+    rejected = w.c.post(f'/shared-levels/{sid}/sessions', {'request_id': rid()})
+    assert rejected.status_code == 404
     assert w.c.get('/shared-levels', params={'view': 'hall', 'page': 1}).json()['data']['total'] == 0
     joined = w.b.get('/shared-levels', params={'view': 'joined', 'page': 1}).json()['data']['shared_levels']
     assert len(joined) == 1 and joined[0]['published'] is False
@@ -144,7 +145,10 @@ def test_publication_fixed_definition_cancel_republish_and_join_reuse(world):
     again = publication(w.a, w.lid, True, 2)
     assert again['share_id'] == sid and again['published_at'] == shared['published_at']
     assert len(w.generator.calls) == 1
-    observe('fixed-definition-cancel', {'new_generator_calls_after_sharing': 0, 'new_join_after_cancel': 404}, {'generator_calls_total': len(w.generator.calls), 'share_id_preserved': again['share_id'] == sid})
+    observe('fixed-definition-cancel',
+            {'generator_calls_total': 1, 'new_join_after_cancel': 404, 'share_id_preserved': True},
+            {'generator_calls_total': len(w.generator.calls), 'new_join_after_cancel': rejected.status_code,
+             'share_id_preserved': again['share_id'] == sid})
 
 
 def test_three_owners_private_resources_and_progress_are_isolated(world):
@@ -291,6 +295,12 @@ def test_best_per_account_author_flag_and_tied_times_have_stable_order(world):
     assert board(w.b, share)['entries'] == after['entries']
     publication(w.a, w.lid, True, 2)
     assert board(w.a, share)['entries'] == after['entries']
+    observe('rank-best', {'tied_ms': [10000, 10000, 10000], 'faster_ms': 5000, 'after_slower_ms': 5000,
+                          'author': True, 'rank': 1, 'players': 3},
+            {'tied_ms': [r['elapsed_ms'] for r in initial['entries']],
+             'faster_ms': best['own_entry']['elapsed_ms'], 'after_slower_ms': after['own_entry']['elapsed_ms'],
+             'author': after['own_entry']['is_author'], 'rank': after['own_entry']['rank'],
+             'players': after['total_players']})
 
 
 def test_assists_count_only_success_not_failure_unknown_or_replay(world):
@@ -323,7 +333,7 @@ def test_assists_count_only_success_not_failure_unknown_or_replay(world):
     assert w.companion.calls == 5
     won = finish(w.b, state, w.compiled); best = board(w.b, share)['own_entry']
     assert best['hint_count'] == 1 and best['companion_count'] == 1
-    observe('assistance-counters', {'hint_count': 1, 'companion_count': 1, 'real_model_calls': 0}, {'hint_count': best['hint_count'], 'companion_count': best['companion_count'], 'synthetic_companion_invocations': w.companion.calls})
+    observe('assistance-counters', {'hint_count': 1, 'companion_count': 1, 'synthetic_companion_invocations': 5}, {'hint_count': best['hint_count'], 'companion_count': best['companion_count'], 'synthetic_companion_invocations': w.companion.calls})
 
 
 def test_new_routes_keep_authentication_csrf_and_identity_context(world):
@@ -468,4 +478,5 @@ def test_top50_keeps_own_best_and_full_rank_outside_visible_window(world):
     assert result['own_entry']['elapsed_ms'] == 90000
     assert all(entry['username'] != 'sharing_beta' for entry in result['entries'])
     assert [entry['rank'] for entry in result['entries']] == list(range(1, 51))
-    observe('leaderboard-window', {'visible_entries': 50, 'own_rank': 52, 'total_players': 52}, {'visible_entries': len(result['entries']), 'own_rank': result['own_entry']['rank'], 'total_players': result['total_players'], 'fixture': '51 controlled SQL score rows; no additional route/paid claims'})
+    # 51 additional controlled SQL scores, no additional real users or model calls.
+    observe('leaderboard-window', {'visible_entries': 50, 'own_rank': 52, 'total_players': 52}, {'visible_entries': len(result['entries']), 'own_rank': result['own_entry']['rank'], 'total_players': result['total_players']})

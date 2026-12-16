@@ -1,5 +1,11 @@
 import { createRoot } from 'react-dom/client';
-import App from './App';
-import V5Workspace from './v5/Workspace';
+import { lazy, Suspense } from 'react';
+import { PageLoadBoundary } from './components/PageLoadBoundary';
 import './style.css';
-createRoot(document.getElementById('root')!).render((import.meta as ImportMeta & {env?:Record<string,string>}).env?.VITE_GAMEPLAY_VERSION === 'v5' ? <V5Workspace /> : <App />);
+// Vite replaces this flag before collecting entry dependencies.
+const Page = __V5_BUILD__
+  ? lazy(() => import('./v5/Workspace'))
+  : lazy(() => import('./App'));
+createRoot(document.getElementById('root')!).render(
+  <PageLoadBoundary><Suspense fallback={<p role="status">正在打开校园档案…</p>}><Page /></Suspense></PageLoadBoundary>
+);

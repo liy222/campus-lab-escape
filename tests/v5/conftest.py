@@ -5,8 +5,10 @@ import json
 import os
 import re
 import tempfile
+import time
 import uuid
 from pathlib import Path
+from functools import lru_cache
 
 _IMPORT_HOME = tempfile.TemporaryDirectory(prefix='campus-v5-qa-import-')
 os.environ['SQLITE_PATH'] = str(Path(_IMPORT_HOME.name) / 'game-v5.sqlite')
@@ -24,18 +26,26 @@ PASSWORD = 'Synthetic-QA-only-Password!'
 CANARY = 'QA-SYNTHETIC-CREDENTIAL-ONLY-9c584e'
 _CONTRACT_ROOT=Path(__file__).resolve().parents[2]/'contracts'/'v2'
 
+@lru_cache(maxsize=128)
+def _validator(definition):
+    schema=json.loads((_CONTRACT_ROOT/'api.schema.json').read_text(encoding='utf-8-sig'))
+    return Draft202012Validator({'$defs':schema['$defs'],'$ref':'#/$defs/'+definition},format_checker=FormatChecker())
+
+@lru_cache(maxsize=1)
+def _routes():
+    return json.loads((_CONTRACT_ROOT/'routes.json').read_text(encoding='utf-8-sig'))['routes']
+
 def validate_response(response,method=None,url=None):
     """Validate real HTTP bodies against the independently maintained contract."""
-    schema=json.loads((_CONTRACT_ROOT/'api.schema.json').read_text(encoding='utf-8-sig'))
     body=response.json()
     if response.status_code>=400: definition='error_response'
     else:
-        routes=json.loads((_CONTRACT_ROOT/'routes.json').read_text(encoding='utf-8-sig'))['routes']
+        routes=_routes()
         route=next((r for r in routes if r['method']==method and re.fullmatch(re.sub(r'\{[^}]+\}',r'[^/]+',r['path']),'/api/v2'+url)),None)
         assert route is not None, 'No V5 route contract for successful response'
         assert response.status_code in route['success_statuses'], (method,url,response.status_code)
         definition=route['response']
-    validator=Draft202012Validator({'$defs':schema['$defs'],'$ref':'#/$defs/'+definition},format_checker=FormatChecker())
+    validator=_validator(definition)
     errors=list(validator.iter_errors(body))
     assert not errors, '; '.join(f"{list(e.path)}: {e.message}" for e in errors[:3])
 
@@ -54,7 +64,9 @@ class FixtureGenerator:
         return copy.deepcopy(self.output if self.output is not None else make_fixture(kwargs['room_count'], kwargs['difficulty']))
 
 class Actor:
-    def __init__(self, app, **transport_options):
+    def __init__(self, app, *, wait_generations=True, **transport_options):
+        self.app = app
+        self.wait_generations = wait_generations
         self.client = TestClient(app, base_url=BASE, raise_server_exceptions=False, **transport_options)
         self.headers = {'Origin': BASE}
         self.auth = None
@@ -62,6 +74,12 @@ class Actor:
         headers = {**self.headers, **kwargs.pop('headers', {})}
         response=self.client.request(method, '/api/v2' + url, headers=headers, **kwargs)
         validate_response(response,method,url)
+        if self.wait_generations and method == 'POST' and url == '/level-generations' and response.status_code == 202:
+            job_id = response.json()['data']['job']['job_id']
+            deadline = time.monotonic() + 10
+            while self.app.state.v5_database.jobs(self.auth['user']['user_id'], job_id)['status'] in {'pending', 'generating', 'validating'}:
+                assert time.monotonic() < deadline, 'Synthetic generation did not terminate'
+                time.sleep(0.005)
         return response
     def get(self, url, **kwargs): return self.request('GET', url, **kwargs)
     def post(self, url, body=None, **kwargs): return self.request('POST', url, json={} if body is None else body, **kwargs)
@@ -99,7 +117,8 @@ def system(tmp_path):
     from backend.app.main import create_v5_app
     generator = FixtureGenerator()
     app = create_v5_app(tmp_path / 'game-v5.sqlite', generation_service=generator)
-    return app, generator
+    yield app, generator
+    app.state.generation_worker.close()
 
 @pytest.fixture
 def actor(system): return Actor(system[0]).authenticate('qa_alpha')

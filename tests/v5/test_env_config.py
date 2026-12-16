@@ -33,7 +33,7 @@ def test_campus_allowed_hosts_and_secure_cookie(monkeypatch, system):
         assert_error(client.get("/api/v2/auth/csrf", headers={"Host": "localhost:8001"}), 400, "INVALID_HOST")
         assert_error(client.get("/api/v2/auth/csrf", headers={"Origin": "https://unlisted.invalid"}), 403, "INVALID_ORIGIN")
         assert client.get("/api/v2/auth/csrf", headers={"Host": "secondary.test:8443",
-                          "Origin": "http://secondary.test:8443"}).status_code == 200
+                          "Origin": "http://secondary.test:8443"}).status_code == 403
 
 
 def test_campus_trust_proxy_preserves_host_origin_and_csrf(monkeypatch, tmp_path):
@@ -54,6 +54,13 @@ def test_campus_trust_proxy_preserves_host_origin_and_csrf(monkeypatch, tmp_path
 
     monkeypatch.setenv("CAMPUS_TRUST_PROXY", "true")
     app = create_v5_app(tmp_path / "game-v5.sqlite")
+    with TestClient(app, base_url=base) as client:
+        # Claiming HTTPS in a forwarded header cannot upgrade a plaintext socket.
+        assert_error(client.get("/api/v2/auth/csrf", headers={"X-Forwarded-Proto": "https"}),
+                     400, "HTTPS_REQUIRED")
+    monkeypatch.setenv("CAMPUS_COOKIE_SECURE", "true")
+    app = create_v5_app(tmp_path / "game-v5.sqlite")
+    base = "https://127.0.0.1:8001"
     with TestClient(app, base_url=base) as client:
         for headers in forwarded_headers:
             allowed = client.get("/api/v2/auth/csrf", headers={"Origin": base, **headers})

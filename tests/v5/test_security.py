@@ -28,7 +28,7 @@ def test_all_private_ids_read_write_denied_without_owner_change(actor,system):
     for url in [f"/level-generations/{job['job_id']}",f"/levels/{job['level_id']}",f'/sessions/{sid}/state',f'/sessions/{sid}/saves']:
         assert_error(probe('read',lambda:b.get(url)),404,'NOT_FOUND')
     for suffix,extra in [('actions',{'tool':'inspect','arguments':{'object_id':'obj_source'}}),('reset',{}),('saves',{'name':'intrusion'}),(f'saves/{save_id}/restore',{}),(f'saves/{save_id}/delete',{}),('ai/turns',{'message':'继续','hint_level':1})]:
-        assert_error(probe('restore' if suffix.endswith('/restore') else suffix,
+        assert_error(probe('restore' if suffix.endswith('/restore') else 'delete' if suffix.endswith('/delete') else suffix,
             lambda:b.post(f'/sessions/{sid}/{suffix}',b.versioned(state,**extra))),404,'NOT_FOUND')
     assert_error(probe('create_session',lambda:b.post('/sessions',{'request_id':rid(),'mode':'generated','level_id':job['level_id']})),404,'NOT_FOUND')
     assert b.get('/levels').json()['data']['levels']==[]
@@ -103,9 +103,57 @@ def test_registered_generated_assets_local_dimensions_and_fixed_clue_exclusion()
         assert asset['url'].startswith('/art-handpainted/') and '..' not in asset['url']
         assert not any(word in asset['url'].lower() for word in ['clock','symbol','research_strip'])
         raw=(root/'frontend/public'/asset['url'].lstrip('/')).read_bytes()
-        assert raw[:8]==b'\x89PNG\r\n\x1a\n'
-        assert struct.unpack('>II',raw[16:24])==(asset['width'],asset['height'])
+        assert asset['url'].endswith('.webp')
+        assert webp_dimensions(raw)==(asset['width'],asset['height'])
         box=asset['bbox']
         assert box['width']>0 and box['height']>0 and box['x']>=0 and box['y']>=0
         assert box['x']+box['width']<=asset['width'] and box['y']+box['height']<=asset['height']
     assert next(a for a in catalog['assets'] if a['id']=='note')['mask_content'] is True
+
+
+def webp_dimensions(raw):
+    assert raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"
+    assert int.from_bytes(raw[4:8], "little") + 8 == len(raw)
+    kind = raw[12:16]
+    if kind == b"VP8X":
+        return tuple(1 + int.from_bytes(raw[i:i + 3], "little") for i in (24, 27))
+    if kind == b"VP8L":
+        assert raw[20] == 47
+        bits = int.from_bytes(raw[21:25], "little")
+        return (bits & 16383) + 1, ((bits >> 14) & 16383) + 1
+    assert kind == b"VP8 " and raw[23:26] == b"\x9d\x01\x2a"
+    return tuple(value & 16383 for value in struct.unpack("<HH", raw[26:30]))
+
+
+def test_runtime_art_all_dimensions_crops_and_paths():
+    root = Path(__file__).resolve().parents[2] / "frontend"
+    public = root / "public"
+    files = {"/" + p.relative_to(public).as_posix(): webp_dimensions(p.read_bytes())
+             for p in public.rglob("*.webp")}
+    assert len(files) == 186
+    viewed = set()
+
+    def inspect(value):
+        if isinstance(value, list):
+            for item in value:
+                inspect(item)
+        elif isinstance(value, dict):
+            url = value.get("url") or value.get("src")
+            if isinstance(url, str) and url.startswith("/art-"):
+                assert url in files
+                viewed.add(url)
+                if "width" in value:
+                    assert files[url] == (value["width"], value["height"])
+                if "bbox" in value:
+                    box = value["bbox"]
+                    for axis, size, limit in zip(("x", "y"), ("width", "height"), files[url]):
+                        assert box[axis] >= 0 and 0 < box[size] <= limit - box[axis]
+            for item in value.values():
+                inspect(item)
+        elif isinstance(value, str) and value.startswith("/art-"):
+            assert value in files
+            viewed.add(value)
+
+    for document in (root / "src/assets").rglob("*.json"):
+        inspect(json.loads(document.read_text(encoding="utf-8")))
+    assert len(viewed) >= 150

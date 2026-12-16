@@ -17,19 +17,23 @@
    python -m scripts.restore_v5_sharing_backup 'data/backups/实际备份文件.sqlite' 'recovery/game-v5.sqlite'
    ```
 
-4. 在独立工作目录准备共享前的 V5 源码，例如本项目的 `8bd46aa218dbb89506eeacb81e1f1ea311ca6509`。在该工作目录选未占用端口运行本机后端，并让它明确读取恢复副本的绝对路径。使用对应版本已构建前端；需要时按该版本 README 准备。
+4. 在独立工作目录准备共享前的 V5 源码，例如本项目的 `8bd46aa218dbb89506eeacb81e1f1ea311ca6509`。先确认 8001 端口空闲。该版本只接受 `127.0.0.1:8001`，不能任选端口。若端口被占用，先停止自己开设的测试实例，其他服务保持不动。在该工作目录另开窗口运行后端，明确指定恢复副本的绝对路径。使用对应版本已构建前端；需要时按该版本 README 准备。
 
    ```powershell
    $env:GAMEPLAY_VERSION = 'v5'
    $env:AI_PROVIDER = 'mock'
    $env:SQLITE_PATH = 'D:\恢复目录\game-v5.sqlite'
-   python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8011
+   python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8001
    ```
 
 5. 确认能登录旧账号，读取一份原私人生成关卡存档和一份经典存档。核对房间、背包和一个已操作物件。共享前备份没有榜单；如需调查升级后的成绩，应从保留的升级后副本另行核对。准备重新上线时，先在恢复副本演练新版本迁移并重新读取旧档，再由负责人决定正式切换。
 
 ## 演练证据
 
+课程复现只需要 [REPRODUCE](../REPRODUCE.md) 中的临时数据库流程。具名节点 `test_existing_v5_backup_and_migration_are_idempotent_preserve_old_json` 中的 `migration-recovery-copy` 同时检查拒绝覆盖、恢复前后数据、升级后两种旧档读取以及空大厅。真实玩家库恢复与切换仍须本人决定。
+
 [共享迁移恢复测试](../tests/v5/test_sharing.py)在临时数据库验证自动备份、复制、拒绝覆盖和旧存档保留。重新升级恢复副本后，通过接口分别读取旧生成关卡存档和经典存档，并核对共享大厅为空。
 
 [2026-11-26 具名恢复演练](../evidence/project/stages/course-review-recovery-20261126/README.md)提供执行命令、源码摘要、节点结果和恢复观测。[2026-11-25 定向检查](../evidence/project/stages/course-review-improvements-20261125/README.md)保留当时的执行范围。正式玩家库切换以真实操作记录为准。
+
+[12 月 16 日具名节点（日志第 717 行）及退出码](../evidence/project/stages/v5-comprehensive-review-20261216/automated/current/pytest.txt)与[恢复前后观察](../evidence/project/stages/v5-comprehensive-review-20261216/automated/current/sharing-results.json)对应同一轮临时库执行。在 JSON 中查找 `migration-recovery-copy` 可定位 7 项结果。

@@ -6,16 +6,21 @@ import inspect
 import json
 import logging
 import os
+import traceback
+from contextlib import asynccontextmanager
+from functools import partial
 from pathlib import Path
+from urllib.parse import urlsplit
 from typing import Annotated, Literal
-from fastapi import APIRouter, FastAPI, Request, BackgroundTasks
+from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import JSONResponse, FileResponse
 from pydantic import Field, ValidationError, field_validator
 from ..domain.models import AITurnRequest, StrictModel, Identifier
 from ..domain.generated import Draft, compile_level
 from ..domain.generation_observability import draft_counts, text_counts
-from ..storage.sqlite import new_id
+from ..storage.core import new_id
 from ..storage.v5 import V5Database, digest
+from .generation_worker import GenerationWorker
 
 LOG = logging.getLogger(__name__)
 COOKIE = 'campus_v5_session'
@@ -173,11 +178,13 @@ async def invoke(service, method, **kwargs):
 
 async def generate(request_app, uid, job_id, request, key):
     db = request_app.state.v5_database
+    phase = partial(db.job_phase, expected=('pending', 'generating', 'validating'))
     try:
-        db.job_phase(job_id, 'generating', reason='started')
+        if not db.job_phase(job_id, 'generating', reason='started', expected=('pending',)):
+            return
         service = request_app.state.generation_service
         if service is None:
-            db.job_phase(job_id, 'failed', 'MODEL_UNAVAILABLE', reason='provider_unavailable')
+            phase(job_id, 'failed', 'MODEL_UNAVAILABLE', reason='provider_unavailable')
             return
         raw = await asyncio.wait_for(
             invoke(
@@ -194,14 +201,15 @@ async def generate(request_app, uid, job_id, request, key):
         # A provider cannot cause a credential to become immutable level content.
         rendered = json.dumps(raw, ensure_ascii=False) if not isinstance(raw, str) else raw
         if key and key in rendered:
-            db.job_phase(job_id, 'rejected', 'MODEL_INVALID_OUTPUT', reason='credential')
+            phase(job_id, 'rejected', 'MODEL_INVALID_OUTPUT', reason='credential')
             return
-        db.job_phase(job_id, 'validating', reason='generated', counts={**text_counts('draft_response', rendered), **draft_counts(raw)})
+        if not phase(job_id, 'validating', reason='generated', counts={**text_counts('draft_response', rendered), **draft_counts(raw)}):
+            return
         try:
             compiled = await asyncio.to_thread(compile_level, raw, request.room_count, request.difficulty)
         except (ValueError, ValidationError, KeyError, TypeError) as error:
             proof = str(error) in {'PROOF_UNKNOWN', 'UNSOLVABLE', 'CIRCUIT_UNPROVEN', 'WITNESS_REPLAY'}
-            db.job_phase(
+            phase(
                 job_id,
                 'rejected',
                 'PROOF_UNKNOWN' if str(error) == 'PROOF_UNKNOWN' else 'ADMISSION_REJECTED',
@@ -210,15 +218,15 @@ async def generate(request_app, uid, job_id, request, key):
             return
         db.commit_level(job_id, compiled)
     except asyncio.CancelledError:
-        db.job_phase(job_id, 'unknown', 'MODEL_OUTCOME_UNKNOWN', reason='cancelled')
+        phase(job_id, 'unknown', 'MODEL_OUTCOME_UNKNOWN', reason='cancelled')
         raise
     except (TimeoutError, asyncio.TimeoutError):
-        db.job_phase(job_id, 'unknown', 'MODEL_OUTCOME_UNKNOWN', reason='timeout')
+        phase(job_id, 'unknown', 'MODEL_OUTCOME_UNKNOWN', reason='timeout')
     except Exception as error:
         code = getattr(error, 'code', 'MODEL_UNAVAILABLE')
         if code not in {'MODEL_TIMEOUT', 'MODEL_INVALID_OUTPUT', 'MODEL_UNAVAILABLE', 'AI_LIMIT_REACHED', 'MODEL_OUTCOME_UNKNOWN'}:
             code = 'MODEL_UNAVAILABLE'
-        db.job_phase(job_id, 'unknown' if code == 'MODEL_OUTCOME_UNKNOWN' else ('rejected' if code == 'MODEL_INVALID_OUTPUT' else 'failed'), code,
+        phase(job_id, 'unknown' if code == 'MODEL_OUTCOME_UNKNOWN' else ('rejected' if code == 'MODEL_INVALID_OUTPUT' else 'failed'), code,
                      reason=getattr(
                          error,
                          'generation_diagnostic',
@@ -390,7 +398,7 @@ def job(job_id: str, request: Request):
 
 
 @router.post('/level-generations')
-async def new_job(request: Request, background_tasks: BackgroundTasks):
+async def new_job(request: Request):
     p = principal(request, True)
     raw = await raw_body(request, GenerationRequest)
     keys = request.headers.getlist('X-AI-Api-Key')
@@ -406,7 +414,9 @@ async def new_job(request: Request, background_tasks: BackgroundTasks):
             '同一请求标识不能更改内容。' if status == 409 else '当前已有生成任务正在处理，请等待任务结束后再生成。'
         )
     if dispatch:
-        background_tasks.add_task(generate, request.app, p['user_id'], item['job_id'], raw, key)
+        if not request.app.state.generation_worker.submit(p['user_id'], item['job_id'], raw, key):
+            request.app.state.v5_database.job_phase(item['job_id'], 'failed', 'MODEL_UNAVAILABLE', reason='provider_unavailable')
+            return failure(503, 'MODEL_UNAVAILABLE', '生成服务正在停止或仍在释放上次调用，请稍后使用新请求重试。')
     return success({'job': item}, status)
 
 
@@ -549,6 +559,17 @@ async def ai_turn(sid: str, request: Request):
         ))
 
 
+def log_internal_error(request, error):
+    # Traceback locations remain useful without exception text, source lines or
+    # locals: all three can contain provider content, passwords or request keys.
+    frames = [(Path(f.filename).name, f.lineno, f.name) for f in traceback.extract_tb(error.__traceback__)]
+    # Log a registered route template, never the caller's raw path or query.
+    route = request.scope.get('route')
+    method = request.method if request.method in {'GET', 'POST', 'DELETE', 'PUT', 'PATCH', 'HEAD'} else 'OTHER'
+    LOG.error('Unhandled V5 API error on %s %s (%s) stack=%s',
+              method, getattr(route, 'path', '<unmatched>'), type(error).__name__, frames)
+
+
 def install_security(app, *, dev=False):
     hosts = {
         host.strip().lower()
@@ -558,8 +579,9 @@ def install_security(app, *, dev=False):
     if dev:
         hosts.update({'127.0.0.1:5174', 'localhost:5174'})
     allow_forwarded = trust_proxy()
-    schemes = ('http', 'https') if cookie_secure() else ('http',)
-    allowed = {f'{scheme}://{host}' for scheme in schemes for host in hosts}
+    local = lambda host: urlsplit('//'+host).hostname in {'localhost', '127.0.0.1', '::1'}
+    allowed = {f'https://{host}' for host in hosts}
+    allowed.update(f'http://{host}' for host in hosts if local(host) and not allow_forwarded)
     @app.middleware('http')
     async def security(request: Request, call_next):
         if request.url.path.startswith('/api/') and not request.url.path.startswith(PREFIX + '/'):
@@ -568,6 +590,10 @@ def install_security(app, *, dev=False):
             response = failure(400, 'INVALID_HOST', '仅支持指定本机地址。')
         elif not allow_forwarded and any(name.lower() == 'forwarded' or name.lower().startswith('x-forwarded-') for name in request.headers):
             response = failure(400, 'FORWARDED_HEADERS_REJECTED', '不支持转发访问。')
+        elif (allow_forwarded or not local(request.headers.get('host', ''))) and (request.url.scheme != 'https' or not cookie_secure()):
+            # Forwarded headers never establish trust here. The ASGI server must
+            # supply HTTPS using its explicitly trusted proxy configuration.
+            response = failure(400, 'HTTPS_REQUIRED', '非本机或代理访问必须使用 HTTPS 和安全 Cookie。')
         elif (
             request.headers.get('origin') is not None
             and (len(request.headers.getlist('origin')) != 1 or request.headers.get('origin') not in allowed)
@@ -600,8 +626,8 @@ def install_security(app, *, dev=False):
                     else:
                         request._body = b''.join(chunks)
                         response = await call_next(request)
-            except Exception:
-                LOG.exception("Unhandled V5 API error on %s %s", request.method, request.url.path)
+            except Exception as error:
+                log_internal_error(request, error)
                 response = failure(500, 'INTERNAL_ERROR', '服务暂时无法完成请求。')
         response.headers['Content-Security-Policy'] = (
             "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
@@ -619,13 +645,20 @@ def install_security(app, *, dev=False):
         return failure(error.status, error.code, error.message)
     @app.exception_handler(Exception)
     async def internal_error(request, error):
-        LOG.exception("Unhandled V5 API error on %s %s", request.method, request.url.path)
+        log_internal_error(request, error)
         return failure(500, 'INTERNAL_ERROR', '服务暂时无法完成请求。')
 
 
 def create_v5_application(db_path, *, generation_service=None, companion_service=None, runtime=None, provider=None, dev=False):
-    app = FastAPI(title='逃离校园实验室 v5', version='2.0.0', docs_url=None, redoc_url=None, openapi_url=None)
+    @asynccontextmanager
+    async def lifespan(app):
+        try:
+            yield
+        finally:
+            await asyncio.to_thread(app.state.generation_worker.close)
+    app = FastAPI(title='逃离校园实验室 v5', version='2.0.0', docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.state.v5_database = V5Database(db_path)
+    app.state.generation_worker = GenerationWorker(app, generate)
     if generation_service is None or companion_service is None:
         from ..ai.v5 import GenerationService, CompanionService
         if generation_service is None:

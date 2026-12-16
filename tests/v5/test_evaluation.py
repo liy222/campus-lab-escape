@@ -37,6 +37,12 @@ def test_independent_k1_k6_four_states_no_false_pass(isolated_evaluator,index,ex
     if index==4: script['evidence_refs']=[{'evidence_id':'synthetic:unread','snippet':'summary'}]
     provider=MockProvider([script])
     result,audit=asyncio.run(Evaluator(tools,files,provider).evaluate(claim,tools.contract['contract_id'],v5.VERSION))
+    from .conftest import observed_output
+    observed_output(f"k-case-{index}.json", {
+        "index": index, "expected": expected, "observed": result["status"],
+        "paid": result["execution_scope"]["real_paid_judgement"],
+        "mock_dispatches": provider.calls, "human_signoff": result["human_signoff"],
+    })
     assert result['status']==expected
     assert result['execution_scope']['real_paid_judgement'] is False
     assert result['execution_scope']['synthetic_judgement'] is True

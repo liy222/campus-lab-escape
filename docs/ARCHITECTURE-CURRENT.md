@@ -1,39 +1,22 @@
-# 仓库架构与现行 / 历史模块边界导航
+# 当前架构与数据边界
 
-本文档明确区分**现行 V5 生产主线**、**受保护的经典兼容层**与**过程归档/评价材料**，便于评审、维护与后续仓库瘦身定位有效代码。
+桌面 V5 以 `scripts.run_v5` 启动。整个流程使用一台电脑、一个后端进程和本机 SQLite。浏览器提交意图，服务端确认权限、行动、进度、时间和成绩。[启动与复现](../REPRODUCE.md) · [接口合同](../contracts/v2/README.md) · [本轮检查](v5-comprehensive-review.md)
 
----
+## 从入口到结果
 
-## 一、现行 V5 生产主线（Active Mainline）
-
-| 模块层 | 现行 V5 路径 | 职责说明 |
+| 路径 | 负责的事情 | 可核查的边界 |
 |---|---|---|
-| **Web API 与安全边界** | `backend/app/api/v5.py`、`backend/app/main.py` | 账号认证、CSRF、`Host`/`Origin`/`CAMPUS_TRUST_PROXY` 校验、脱敏 500 异常日志、生成任务、共享与校准只读查询 |
-| **生成与规则领域内核** | `backend/app/domain/generated.py`、`blueprints.py`、`structure_variants.py`、`generation_content_v2.py`、`puzzle_purpose.py` | V5 关卡编译与可玩性不变量准入审计（`audit_playability_invariants`）、多路径探索测试器（`explore_playability_paths`，仅测机械不变量）、BFS 证明、未发现线索词汇及动作门控、叙事守卫 |
-| **难度校准引擎** | `backend/app/domain/difficulty_calibration.py` | 结构复杂度档案、确定性规则一致性校验、`v2.0.0` 双入口统一无偏分群统计、`<15%` 异常过难分流与 Wilson 95% 置信区间 / 基准门控 |
-| **持久化与并发隔离** | `backend/app/storage/v5.py`、`sharing.py`、`calibration.py`、`saves.py`、`sqlite.py` | 主表操作、存档快照、共享挑战与提交后按 `share_id` 指纹乐观追加校准表（`level_calibrations`）、以及只追加导入审计/去重副表（`playtest_import_batches`、`playtest_import_players`） |
-| **AI 编排与预算** | `backend/app/ai/v5.py`、`provider.py`、`budget.py` | 通用 `OpenAICompatibleProvider` 基类（支持 `CAMPUS_AI_BASE_URL` / `CAMPUS_AI_MODEL` 与独立模型计价 `CAMPUS_AI_MODEL_*_UNITS`）、严格 `DeepSeekProvider` 子类与 `pricing_source` 标记 |
-| **前端 V5 主线** | `frontend/src/v5/`、`frontend/src/v5/visual/` | 工作台、共享大厅、挑战 HUD/排行榜、校准标签展示、未集齐资料密码/顺序谜题引导 |
-| **契约与验收脚本** | `contracts/v2/`、`scripts/check_v5.py`、`scripts/run_v5.py`、`scripts/run_difficulty_holdout_eval.py`、`scripts/import_human_playtest.py` | 严格 Schema 契约生成与零漂移校验、一键全量门禁、真人盲测严格契约导入（强制 `--batch-id`/`source_sha256`/跨批次去重/`definition_hash` 强校验与 `--verified-manifest` 核验分级） |
-| **V5 核心测试** | `tests/v5/`（含 `tests/v5/fixtures/`） | 全部 V5 契约、并发、校准、可玩性不变量、安全与配置测试（已清除历史 `evidence/` 常量） |
+| [界面入口](../frontend/src/main.tsx) → [工作区](../frontend/src/v5/Workspace.tsx) → [场景](../frontend/src/v5/GeneratedScene.tsx) | 首屏不加载 Phaser，进入经典或生成场景再加载。关卡 ID、主题和创建时间稳定选择美术 | 服务端状态版本决定能否接受回包。封面与游戏共享素材。引擎仍有首次加载成本 |
+| [会话入口](../backend/app/main.py) → [V5 API](../backend/app/api/v5.py) | 校验主机、来源、身份、CSRF 和所有权。本机正式入口为 `127.0.0.1:8001` | 仅回环地址的直接连接允许 HTTP。配置非本地主机或代理时要求 HTTPS 与安全 Cookie。单靠转发头不能证明加密。未验证公网部署 |
+| [任务与存储](../backend/app/storage/v5.py) → [生成线程](../backend/app/api/generation_worker.py) → [生成服务](../backend/app/ai/v5.py) | 事务先记录请求，再由有界线程处理。每个账号最多 1 个在途任务，同一服务全局 2 个。按请求号判断重放 | SQLite 保存状态，Key 仅用于本次内存调用。重启时中断记录按阶段标成失败或未知，不能重新发送。启动器阻止同库重复启动，手动多进程不在支持范围 |
+| [蓝图](../backend/app/domain/blueprints.py) → [结构候选](../backend/app/domain/structure_variants.py) → [编译与准入](../backend/app/domain/generated.py) | 程序选择四种顺序结构之一、权限、答案和通行依赖，AI 提供主题内叙述、名称与谜面参数。校验操作、可见性、可解性并回放 | 生成结果按不可信输入处理，AI 无权写玩家状态。有限[动作词检查](../backend/app/domain/narrative_policy.py)不能排除所有语言歧义 |
+| [共享](../backend/app/storage/sharing.py) → [存档](../backend/app/storage/saves.py) | 同一关卡共用固定定义。每个账号的私人试玩、共享进度与存档分开。有效成绩在行动通关事务中产生 | 计时不随本轮读档重置。跨轮读档转练习。按有效通关记录推导个人最佳，不维护第二份可变榜单 |
+| [校准领域规则](../backend/app/domain/difficulty_calibration.py) → [校准存储](../backend/app/storage/calibration.py) | 结构预测、遥测分群及版本快照分开。通关或重开后释放写锁再计算，按同一共享关卡的尝试指纹进行冲突检查 | 缓存按定义摘要和难度区分，锁保护且读写深复制，最多 256 项。外部批次可提供同房时间基准，站内实时统计缺此基准时不把普通、困难升级为高置信 |
+| [提供方](../backend/app/ai/provider.py) → [预算](../backend/app/ai/budget.py) | 服务端选择模型与费率。客户端无法以请求更改模型地址或预算。当前支持配置兼容端点与 DeepSeek | 只向事先配置并信任的提供方提交所需内容。不要把账号、凭据、完整定义和原始异常发给模型或记录到评阅日志 |
 
----
+## 兼容层和历史材料
 
-## 二、受保护的历史经典兼容层（Classic Legacy Compatibility）
-
-以下模块服务于早期 3.4 经典三房间版本及对应回归门禁（`tests/api/` 156 项全量验收），为保持向后兼容与演示模式而独立保留，不承担 V5 新生成业务：
-
-- 后端经典领域：`backend/app/domain/{rules,models,graybox_*,mini_*,puzzle_*,upgrade_*}.py`
-- 后端经典路由与 AI：`backend/app/api/routes.py`、`backend/app/ai/{runtime,context,hints,mock,types}.py`、`backend/app/storage/ai.py`
-- 前端经典页面：`frontend/src/{App,Assistant,api,game,style.css}` 与 `frontend/src/components/`
-- 经典契约与回归：`contracts/{api.schema.json,routes.json,check_contracts.py}`、`tests/api/`
-
----
-
-## 三、过程归档与评审证据目录（Historical Archives）
-
-以下目录为课程工程过程证据与阶段评价产物，运行时代码不得依赖其中内容：
-
-- `evidence/`：历史开发阶段验证快照与过程证据（单元测试 `test_planner_fixed.py` 已解耦迁至 `tests/v5/fixtures/`）。
-- `evaluation/`：独立静态/冻结源哈希评价框架（`trusted/`、`v5/`、`runs/`）。
-- `output/`、`review/`、`release/`、`docs/history/`：阶段汇报、对抗回传包与历史决策归档（`output/art-concepts/` 中 99 张已追踪的大尺寸 PNG 已自 Git 清理，仅保留轻量 JSON/MD/SVG 清单与本地未追踪回传包）。
+- [基础存储](../backend/app/storage/core.py)提供 SQLite 连接、事务和共用表。V5 进程启动时不加载五代经典规则。[经典存储](../backend/app/storage/sqlite.py)和经典规则用于兼容，V5 经典会话及旧版独立入口仍需它们。账号数据库与旧版 `data/game-v3.4.sqlite` 分开。
+- [旧版入口](V5-TAKEOVER-CHECK.md)用于访问经典库，不能恢复新版进度。共享迁移异常按[恢复手册](v5-sharing-recovery.md)先从备份生成隔离副本。
+- `tests/api` 与 `tests/v5` 使用自带夹具。当前 Python 复现从临时源码副本运行，浏览器单独使用构建产物与模拟服务。旧视觉脚本只对应各自阶段，现行入口见[复现说明](../REPRODUCE.md)。
+- [当前评价器](../evaluation/current.py)检查受控范围的运行结果。`evaluation/v5` 的历史登记、`evaluation/trusted` 及原始评价只解释对应版本。`evidence/`、`release/archives/`、`experiments/runs/` 原位保留，游戏运行无需这些档案。

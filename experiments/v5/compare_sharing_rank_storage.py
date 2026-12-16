@@ -5,6 +5,7 @@ from statistics import median
 import sqlite3
 from time import perf_counter_ns
 
+from backend.app.storage import calibration
 from backend.app.storage.sharing import SharingDatabaseMixin
 
 
@@ -52,23 +53,37 @@ class FixtureDatabase(SharingDatabaseMixin):
         self.connection = sqlite3.connect(":memory:")
         self.connection.row_factory = sqlite3.Row
         self.connection.executescript(ATTEMPTS)
+        calibration.migrate(self.connection)
 
     @contextmanager
     def transaction(self):
         yield self.connection
 
     def _accessible_share(self, connection, uid, share_id):
-        return {"author_id": "0000"}
+        return {"author_id": "0000", "metadata_json": '{"difficulty":"normal"}',
+                "level_id": "fixture-level", "definition_hash": "a" * 64}
 
     def derived_leaderboard(self, uid, share_id):
         with self.transaction() as connection:
+            share = self._accessible_share(connection, uid, share_id)
             rows = connection.execute(RANK_BEST, (share_id,)).fetchall()
+            summary = calibration.latest_calibration(
+                connection, share["level_id"], definition_hash=share["definition_hash"],
+                requested_difficulty=json.loads(share["metadata_json"])["difficulty"])
+            snapshots = calibration.attempt_calibration_map(connection, [r["attempt_id"] for r in rows])
         fields = ("rank", "attempt_id", "username", "elapsed_ms", "finished_at", "hint_count", "companion_count")
         def public(row):
-            return {k: row[k] for k in fields} | {"is_author": row["user_id"] == "0000"}
+            snap = snapshots.get(row["attempt_id"])
+            return {k: row[k] for k in fields} | {
+                "is_author": row["user_id"] == share["author_id"],
+                "calibration_version": snap["calibration_version"] if snap else "0.0.0-rule",
+                "calibration_sample_window": snap["sample_window"] if snap else "uncollected",
+                "calibration_evidence_status": snap["evidence_status"] if snap else "uncalibrated",
+            }
         return {"share_id": share_id, "entries": [public(row) for row in rows[:50]],
                 "own_entry": next((public(row) for row in rows if row["user_id"] == uid), None),
-                "total_players": len(rows)}
+                "total_players": len(rows), "leaderboard_scope": "per_level_fastest_time",
+                "level_calibration": summary}
 
 
 def timed(operation):
@@ -103,7 +118,13 @@ def compare(players):
         for _ in range(3):
             current()
             materialized()
-        samples = [(timed(current), timed(materialized)) for _ in range(21)]
+        samples = []
+        for i in range(21):
+            if i % 2:
+                alternate = timed(materialized)
+                samples.append((timed(current), alternate))
+            else:
+                samples.append((timed(current), timed(materialized)))
         with c:
             try:
                 c.execute("SAVEPOINT simulated_result")
@@ -135,5 +156,6 @@ def compare(players):
 if __name__ == "__main__":
     print(json.dumps({
         "sqlite": sqlite3.sqlite_version, "storage": "in-memory single share and process",
+        "scope": "21 alternating read pairs, default calibration with no snapshots. No network or disk.",
         "cases": [compare(50), compare(500)],
     }, indent=2))

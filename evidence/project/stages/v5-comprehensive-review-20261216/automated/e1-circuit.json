@@ -1,0 +1,44 @@
+{
+  "design": "E1 fixed board. First solution only. Alternating order, same process, 11 paired trials.",
+  "baseline_revision": "932ea6971ccef6877e740a700269ca1cdfc3e099",
+  "python_version": "3.14.7",
+  "checked_per_call": {
+    "baseline": 92168,
+    "validated_witness": 1
+  },
+  "identical_validated_solution": true,
+  "median_ms": {
+    "baseline": 112.6274,
+    "validated_witness": 0.0197
+  },
+  "elapsed_ns": {
+    "baseline": [
+      130439000,
+      111412100,
+      112738800,
+      118455200,
+      121118600,
+      118586200,
+      105462600,
+      105288600,
+      112627400,
+      107804100,
+      107379600
+    ],
+    "validated_witness": [
+      42100,
+      28200,
+      20200,
+      17400,
+      20500,
+      17500,
+      19700,
+      17200,
+      19700,
+      17300,
+      20800
+    ]
+  },
+  "lower_median": true,
+  "limits": "One board. No model latency or end-to-end gameplay timing measured."
+}

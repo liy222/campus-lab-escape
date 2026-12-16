@@ -1,0 +1,37 @@
+> campus-lab-escape@0.1.0 build
+> tsc --noEmit && vite build --outDir <repo>/output/local-full-review-20261216/v5-built
+
+vite v7.3.6 building client environment for production...
+transforming...
+✓ 79 modules transformed.
+
+(!) outDir <repo>\output\local-full-review-20261216\v5-built is not inside project root and will not be emptied.
+Use --emptyOutDir to override.
+
+rendering chunks...
+computing gzip size...
+../output/local-full-review-20261216/v5-built/index.html                            0.34 kB │ gzip:   0.27 kB
+../output/local-full-review-20261216/v5-built/assets/Workspace-CwupQYIm.css        29.17 kB │ gzip:   7.50 kB
+../output/local-full-review-20261216/v5-built/assets/index-B7yrKcD4.css            43.46 kB │ gzip:  10.72 kB
+../output/local-full-review-20261216/v5-built/assets/Settlement-BG-kTHVL.js         2.03 kB │ gzip:   0.87 kB
+../output/local-full-review-20261216/v5-built/assets/painted-BYp-rCU1.js            2.05 kB │ gzip:   1.16 kB
+../output/local-full-review-20261216/v5-built/assets/Room1-CnJR-B91.js              3.16 kB │ gzip:   1.45 kB
+../output/local-full-review-20261216/v5-built/assets/Room2-DaqJ3TYe.js              4.05 kB │ gzip:   1.68 kB
+../output/local-full-review-20261216/v5-built/assets/Room3-C8zYlxhR.js              4.76 kB │ gzip:   1.96 kB
+../output/local-full-review-20261216/v5-built/assets/Room1Scene-B0JEKjcz.js         6.83 kB │ gzip:   2.87 kB
+../output/local-full-review-20261216/v5-built/assets/Room3Scene-COC_wCr3.js         7.10 kB │ gzip:   3.21 kB
+../output/local-full-review-20261216/v5-built/assets/RoomChrome-BfeeI69x.js         7.39 kB │ gzip:   2.98 kB
+../output/local-full-review-20261216/v5-built/assets/Room2Scene-DcljKsOj.js         9.38 kB │ gzip:   4.06 kB
+../output/local-full-review-20261216/v5-built/assets/Assistant-Dy7svQ9N.js         18.78 kB │ gzip:   7.09 kB
+../output/local-full-review-20261216/v5-built/assets/GeneratedPlay-D_1-r_wP.js     32.71 kB │ gzip:  11.95 kB
+../output/local-full-review-20261216/v5-built/assets/App-DWdUyFA2.js               57.25 kB │ gzip:  16.60 kB
+../output/local-full-review-20261216/v5-built/assets/Workspace-DnDgxHRX.js        120.70 kB │ gzip:  19.58 kB
+../output/local-full-review-20261216/v5-built/assets/index-BfVZ8_kt.js            224.48 kB │ gzip:  70.44 kB
+../output/local-full-review-20261216/v5-built/assets/phaser-lfjrd5S3.js         1,388.18 kB │ gzip: 371.84 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 6.31s
+exit=0

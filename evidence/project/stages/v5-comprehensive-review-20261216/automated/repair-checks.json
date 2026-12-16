@@ -1,0 +1,17 @@
+{
+  "scope": "Narrow development rechecks only, summary projected from pytest output without workstation paths. Use current/pytest.txt for the complete named rerun.",
+  "checks": [
+    {
+      "label": "after two initial test failures",
+      "exit_code": 0,
+      "warning": "StarletteDeprecationWarning for httpx in starlette.testclient",
+      "observed": "5 passed, 1 warning in 4.84s"
+    },
+    {
+      "label": "affected checks after evaluator and baseline changes",
+      "exit_code": 0,
+      "warning": "StarletteDeprecationWarning for httpx in starlette.testclient",
+      "observed": "23 passed, 1 warning in 2.64s"
+    }
+  ]
+}

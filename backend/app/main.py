@@ -4,11 +4,12 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from .api.routes import router
-from .storage.sqlite import Store, error_body, new_id, select_rules
+from .storage.core import error_body, new_id
 
 
 def create_app(sqlite_path: str | Path | None = None, *, db_path: str | Path | None = None, provider=None, runtime=None, gameplay_version="legacy") -> FastAPI:
+    from .api.routes import router
+    from .storage.sqlite import Store, select_rules
     application = FastAPI(title="逃离校园实验室", version="0.1.0")
     rules = select_rules(gameplay_version)
     database_name = {"2.0.0": "game.sqlite", "3.1.0": "game-v3.1.sqlite", "3.2.0": "game-v3.2.sqlite", "3.3.0": "game-v3.3.sqlite", "3.4.0": "game-v3.4.sqlite"}[rules.LEVEL_VERSION]

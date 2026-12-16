@@ -2,7 +2,7 @@
 
 Every paid-path dispatch in this module is a local fake. The real production
 ledger, credential environment, PaidProvider transport, and network are never
-used. Registered V5 evidence is read-only input for the evaluator context.
+used. The evaluator input is a temporary synthetic registration.
 """
 from __future__ import annotations
 
@@ -26,36 +26,53 @@ INPUT_HASH = "a" * 64
 GATE_HASH = "b" * 64
 
 
-@pytest.fixture(scope="module")
-def registered_inputs():
-    """Load registered claims and evidence without opening the budget DB."""
-    files, tools, context = v5.load_v5()
-    report = context.precheck(tools)
-    return files, tools, context, report
-
-
 @pytest.fixture
-def registered_v5(registered_inputs, monkeypatch):
-    files, tools, context, archived_report = registered_inputs
-    # Keep real evidence bindings and coverage. Only exempt drift of historical
-    # source files so these local fakes exercise the paid gate after preflight.
-    issues = [issue for issue in archived_report["issues"] if not (
-        issue["code"] in {"V5_SOURCE_RAW_MISMATCH", "V5_IDENTITY_CHANGED_DURING_PRECHECK"}
-        and issue.get("path") in context.registration["sources"]
-    )]
-    monkeypatch.setattr(context, "ready", True)
+def registered_v5(tmp_path):
+    """Exercise the real precheck on a distinct, synthetic registration.
 
-    def precheck(current_tools):
-        assert current_tools is tools
-        result = copy.deepcopy(archived_report)
-        result["issues"] = list(issues)
-        if not context.ready:
-            result["issues"].append({"code": "V5_REGISTRATION_NOT_READY"})
-        result["status"] = "NOT_READY" if result["issues"] else "READY"
-        return result
-
-    monkeypatch.setattr(context, "precheck", precheck)
+    Nothing here can satisfy a production release. No archived observations,
+    production registration, source-drift exemptions or fake precheck are used.
+    """
+    release, candidate = "v5-calibration", "qa-only"
+    source = "test-source.json"
+    (tmp_path / source).write_bytes(v5.json_bytes({"synthetic": True}))
+    sources = {source: v5.sha256((tmp_path / source).read_bytes())}
+    registration = {"release_id": release, "candidate_id": candidate,
+                    "sources": sources, "evidence": [], "runtime_records": []}
+    checks = {
+        "V5-C1": v5._json(v5.ROOT + "fixtures/support.json")["checks"],
+        "V5-C2": {"owner_id": "a", "intruder_id": "b", "requests": [
+            {"operation": op, "http_status": 404, "target_before_sha256": INPUT_HASH,
+             "target_after_sha256": INPUT_HASH} for op in ("read", "restore")]},
+        "V5-C3": {"original_definition_sha256": INPUT_HASH,
+                  "restores": [{"moment_id": n, "saved_state_sha256": n * 64,
+                                "restored_state_sha256": n * 64,
+                                "restored_definition_sha256": INPUT_HASH} for n in "123"],
+                  "bad_saves": [{"rejected": True, "current_before_sha256": GATE_HASH,
+                                 "current_after_sha256": GATE_HASH}]},
+    }
+    claims = []
+    for cid in v5.CLAIMS:
+        eid, name = release + ":" + cid, cid + ".json"
+        proof = {"release_id": release, "candidate_id": candidate, "claim_id": cid,
+                 "exit_code": 0, "checks": checks[cid],
+                 "provenance": {"synthetic": True, "actual_product_execution": False}}
+        data = v5.json_bytes({**proof, "source_before": sources, "source_after": sources})
+        (tmp_path / name).write_bytes(data)
+        registration["evidence"].append({
+            "evidence_id": eid, "path": name, "raw_sha256": v5.sha256(data),
+            "windows": {"summary": {"kind": "json_fields", "fields": list(proof)}}})
+        registration["runtime_records"].append({
+            "evidence_id": eid, "release_field": "release_id", "candidate_field": "candidate_id",
+            "before_field": "source_before", "after_field": "source_after", "exit_field": "exit_code"})
+        claims.append(v5._claim(cid, release, [{"evidence_id": eid, "snippet": "summary"}]))
+    files, tools, context = v5._tools(tmp_path, v5._json(v5.ROOT + "contract.json"),
+                                      registration, v5._installation(), claims)
+    report = context.precheck(tools)
+    assert report["status"] == "READY" and not report["deterministic_findings"]
+    assert all(context.coverage[cid]["status"] == "complete" for cid in v5.CLAIMS)
     return files, tools, context
+
 
 
 class _ForbiddenEnvironment:

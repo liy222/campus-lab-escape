@@ -85,7 +85,7 @@ export default function SharedLibrary({
           const cover = theme.pack ? packBackground(theme.pack, 'neutral_lab', {
             level_id: level.level_id,
             created_at: level.created_at
-          }).background.src : '/art-handpainted/backgrounds/r1-room-shell.png';
+          }).background.src : '/art-handpainted/backgrounds/r1-room-shell.webp';
           return <li
           className="v5-level-card v5-shared-card"
           key={level.share_id}

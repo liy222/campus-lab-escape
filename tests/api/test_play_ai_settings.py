@@ -16,13 +16,13 @@ import uuid
 
 os.environ['AI_PROVIDER'] = 'mock'  # Never load .env or instantiate a paid default.
 from fastapi.testclient import TestClient
+from backend.app.ai.budget import BudgetLedger
 from backend.app.ai.provider import DeepSeekProvider, ProviderError, ProviderResult
 from backend.app.ai.runtime import Runtime
 from backend.app.main import create_app
 
 KEY_A = 'SYNTHETIC_QA_SENTINEL_A_NOT_A_REAL_KEY'
 KEY_B = 'SYNTHETIC_QA_SENTINEL_B_NOT_A_REAL_KEY'
-ROOT = Path(__file__).resolve().parents[2]
 
 
 def final(provider='deepseek'):
@@ -44,6 +44,14 @@ class Injected:
 class PlayAiSettings(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix='play-ai-offline-qa-')
+        # Preserve the provider's canonical-path check against a fresh project
+        # root. Constructing a real ledger may initialize SQLite tables, even
+        # when the network operation itself is mocked.
+        root = Path(self.temp.name)
+        self.ledger = BudgetLedger(root / 'data' / 'ai-budget.sqlite')
+        self.enterContext(patch('backend.app.ai.provider.PROJECT_ROOT', root))
+        self.enterContext(patch('backend.app.ai.provider.BudgetLedger',
+                                side_effect=lambda: BudgetLedger(self.ledger.path)))
         self.db = Path(self.temp.name) / 'game.sqlite'
         self.injected = Injected()
         self.app = create_app(self.db, runtime=Runtime(self.injected))
@@ -186,8 +194,8 @@ class PlayAiSettings(unittest.TestCase):
         async def complete(provider, *args, **kwargs):
             seen.append((provider.ledger.path, provider.ledger.snapshot()))
             return final()
-        canonical = ROOT / 'data' / 'ai-budget.sqlite'
-        before = hashlib.sha256(canonical.read_bytes()).hexdigest() if canonical.exists() else None
+        canonical = self.ledger.path
+        before = hashlib.sha256(canonical.read_bytes()).hexdigest()
         with patch.dict(os.environ, {'MODEL_BASE_URL': 'https://invalid.example', 'MODEL_NAME': 'unapproved', 'AI_BUDGET_PATH': str(Path(self.temp.name) / 'override.sqlite')}):
             with patch.object(DeepSeekProvider, 'complete', complete):
                 self.assertEqual(self.turn('deepseek', KEY_A).status_code, 200)
@@ -196,8 +204,7 @@ class PlayAiSettings(unittest.TestCase):
         self.assertEqual([p for p, _ in seen], [canonical.resolve(), canonical.resolve()])
         self.assertEqual(seen[0][1], seen[1][1])
         self.assertFalse((Path(self.temp.name) / 'override.sqlite').exists())
-        if before:
-            self.assertEqual(hashlib.sha256(canonical.read_bytes()).hexdigest(), before, 'Existing canonical budget changed during selection')
+        self.assertEqual(hashlib.sha256(canonical.read_bytes()).hexdigest(), before, 'Existing canonical budget changed during selection')
 
 
 if __name__ == '__main__':

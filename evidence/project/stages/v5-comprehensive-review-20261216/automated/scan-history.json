@@ -1,0 +1,55 @@
+{
+  "command": "python -B scripts/audit_repository.py --revision TREE --output NEW_FILE",
+  "observations": [
+    {
+      "tree": "b1046bcd7a9ee504a15538e2f5f1052b91ab7045",
+      "exit_code": 1,
+      "current_findings": {
+        "current_missing": {
+          "count": 1,
+          "examples": [
+            [
+              "docs/v5-comprehensive-review.md",
+              "evidence/project/stages/v5-comprehensive-review-20261216/README.md"
+            ]
+          ]
+        }
+      },
+      "note": "The delivery index was not yet staged."
+    },
+    {
+      "tree": "57e91d488fd8c60b48333c2679c0a9a5640842fc",
+      "exit_code": 1,
+      "current_findings": {
+        "current_fragment_missing": {
+          "count": 4,
+          "examples": [
+            [
+              "docs/v5-sharing-recovery.md",
+              "evidence/project/stages/v5-comprehensive-review-20261216/automated/current/pytest.txt#L717"
+            ],
+            [
+              "evidence/project/README.md",
+              "docs/TEACHER-REVIEW.md#快速复现"
+            ],
+            [
+              "evidence/project/stages/v5-comprehensive-review-20261216/README.md",
+              "evidence/project/stages/v5-comprehensive-review-20261216/automated/current/pytest.txt#L265"
+            ],
+            [
+              "evidence/project/stages/v5-comprehensive-review-20261216/README.md",
+              "evidence/project/stages/v5-comprehensive-review-20261216/automated/current/pytest.txt#L717"
+            ]
+          ]
+        }
+      },
+      "note": "Three text log fragments unsupported by scanner plus one renamed section. Log line numbers now in link captions and section reference updated."
+    },
+    {
+      "tree": "48bfb91de93f2ca9b3b85793186a42d3299132ab",
+      "exit_code": 0,
+      "current_findings": {},
+      "note": "Current links and supported fragments verified. Archived relative links use the separate map."
+    }
+  ]
+}

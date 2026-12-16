@@ -1,0 +1,28 @@
+> campus-lab-escape@0.1.0 test
+> node --test tests/*.test.mjs
+
+✔ mutations bind CSRF and account context; reads do not send a body (34.8057ms)
+✔ late response after identity change is rejected without invalidating the new account (1.4956ms)
+✔ authentication failures clear credentials and invalidate once (1.0037ms)
+✔ a bound classic adapter refuses a different identity before sending (0.6533ms)
+✔ model keys stay in headers and are removed from companion content (1.8511ms)
+✔ reflected arbitrary vendor key is redacted from an error (0.9581ms)
+✔ malformed and failed network responses give an uncertain result without retry (0.7415ms)
+✔ sanitizer removes all exact key occurrences and conventional secret tokens (0.3699ms)
+✔ an aborted request reports uncertainty and never retries the mutation (7.9691ms)
+✔ run responses cannot cross sessions, roll back revisions, revive retired generations or update an unmounted view (2.4335ms)
+✔ restart may advance generation and equal-revision synchronization remains valid (0.2918ms)
+✔ straight and elbow circuit terminals rotate clockwise for all server rotations (1.4692ms)
+✔ elapsed display carries hours, floors fractions and clamps negatives (0.367ms)
+✔ an unready code lock explains missing evidence and does not expose submission (13.2321ms)
+✔ an admitted code lock exposes a disabled empty draft and enables a filled draft (3.2744ms)
+✔ a sequence draft cannot submit early or after completion (3.065ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 742.6653
+exit=0

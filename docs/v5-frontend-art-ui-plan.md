@@ -85,7 +85,7 @@
 
 沿用用户此前接受的R1 v3柔和细节手绘方向，参考：
 
-- [R1 v3样图](../output/art-concepts/r1-night-lab-v3-details.png)
+- [R1 v3 样图（原始提交）](https://github.com/liy222/campus-lab-escape/blob/cfef8346bda13f152b2bca01c8d94d71f3bebd34/output/art-concepts/r1-night-lab-v3-details.png)
 - [原风格提示与边界](../output/art-concepts/r1-night-lab-v3-details-prompt.md)
 - [已有手绘包说明](../output/art-concepts/SCENES.md)
 

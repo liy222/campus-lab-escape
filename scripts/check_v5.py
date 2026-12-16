@@ -11,6 +11,8 @@ import platform
 import re
 import subprocess
 import sys
+import tempfile
+import shutil
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -93,10 +95,12 @@ def main() -> int:
         "candidate_reference": str(args.candidate.resolve()) if args.candidate else None,
         "limitations": ["This scoped runner is not a complete privacy/security audit.", "No paid model calls are made."],
     }
+    workspace = tempfile.TemporaryDirectory(prefix="campus-v5-check-")
+    scratch = Path(workspace.name)
     environment = os.environ.copy()
     environment.update({"AI_PROVIDER": "mock", "PYTHONUTF8": "1", "PYTHONDONTWRITEBYTECODE":"1",
-                        "SQLITE_PATH": str(directory / "isolated-data" / "game-v5.sqlite"),
-                        "V5_QA_OUTPUT": str(directory)})
+                        "SQLITE_PATH": str(scratch / "game-v5.sqlite"),
+                        "V5_QA_OUTPUT": str(scratch / "observations")})
     result = 0
     try:
         if args.suite == "evidence":
@@ -131,9 +135,6 @@ def main() -> int:
                 summary["status"] = "PASS" if result == 0 else "FAIL"
         else:
             if args.suite == "all":
-                # Some scoped tests write to a fixed historical evidence tree.
-                # The full run keeps its own logs and contract report in --output.
-                environment.pop("V5_QA_OUTPUT", None)
                 python = [sys.executable, "-X", "utf8", "-B"]
                 pytest = [*python, "-m", "pytest", "-vv", "--color=no", "-o", "console_output_style=classic"]
                 commands = [
@@ -170,14 +171,11 @@ def main() -> int:
                         result = _run([sys.executable, str(v2_checker), "--output",
                                        str(directory / "contracts-report.json")], directory, environment, summary)
             elif args.suite == "browser":
-                browser_script = ROOT / "tests/v5/run_browser.mjs"
-                if not browser_script.is_file():
-                    result = 2
-                    summary["status"] = "NOT_READY"
-                    summary["error"] = "tests/v5/run_browser.mjs is absent; no browser suite was run"
-                else:
-                    command = [shutil_which_node(), str(browser_script), "--output", str(directory)]
-                    result = _run(command, directory, environment, summary)
+                environment.update(CAMPUS_PYTHON=sys.executable, V5_BROWSER_OUTPUT=str(directory))
+                for entry in ("run_sharing_browser.mjs", "run_key_safety_browser.mjs"):
+                    result = _run([shutil_which_node(), "tests/v5/" + entry], directory, environment, summary)
+                    if result:
+                        break
             else:
                 files = [ROOT / path for path in SUITES[args.suite] if (ROOT / path).is_file()]
                 if not files:
@@ -200,6 +198,9 @@ def main() -> int:
         summary["status"] = "FAIL"
         summary["error"] = f"{type(error).__name__}: {error}"
     finally:
+        for receipt in sorted((scratch / "observations").glob("*.json")):
+            shutil.copyfile(receipt, directory / receipt.name)
+        workspace.cleanup()
         after = source_hashes()
         summary["source_hashes_after"] = after
         summary["source_unchanged"] = before == after

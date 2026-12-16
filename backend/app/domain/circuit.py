@@ -1,4 +1,4 @@
-"""Public module geometry and reciprocal-port graph proof, without answer arrays."""
+"""Fixed module geometry, private solution and public projection."""
 SIDES = ('N', 'E', 'S', 'W')
 DELTAS = ((-1, 0), (0, 1), (1, 0), (0, -1))
 SHAPES = ('I', 'I', 'L', 'L', 'I', 'I', 'L', 'I', 'L')
@@ -6,6 +6,9 @@ INITIAL_ROTATIONS = (0,) * 9
 SOURCE = {'module_id': 'c00', 'side': 'W'}
 SINK = {'module_id': 'c10', 'side': 'W'}
 MODULE_IDS = tuple(f'c{row}{column}' for row in range(3) for column in range(3))
+# Private Host witness for the fixed geometry. Every consumer still submits
+# real rotate/submit actions through connected(); never exposed as public data.
+PROVEN_ROTATIONS = (1, 1, 2, 2, 0, 0, 0, 1, 3)
 
 
 def ports(index, rotation):

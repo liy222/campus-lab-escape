@@ -1,0 +1,38 @@
+{
+  "scope": "Synthetic counterexamples only. Independent source review and first probes by a separate Codex reviewer. After-fix checks by implementation owner. No human or external peer run.",
+  "initial_setup": "System Python did not have the dependencies (exit 1). Probe on project Python completed (exit 0).",
+  "origin": "Local scratch fixtures. SHA256 identifies inputs, not a signature.",
+  "synthetic_log": {
+    "fixture_registry_sha256": "520ee875d5bc736df6d95117a9afbb436f5a4142df73a25dd486d6772c5a18b3",
+    "method": "Unverified self-contained fixture claiming successful tests. No product test was actually run by this fixture. No external digest supplied.",
+    "before": "PASS",
+    "before_pass_count": 8,
+    "after": {
+      "status": "INSUFFICIENT_EVIDENCE",
+      "reason": "EXPECTED_DIGEST_REQUIRED",
+      "contract": "campus-offline-2",
+      "scope": "Named offline observations only",
+      "human_signoff": null,
+      "real_model_calls": 0,
+      "release_approval": false
+    }
+  },
+  "invalid_baseline": {
+    "fixture_sha256": "f241ce03f41a838a04156cdef106eefb2bfb60a82f9315cf687a5cd0b005add6",
+    "method": "2 rooms, 100 easy attempts with only one success (1s), 100 normal attempts with 58 successes (400s). All synthetic.",
+    "before": {
+      "level_id": "level-normal",
+      "room_baseline_checked": true,
+      "room_baseline_seconds": {
+        "easy": 1.0
+      },
+      "calibration_confidence": "high"
+    },
+    "after": {
+      "level_id": "level-normal",
+      "room_baseline_checked": false,
+      "room_baseline_seconds": {},
+      "calibration_confidence": "medium"
+    }
+  }
+}

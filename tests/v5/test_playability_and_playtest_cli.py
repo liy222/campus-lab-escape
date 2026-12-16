@@ -535,7 +535,7 @@ def test_import_human_playtest_write_db_atomic_and_fail_closed(tmp_path):
 
 
 def test_cohorts_and_records_paths_are_equivalent_v2():
-    assert CALIBRATION_ALGORITHM_VERSION == "2.0.0"
+    assert CALIBRATION_ALGORITHM_VERSION == "2.1.0"
     records_payload = {
         "records": [
             {"is_author": False, "repeat_attempt": False, "hint_count": 0, "completed": True, "elapsed_seconds": 500, "post_full_hint_completed": True},

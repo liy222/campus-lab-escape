@@ -2,7 +2,9 @@
 
 校园主题密室逃脱桌面网页项目，使用 React / TypeScript / Phaser、FastAPI 与 SQLite。复用规则后端、账号、AI伙伴和存档体系，通过程序约束合法关卡结构，由AI生成故事、名称与谜面参数。
 
-**评阅入口** · [本地启动](#本地运行) · [定向复现与课程材料](docs/TEACHER-REVIEW.md#快速复现) · [本次交付证据](evidence/project/stages/course-review-current-20261210/README.md)
+**评阅入口** · [本地启动](#本地运行) · [快速复现](REPRODUCE.md) · [教师索引](docs/TEACHER-REVIEW.md) · [当前结果和失败记录](evidence/project/stages/v5-comprehensive-review-20261216/README.md)
+
+12 月 16 日复审保留现有四种顺序结构和旧存档。运行美术已转 WebP。首次评阅可先按[复现说明](REPRODUCE.md)跑一轮离线检查，或直接双击[匿名试玩表](docs/review/playtest.html)。完整评分原件仍在仓库中。[17 项复审处置](docs/v5-comprehensive-review.md)
 
 ## 当前功能与状态
 
@@ -42,13 +44,13 @@ V5 也可通过 `python -m scripts.run_v5 --open-browser` 启动。V5 开发模�
 | 入口 | 用途 |
 |---|---|
 | [架构与模块边界导航](docs/ARCHITECTURE-CURRENT.md) | 区分现行 V5 生产主线、经典兼容层与历史归档目录 |
-| [真人盲测校准导入脚本](scripts/import_human_playtest.py) | 导入外部匿名真人试玩日志执行无偏难度校准（`--input <json\|jsonl>`） |
+| [试玩数据导入](scripts/import_human_playtest.py) · [结对记录空表](docs/review/peer-record.md) | 按关卡排除重复、作者、外部攻略记录，保留辅助尝试在分母中。默认分析不写库 |
 | [老师评阅索引](docs/TEACHER-REVIEW.md) | 按课程要求阅读设计、实现及实际证据 |
 | [正式构建计划](docs/v5-build-plan.md) / [共享扩展规格](docs/v5-sharing-leaderboard-plan.md) | 范围、规则、任务依赖、验收与边界 |
 | [PLAN](PLAN.md) / [STATUS](STATUS.md) / [DECISIONS](DECISIONS.md) / [AGENTS](AGENTS.md) | 当前进度、历史决策与开发约定 |
 | [固定证据入口](evidence/project/README.md) / [阶段索引](evidence/project/index.json) | 自动结果、日志、实验、评价及真人核验 |
 | [接口合同](contracts/v2/README.md) / [观测与评价标准](docs/v5-evaluation.md) | 类型/路由和生成阶段观测方式 |
-| [实验](experiments/v5/README.md) / [评价器](evaluation/v5/README.md) | 有限工程实验和来源固定的C1–C3评价 |
+| [工程实验](experiments/v5/README.md) / [本版检查器](evaluation/current.py) / [旧版评价](evaluation/v5/README.md) | 区分当前实测、确定性检查和历史模型判读 |
 | [原始根文档归档](docs/history/repository-notes-20261111/README.md) | 精简前的完整正文、来源及原字节 |
 
 旧测试与付费评价仅说明对应源码及样本。11月2日C1–C3真实评价3/3 PASS不覆盖后加的共享代码；六次生成样本全部通过也不是普遍成功率统计。五主题整体体验、普遍AI质量及真人时长/难度仍有未确认范围。后续按实际改动做必要定向验证，不因文档整理重复全套测试或付费调用。

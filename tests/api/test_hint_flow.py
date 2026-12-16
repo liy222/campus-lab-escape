@@ -19,10 +19,10 @@ from tests.api.test_r1 import HTTPFixture
 from tests.api import test_upgrade_v33 as manual
 from tests.api import test_upgrade_v34 as old
 
-ROOT = Path(__file__).resolve().parents[2]
+FIXTURE = json.loads((Path(__file__).with_name('fixtures') / 'classic_walkthrough.json').read_text(encoding='utf-8'))
 RECORDS = []
-ROUTE = [(x['tool'], x['arguments']) for x in json.loads((ROOT / 'evidence/documentation/gameplay-walkthrough-20261018/verification.json').read_text(encoding='utf-8'))['route_steps']]
-ORIGINAL = json.loads((ROOT / 'evidence/review/default-hints-20261018/probe.json').read_text(encoding='utf-8'))['template_rendering']
+ROUTE = [(tool, arguments) for tool, arguments in FIXTURE['route']]
+ORIGINAL = FIXTURE['template_rendering']
 FORBIDDEN = ('4217', '2117', '4792', 'LAB-42', 'ventilation, cooling, lighting, safety', '通风 → 冷却 → 照明 → 安全')
 
 

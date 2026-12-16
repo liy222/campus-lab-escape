@@ -281,7 +281,9 @@ def test_original_strict_json_schema_precede_narrative_guard(monkeypatch, kind, 
 
 
 def test_revision_policy_matches_guard_examples():
-    assert v2.NARRATIVE_GUARD_REVISION == EXAMPLES['policy_revision'] == '1'
+    # The frozen revision-1 examples remain a regression subset of policy 2.
+    assert EXAMPLES['policy_revision'] == '1'
+    assert v2.NARRATIVE_GUARD_REVISION == '2'
 
 
 def test_one_production_mock_send_rejected_worker_publishes_no_level(tmp_path, monkeypatch):

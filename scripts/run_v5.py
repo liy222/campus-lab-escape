@@ -22,6 +22,31 @@ OLD_DATABASE_NAMES = {"game.sqlite", "game-v3.1.sqlite", "game-v3.2.sqlite",
                       "game-v3.3.sqlite", "game-v3.4.sqlite"}
 
 
+class LaunchLock:
+    """OS-released launcher lock; does not lock or mutate SQLite itself."""
+    def __init__(self, database: Path):
+        database.parent.mkdir(parents=True, exist_ok=True)
+        self.file = open(str(database) + '.service.lock', 'a+b')
+        try:
+            if os.name == 'nt':
+                import msvcrt
+                self.file.seek(0, 2)
+                if not self.file.tell():
+                    self.file.write(b'0')
+                    self.file.flush()
+                self.file.seek(0)
+                msvcrt.locking(self.file.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self.file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            self.file.close()
+            raise RuntimeError('another V5 launcher owns this database; no existing service was stopped') from None
+
+    def close(self):
+        self.file.close()
+
+
 def ensure_port_available(port: int) -> None:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         if os.name == "nt":
@@ -121,12 +146,14 @@ def main() -> int:
     parser.add_argument("--startup-timeout", type=float, default=40.0)
     args = parser.parse_args()
     children: list[subprocess.Popen[bytes]] = []
+    launch_lock = None
     try:
         if args.backend_port != DEFAULT_BACKEND_PORT or args.frontend_port != DEFAULT_FRONTEND_PORT:
             raise RuntimeError("V5 host configuration is fixed: backend 127.0.0.1:8001 and frontend 127.0.0.1:5174")
         if args.startup_timeout <= 0:
             raise RuntimeError("startup timeout must be positive")
         selected_database = database_path(args.database, dev=args.dev)
+        launch_lock = LaunchLock(selected_database)
         if not importlib.util.find_spec("uvicorn") or not importlib.util.find_spec("fastapi"):
             raise RuntimeError("backend dependencies are missing; install backend/requirements.lock.txt")
         if args.dev and not (ROOT / "frontend/node_modules/vite/bin/vite.js").is_file():
@@ -170,6 +197,8 @@ def main() -> int:
     finally:
         for child in reversed(children):
             terminate(child)
+        if launch_lock is not None:
+            launch_lock.close()
 
 
 if __name__ == "__main__":
