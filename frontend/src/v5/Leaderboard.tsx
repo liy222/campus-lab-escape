@@ -90,7 +90,7 @@ export function LeaderboardPanel({
         </details>}
         {data.entries.length ? <div className="v5-board-table-wrap">
           <table>
-            <caption>本关卡的个人最快通关记录</caption>
+            <caption>单关卡最快用时榜</caption>
             <thead>
               <tr>
                 <th

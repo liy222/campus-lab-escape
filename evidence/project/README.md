@@ -8,7 +8,7 @@
 
 ## 当前阶段 · 12 月 18 日免密钥试玩和共享界面
 
-[实际操作、截图和运行日志](stages/v5-demo-experience-20261218/README.md) · [离线检查](stages/v5-demo-experience-20261218/automated/focused/assessment.json) · [本人检查待反馈](human-reviews/v5-demo-experience-20261218/round-01/review.md)。
+[实际操作、截图和运行日志](stages/v5-demo-experience-20261218/README.md) · [离线检查](stages/v5-demo-experience-20261218/automated/launcher/assessment.json) · [本人检查待反馈](human-reviews/v5-demo-experience-20261218/round-01/review.md)。
 
 ## 12 月 16 日全仓复审与离线评价
 

@@ -11,7 +11,9 @@
 
 ## 当前提交的定向验证
 
-[实测记录、截图与命令](evidence/project/stages/v5-demo-experience-20261218/README.md)覆盖示例、账号隔离、生成与共享回归、前端构建和 Edge 两种桌面尺寸。示例从打开到通关均通过界面操作。前端 24 项测试通过，接口合同覆盖 27 条路由与 196 个可见状态。另在独立源码副本运行 18 项测试，[8 项离线判断](evidence/project/stages/v5-demo-experience-20261218/automated/focused/assessment.json)全部通过。
+已修复 Windows 双击脚本的换行与解释器选择。临时副本启动后，健康检查、首页和入口脚本均返回 200。[故障复现与修复记录](evidence/project/stages/v5-demo-experience-20261218/README.md#windows-启动修复)列出本次实际验证范围。
+
+[实测记录、截图与命令](evidence/project/stages/v5-demo-experience-20261218/README.md)覆盖示例、账号隔离、生成与共享回归、前端构建和 Edge 两种桌面尺寸。示例从打开到通关均通过界面操作。前端 24 项测试通过，接口合同覆盖 27 条路由与 196 个可见状态。另在独立源码副本运行 18 项测试，[8 项离线判断](evidence/project/stages/v5-demo-experience-20261218/automated/launcher/assessment.json)全部通过。
 
 没有重跑历史全套或调用真实模型。新示例的[本人检查](evidence/project/human-reviews/v5-demo-experience-20261218/round-01/review.md)待反馈。
 

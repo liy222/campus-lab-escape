@@ -107,3 +107,37 @@ def test_launcher_lock_rejects_second_service_without_locking_database(tmp_path)
     # An empty leftover lock file is not a stale PID/lease and needs no cleanup.
     second = LaunchLock(path)
     second.close()
+
+
+LAUNCHER = Path(__file__).resolve().parents[2] / '启动新版.cmd'
+
+
+def test_launcher_keeps_windows_line_endings():
+    raw = LAUNCHER.read_bytes()
+    assert raw.startswith(b'@echo off\r\n')
+    assert b'\n' not in raw.replace(b'\r\n', b'')
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='Windows command interpreter')
+@pytest.mark.parametrize('override', [False, True])
+def test_windows_launcher_selects_python_in_clean_shell(tmp_path, override):
+    root = tmp_path / '本地 试玩!'
+    (root / 'scripts').mkdir(parents=True)
+    (root / 'scripts/__init__.py').touch()
+    (root / 'scripts/run_v5.py').write_text(
+        'import sys\nassert sys.argv[1:] == ["--open-browser"]\nprint("launcher reached")\n',
+        encoding='utf8')
+    (root / 'frontend/dist-v5').mkdir(parents=True)
+    (root / 'frontend/dist-v5/index.html').touch()
+    (root / LAUNCHER.name).write_bytes(LAUNCHER.read_bytes())
+    env = {k: v for k, v in os.environ.items() if k.upper() not in
+           {'CAMPUS_PYTHON', 'CONDA_PREFIX', 'VIRTUAL_ENV', 'PYTHONPATH'}}
+    if override:
+        env['CAMPUS_PYTHON'] = sys.executable
+    (root / '.campus-python.local').write_text(
+        'missing.exe' if override else sys.executable, encoding='utf8')
+    child = subprocess.run(['cmd.exe', '/d', '/c', LAUNCHER.name], cwd=root,
+                           input=b'\n', capture_output=True, timeout=20, env=env,
+                           creationflags=subprocess.CREATE_NO_WINDOW)
+    assert child.returncode == 0 and b'launcher reached' in child.stdout
+    assert not child.stderr

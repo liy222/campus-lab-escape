@@ -13,10 +13,10 @@
 
 ### 核对当前提交
 
-12 月 18 日的[运行登记](../evidence/project/stages/v5-demo-experience-20261218/automated/focused/run.json)绑定了 469 个输入。[18 项定向测试](../evidence/project/stages/v5-demo-experience-20261218/automated/focused/pytest.txt)覆盖准入、账号隔离、存档、难度、计时、恢复及评价器校准，[8 项限定判断](../evidence/project/stages/v5-demo-experience-20261218/automated/focused/assessment.json)均通过。以下命令只读核对已有结果。实际重跑见[复现说明](../REPRODUCE.md)。桌面交互另有 [Edge 观察记录](../evidence/project/stages/v5-demo-experience-20261218/automated/edge.jsonl)。
+12 月 18 日的[运行登记](../evidence/project/stages/v5-demo-experience-20261218/automated/launcher/run.json)绑定了 469 个输入。[18 项定向测试](../evidence/project/stages/v5-demo-experience-20261218/automated/launcher/pytest.txt)覆盖准入、账号隔离、存档、难度、计时、恢复及评价器校准，[8 项限定判断](../evidence/project/stages/v5-demo-experience-20261218/automated/launcher/assessment.json)均通过。以下命令只读核对已有结果。实际重跑见[复现说明](../REPRODUCE.md)。桌面交互另有 [Edge 观察记录](../evidence/project/stages/v5-demo-experience-20261218/automated/edge.jsonl)。
 
 ```powershell
-python -B -m evaluation.current evidence/project/stages/v5-demo-experience-20261218/automated/focused --expected-sha256 f196f5a1f4768fd8608d382240b53329ff25560e25768d115540786c79e4853b
+python -B -m evaluation.current evidence/project/stages/v5-demo-experience-20261218/automated/focused --expected-sha256 f2619bb25eb8ece5b3e6d4e9e15afd41d12b5e4f9468f3a558afee49452a18ac
 ```
 
 核对时使用同一提交的源码和材料。新增、遗漏或改动受检文件都会影响结果。登记摘要说明输入与结果的对应关系，无法证明执行人身份。
