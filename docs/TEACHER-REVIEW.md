@@ -16,10 +16,24 @@
 12 月 18 日的[运行登记](../evidence/project/stages/v5-demo-experience-20261218/automated/launcher/run.json)绑定了 469 个输入。[18 项定向测试](../evidence/project/stages/v5-demo-experience-20261218/automated/launcher/pytest.txt)覆盖准入、账号隔离、存档、难度、计时、恢复及评价器校准，[8 项限定判断](../evidence/project/stages/v5-demo-experience-20261218/automated/launcher/assessment.json)均通过。以下命令只读核对已有结果。实际重跑见[复现说明](../REPRODUCE.md)。桌面交互另有 [Edge 观察记录](../evidence/project/stages/v5-demo-experience-20261218/automated/edge.jsonl)。
 
 ```powershell
-python -B -m evaluation.current evidence/project/stages/v5-demo-experience-20261218/automated/focused --expected-sha256 f2619bb25eb8ece5b3e6d4e9e15afd41d12b5e4f9468f3a558afee49452a18ac
+python -B -m evaluation.current evidence/project/stages/v5-demo-experience-20261218/automated/launcher --expected-sha256 f2619bb25eb8ece5b3e6d4e9e15afd41d12b5e4f9468f3a558afee49452a18ac
 ```
 
 核对时使用同一提交的源码和材料。新增、遗漏或改动受检文件都会影响结果。登记摘要说明输入与结果的对应关系，无法证明执行人身份。
+
+### 对抗组需求 FP-DIFF-01
+
+智序 FilePulse 要求区分房间规模与实际难度。12 月 18 日在 [dda0ead](https://github.com/liy222/campus-lab-escape/commit/dda0eadb1fdcc55117c9c25b6f2d53128e98425d) 核对了对方提供的 [13 份输入](../tests/v5/fixtures/peer_challenge_20261204/MANIFEST.json)和[场景清单](../tests/v5/fixtures/peer_challenge_20261204/cases.json)，与仓库副本逐字节一致。[本组复跑日志](../evidence/project/stages/v5-demo-experience-20261218/automated/peer-difficulty.txt)记录了命令、30 项通过、1 条警告和退出码 0。尚无对抗组复验结论。
+
+| 核查项 | 本次验证范围 |
+|---|---|
+| CH01-AC01、02 / BB-01 | 覆盖 1 至 3 房、三档难度的 9 种组合。按相同房数比较首通时间和提示率，谜题数相同也可以属于不同难度。顺序检查使用合成数据。 |
+| CH01-AC03、04 / BB-02、03 | 给定的叙事矛盾、提示后仍无法推进等样例判为缺陷。单列作者、复玩、使用辅助或已声明查看攻略的记录。结算评级不参与难度校准。 |
+| CH01-AC05、06 / BB-04 | 校准独立保存，重载、读档后保留原定义、答案和历史成绩。样本不足或偏差超过一档时标记待实测，单关计时榜仍可用。 |
+| DQ-01 部分完成 | [协议](v5-difficulty-calibration-protocol.md)规定独立样本中预测误差不超过一档的比例至少为 85%。[已有记录](../evidence/project/stages/v5-demo-experience-20261218/automated/launcher/difficulty.json)中 18 个固定合成用例有 17 个满足这一误差范围。尚缺未参与调参的独立样本，真人首玩效果未验证。 |
+| DQ-02 时序检查通过 | [模拟时钟记录](../evidence/project/stages/v5-demo-experience-20261218/automated/launcher/difficulty-change.json)显示，重校准前开赛的 A 结算时仍用 1.0.0，之后加入的 B 用 1.1.0。榜单各自匹配开赛版本。 |
+
+另已检查 Windows 启动器的解释器选择和创建页的房数、难度说明。[本人通关反馈](../evidence/project/human-reviews/v5-demo-experience-20261218/round-01/review.md)单独保留。后续可用[匿名试玩表](review/playtest.html)采集独立首玩记录。
 
 ### 查前期评审依据
 

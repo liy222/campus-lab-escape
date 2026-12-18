@@ -15,7 +15,7 @@
 
 [实测记录、截图与命令](evidence/project/stages/v5-demo-experience-20261218/README.md)覆盖示例、账号隔离、生成与共享回归、前端构建和 Edge 两种桌面尺寸。示例从打开到通关均通过界面操作。前端 24 项测试通过，接口合同覆盖 27 条路由与 196 个可见状态。另在独立源码副本运行 18 项测试，[8 项离线判断](evidence/project/stages/v5-demo-experience-20261218/automated/launcher/assessment.json)全部通过。
 
-没有重跑历史全套或调用真实模型。新示例的[本人检查](evidence/project/human-reviews/v5-demo-experience-20261218/round-01/review.md)待反馈。
+12 月 18 日[本人反馈已通关](evidence/project/human-reviews/v5-demo-experience-20261218/round-01/review.md)。另按[对抗组难度校准清单](docs/TEACHER-REVIEW.md#对抗组需求-fp-diff-01)复跑 30 项测试，全部通过。独立样本上的难度预测效果仍待验证。没有重跑历史全套或调用真实模型。
 
 ## 以往版本的结果
 
@@ -33,4 +33,4 @@
 
 - [匿名试玩](docs/review/playtest.html)和[同伴复现](docs/review/peer-record.md)入口可用。同一人的作者通关与复玩分开记录，独立首玩样本不足，尚无本次外组复现结论。
 - 真实生成与模型评价只有[历史有限样本](docs/TEACHER-REVIEW.md#历史阶段的实际证据)。未确认任意主题生成成功率、一般叙事质量或五主题整体真人验收。
-- 整版仍待本人检查，没有教师签署、V5 发布标签或公网部署。运行数据和密钥留在本机，不随代码交付。
+- 通关反馈只覆盖这次游玩，没有教师签署、V5 发布标签或公网部署。运行数据和密钥留在本机，不随代码交付。

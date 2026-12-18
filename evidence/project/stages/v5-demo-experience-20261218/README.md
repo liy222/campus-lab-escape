@@ -1,6 +1,6 @@
 # 免密钥试玩、谜题操作与共享挑战
 
-在 [4f7436f](https://github.com/liy222/campus-lab-escape/commit/4f7436f454910f7ea08c6b98d7f8ae1dcde4b511) 上修改后，使用 Windows、Python 3.14.7、Node 24 和 Edge 验证。[运行标识与范围](stage.json) · [如何重做](../../../../REPRODUCE.md) · [真人记录待反馈](../../human-reviews/v5-demo-experience-20261218/round-01/review.md)
+在 [4f7436f](https://github.com/liy222/campus-lab-escape/commit/4f7436f454910f7ea08c6b98d7f8ae1dcde4b511) 上修改后，使用 Windows、Python 3.14.7、Node 24 和 Edge 验证。[运行标识与范围](stage.json) · [如何重做](../../../../REPRODUCE.md) · [本人反馈已通关](../../human-reviews/v5-demo-experience-20261218/round-01/review.md)
 
 ## Windows 启动修复
 
@@ -11,6 +11,12 @@
 在带中文和空格的临时目录，用相同脚本、真实服务和新建数据库启动。将自动打开浏览器的回调换为读取页面，`/health`、首页和入口 JS 均返回 200，随后正常停止，退出 0。本次没有操作玩家库或检查系统默认浏览器能否弹出。下方 Edge 截图来自启动器修复前的界面运行。
 
 执行 `python -B tests/v5/run_current_evidence.py --execute --output output/offline-review/launcher-20261218/focused`，退出 0。[18 项测试](automated/launcher/pytest.txt)和[8 项判断](automated/launcher/assessment.json)均通过，[当前核验命令](../../../../docs/TEACHER-REVIEW.md#核对当前提交)已指向新版本。旧记录保持原位。
+
+## 对抗组难度校准回归
+
+在 `dda0ead` 核对原始对抗材料，13 份输入与场景清单和仓库对应文件逐字节一致，清单文件 `MANIFEST.json` 的 JSON 内容一致。[30 项定向测试](automated/peer-difficulty.txt)全部通过，1 条警告，退出 0。范围及待验证项见[对抗组需求](../../../../docs/TEACHER-REVIEW.md#对抗组需求-fp-diff-01)。
+
+复查教师索引时，原命令用 `launcher` 的登记摘要核对较早的 `focused` 目录，退出 2。修正索引中的目录后，使用同一摘要核对 `launcher`，469 个输入匹配，退出 0。两次运行的原件均保留。
 
 ## 看界面与操作
 

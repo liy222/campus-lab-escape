@@ -1,0 +1,39 @@
+commit=dda0eadb1fdcc55117c9c25b6f2d53128e98425d
+AI_PROVIDER=mock | temporary SQLite | in-process HTTP | no network port
+python -B -m pytest -p no:cacheprovider -vv --no-header --disable-warnings --color=no --tb=short -o console_output_style=classic tests/v5/test_difficulty_calibration.py tests/v5/test_calibration_batch.py
+============================= test session starts =============================
+collecting ... collected 30 items
+
+tests/v5/test_difficulty_calibration.py::test_peer_fixture_manifest_sha256_integrity PASSED
+tests/v5/test_difficulty_calibration.py::test_ch01_ac01_same_room_monotonic_order PASSED
+tests/v5/test_difficulty_calibration.py::test_ch01_ac02_structural_proxy_not_sufficient_and_4puzzle_boundary PASSED
+tests/v5/test_difficulty_calibration.py::test_ch01_ac03_and_bb02_ambiguity_and_semantic_mismatch_are_defects PASSED
+tests/v5/test_difficulty_calibration.py::test_ch01_ac04_and_bb03_cohort_separation_and_rating_exclusion PASSED
+tests/v5/test_difficulty_calibration.py::test_ch01_ac06_low_confidence_and_mismatch_explicit_uncalibrated PASSED
+tests/v5/test_difficulty_calibration.py::test_ch01_ac05_and_bb04_persistence_recalibration_reload_and_saves PASSED
+tests/v5/test_difficulty_calibration.py::test_dq01_real_9cell_matrix_and_deterministic_algorithm_cases PASSED
+tests/v5/test_difficulty_calibration.py::test_dq02_live_recalibration_during_active_shared_challenge PASSED
+tests/v5/test_difficulty_calibration.py::test_live_attempt_summary_uses_terminal_start_order_and_disjoint_cohorts PASSED
+tests/v5/test_difficulty_calibration.py::test_live_calibration_refreshes_after_finish_and_reset_commit PASSED
+tests/v5/test_difficulty_calibration.py::test_production_live_shared_finish_writes_calibration PASSED
+tests/v5/test_difficulty_calibration.py::test_appendix_launcher_portability_and_ui_difficulty_semantics PASSED
+tests/v5/test_difficulty_calibration.py::test_high_hint_rate_never_misclassifies_hard_level_as_easy PASSED
+tests/v5/test_calibration_batch.py::test_blind_batch_same_rooms_and_null_hint_outcome PASSED
+tests/v5/test_calibration_batch.py::test_short_or_contaminated_baseline_is_not_used PASSED
+tests/v5/test_calibration_batch.py::test_unhealthy_or_too_small_time_reference_does_not_raise_confidence[easy-1-100-normal] PASSED
+tests/v5/test_calibration_batch.py::test_unhealthy_or_too_small_time_reference_does_not_raise_confidence[easy-9-10-normal] PASSED
+tests/v5/test_calibration_batch.py::test_unhealthy_or_too_small_time_reference_does_not_raise_confidence[easy-55-100-normal] PASSED
+tests/v5/test_calibration_batch.py::test_unhealthy_or_too_small_time_reference_does_not_raise_confidence[normal-85-100-hard] PASSED
+tests/v5/test_calibration_batch.py::test_unusable_baseline_never_claims_high_confidence[-1] PASSED
+tests/v5/test_calibration_batch.py::test_unusable_baseline_never_claims_high_confidence[0] PASSED
+tests/v5/test_calibration_batch.py::test_unusable_baseline_never_claims_high_confidence[True] PASSED
+tests/v5/test_calibration_batch.py::test_unusable_baseline_never_claims_high_confidence[nan] PASSED
+tests/v5/test_calibration_batch.py::test_unusable_baseline_never_claims_high_confidence[inf] PASSED
+tests/v5/test_calibration_batch.py::test_unusable_baseline_never_claims_high_confidence[100] PASSED
+tests/v5/test_calibration_batch.py::test_batch_input_bound_to_one_read_and_report_never_overwrites_source PASSED
+tests/v5/test_calibration_batch.py::test_output_collision_precedes_database_write_and_zero_time_is_rejected PASSED
+tests/v5/test_calibration_batch.py::test_room_profile_uses_work_and_definition_not_request_or_count PASSED
+tests/v5/test_calibration_batch.py::test_cross_batch_counts_and_snapshot_use_same_first_attempts PASSED
+
+======================== 30 passed, 1 warning in 6.79s ========================
+exit=0
