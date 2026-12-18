@@ -11,6 +11,7 @@ import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import {randomUUID} from 'node:crypto';
 
+import { sequenceButton } from './puzzle_controls.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const started=new Date().toISOString(),runId=randomUUID();
 const stage='evidence/project/stages/v5-campus-theme-library/automated';
@@ -107,7 +108,7 @@ async function dispatch(step){const {tool,arguments:a}=step;if(tool==='inspect')
  else if(tool==='submit_login'){await page.locator('.v5-login input').nth(0).fill(a.username);await page.locator('.v5-login input').nth(1).fill(a.password);await post(()=>page.getByRole('button',{name:'提交终端登录',exact:true}).click());}
  else if(tool==='rotate_circuit'){const board=(state.minigames.circuits||[state.minigames.circuit]).find(x=>x.target_id===a.target_id),i=board.modules.findIndex(x=>x.module_id===a.module_id);await post(()=>page.locator('.v5-circuit-module').nth(i).click());}
  else if(tool==='submit_circuit'){await post(()=>page.getByRole('button',{name:'检查线路',exact:true}).click());}
- else if(tool==='submit_sequence'){const board=(state.minigames.sequences||[state.minigames.sequence]).find(x=>x.target_id===a.target_id);await page.getByRole('button',{name:'清除草稿',exact:true}).click();for(const id of a.device_ids){const device=board.devices.find(x=>x.device_id===id);await page.getByRole('button',{name:`${device.symbol} ${device.label}`,exact:true}).click();}await post(()=>page.getByRole('button',{name:'提交顺序',exact:true}).click());}
+ else if(tool==='submit_sequence'){const board=(state.minigames.sequences||[state.minigames.sequence]).find(x=>x.target_id===a.target_id);const clear=page.getByRole('button',{name:'清除草稿',exact:true});if(await clear.isEnabled())await clear.click();for(const id of a.device_ids)await (await sequenceButton(page,board,id)).click();await post(()=>page.getByRole('button',{name:'提交顺序',exact:true}).click());}
  else if(tool==='interact'||tool==='get_inventory'){const act=object.actions.find(x=>x.tool===tool);if(!act)throw Error(`affordance missing for ${tool}`);await post(()=>page.getByRole('button',{name:act.label,exact:true}).click());}
  else throw Error(`unsupported synthetic action ${tool}`);
 }

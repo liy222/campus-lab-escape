@@ -75,16 +75,19 @@ export function LeaderboardPanel({
         </> : <p>你还没有有效通关成绩。完成计时挑战后，将记录你的最快成绩。</p>}
       </div>
       {!summaryOnly && <>
-        <p className="v5-board-note">每账号保留最快成绩，共 {data.total_players} 位玩家有成绩；此处展示前50名。相同用时按完成时间和轮次稳定排序。</p>
-        {data.level_calibration && <p
-          className="v5-board-note v5-calibration-note"
-          data-calibration-version={data.level_calibration.calibration_version}
-          data-evidence-status={data.level_calibration.evidence_status}
-        >当前为单关卡最快用时榜 · 难度口径：{data.level_calibration.display_label}（版本 {data.level_calibration.calibration_version} · 样本窗 {
-          data.level_calibration.sample_window
-        }）{!data.level_calibration.calibrated_difficulty_eligible
-          ? '；未完成真人校准前不纳入按校准难度分档的竞争榜。'
-          : '。'}</p>}
+        <p className="v5-board-note">本关共 {data.total_players} 位玩家上榜，每人仅列最快成绩，展示前 50 名。用时相同，先完成者排在前面。</p>
+        {data.level_calibration && <details className="v5-calibration-details">
+          <summary>{data.level_calibration.display_label} · 难度校准详情</summary>
+          <p className="v5-board-note" data-evidence-status={data.level_calibration.evidence_status}>
+            校准版本 {data.level_calibration.calibration_version} · 样本窗 {data.level_calibration.sample_window}
+            {!data.level_calibration.calibrated_difficulty_eligible && ' · 仅比较本关成绩，未用于跨关卡难度分档。'}
+          </p>
+          {data.entries.some(entry => entry.calibration_version) && <ul>
+            {data.entries.map(entry => <li key={entry.attempt_id}>
+              第 {entry.rank} 名 · {entry.calibration_version || '规则版本'} · {entry.calibration_sample_window || '样本窗未记录'} · {entry.calibration_evidence_status || '状态未知'}
+            </li>)}
+          </ul>}
+        </details>}
         {data.entries.length ? <div className="v5-board-table-wrap">
           <table>
             <caption>本关卡的个人最快通关记录</caption>
@@ -102,9 +105,6 @@ export function LeaderboardPanel({
                 <th
                   scope="col"
                 >使用辅助</th>
-                <th
-                  scope="col"
-                >校准版本</th>
                 <th
                   scope="col"
                 >完成时间</th>
@@ -135,9 +135,6 @@ export function LeaderboardPanel({
                   <Assistance
                     entry={entry}
                   />
-                </td>
-                <td>
-                  {entry.calibration_version || '0.0.0-rule'}
                 </td>
                 <td>
                   <time

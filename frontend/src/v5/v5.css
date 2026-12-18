@@ -311,14 +311,21 @@
   align-items: start;
 }
 
-.v5-classic {
+.v5-play-options {
+  display: grid;
+  align-self: stretch;
+  grid-template-rows: 1.1fr 1fr;
+  gap: 18px;
+}
+
+.v5-play-options section {
   align-self: stretch;
   position: relative;
   isolation: isolate;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  min-height: 360px;
+  min-height: 245px;
   padding: 30px;
   border-radius: 10px;
   overflow: hidden;
@@ -329,20 +336,25 @@
   box-shadow: inset 0 0 0 5px #0a141ab0, 0 18px 40px #04090c80;
 }
 
-.v5-classic h2 {
+.v5-play-options .v5-demo {
+  background: linear-gradient(0deg, #06131b 4%, #07141cdd 46%, #07141c26),
+    url('/art-themes/rainy-astronomy/backgrounds/neutral_lab.webp') center 44% / cover;
+}
+
+.v5-play-options h2 {
   margin: 6px 0 12px;
   font-size: 32px;
   color: #f7eed8;
 }
 
-.v5-classic p:not(.v5-kicker) {
+.v5-play-options p:not(.v5-kicker) {
   margin: 0 0 20px;
-  color: #c3cbb9;
-  font-size: 13.5px;
-  line-height: 1.9;
+  color: #e0e3d7;
+  font-size: 14px;
+  line-height: 1.7;
 }
 
-.v5-classic button {
+.v5-play-options button {
   align-self: flex-start;
   background: linear-gradient(#f3dfb4, #e2c794);
   color: #26332b;
@@ -350,7 +362,7 @@
   font-weight: 700;
 }
 
-.v5-classic button:hover:not(:disabled) {
+.v5-play-options button:hover:not(:disabled) {
   background: linear-gradient(#fbeccc, #ecd6a4);
 }
 
@@ -1155,7 +1167,7 @@
   border-color: #a89a7c !important;
 }
 
-.v5-sheet > p {
+.v5-sheet > p, .v5-object-info > p {
   font-size: 14px;
   line-height: 1.9;
   color: #4a5142;
@@ -1199,6 +1211,38 @@
 
 .v5-object-text {
   white-space: pre-wrap;
+}
+
+.v5-sheet:has(.v5-instrument-layout) {
+  width: min(1040px, 100%);
+}
+
+.v5-instrument-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(420px, 1fr);
+  gap: 28px;
+}
+
+.v5-instrument-layout :is(.v5-closeup, .v5-sequence, .v5-puzzle-workbench) {
+  margin-top: 0;
+}
+
+.v5-object-actions:empty {
+  display: none;
+}
+
+@media (max-height: 840px) {
+  .v5-closeup {
+    height: 30vh;
+  }
+  .v5-instrument-layout .v5-circuit {
+    width: min(100%, 39vh);
+    margin: 8px auto;
+  }
+  .v5-instrument-layout .v5-circuit-caption {
+    font-size: 13px;
+    margin: 8px 0 0;
+  }
 }
 
 .v5-clue {
@@ -1747,6 +1791,30 @@
   min-width: 88px;
 }
 
+.v5-calibration-details {
+  margin: 12px 0;
+  padding: 8px 12px;
+  border: 1px solid #b9ab87;
+  border-radius: 5px;
+  background: #f8f0de;
+}
+
+.v5-calibration-details summary {
+  min-height: 32px;
+  color: #374834;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.v5-calibration-details summary:focus-visible {
+  outline: 3px solid #ad7931;
+  outline-offset: 3px;
+}
+
+.v5-calibration-details .v5-board-note {
+  color: #454d3c;
+}
+
 .v5-leaderboard-dialog {
   color-scheme: light;
   width: min(1080px, calc(100vw - 48px));
@@ -1834,7 +1902,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.v5-own-best p {
+.v5-leaderboard .v5-own-best p {
+  color: #374834;
   margin: 4px 0 0;
   font-size: 14px;
   line-height: 1.8;
@@ -2057,12 +2126,4 @@
   font-size: 12px;
   line-height: 1.65;
   color: #9fb0a0;
-}
-
-.v5-leaderboard .v5-calibration-note {
-  color: #536149;
-  background: #e8dfc6;
-  padding: 8px 12px;
-  border-radius: 5px;
-  border-left: 3px solid #9f8148;
 }

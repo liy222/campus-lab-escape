@@ -408,28 +408,60 @@ class V5Database(sharing.SharingDatabaseMixin):
                 self.record_job_event(c, job_id, phase, reason=reason, counts=counts)
             return bool(changed.rowcount)
 
+    @staticmethod
+    def _store_level(c, compiled, *, uid, source_id, room_count, difficulty, demo_theme=None):
+        lid = new_id()
+        metadata = {
+            'level_id': lid,
+            'title': compiled.draft.title,
+            'story': compiled.draft.story,
+            'room_count': room_count,
+            'difficulty': difficulty,
+            'definition_hash': compiled.definition_hash,
+            'definition_version': '1.0.0',
+            'rules_version': '1.0.0',
+            'policy_version': compiled.policy_version,
+            'created_at': utc_now()
+        }
+        if demo_theme:
+            metadata.update(is_demo=True, theme=demo_theme)
+        c.execute(
+            'INSERT INTO generated_levels VALUES(?,?,?,?,?,?,?)',
+            (lid, uid, source_id, canonical(compiled.private_dump()), compiled.definition_hash, '1.0.0', canonical(metadata))
+        )
+        return lid
+
+    def demo_level(self, uid):
+        from ..domain import demo_level
+
+        # The unique source is local to this account. No artificial generation
+        # job, payment, user-supplied draft or automatic public listing.
+        source = f'{demo_level.SOURCE}:{uid}'
+        lookup = 'SELECT level_id FROM generated_levels WHERE user_id=? AND job_id=?'
+        with self.transaction() as c:
+            row = c.execute(lookup, (uid, source)).fetchone()
+        if row:
+            return self.levels(uid, row['level_id'])
+        compiled = demo_level.compile_demo()
+        # Compile outside the write lock. A simultaneous first click may have
+        # already installed the level while its proof was running.
+        with self.transaction() as c:
+            row = c.execute(lookup, (uid, source)).fetchone()
+            lid = row['level_id'] if row else self._store_level(
+                c, compiled, uid=uid, source_id=source, room_count=demo_level.ROOM_COUNT,
+                difficulty=demo_level.DIFFICULTY, demo_theme=demo_level.THEME,
+            )
+        return self.levels(uid, lid)
+
     def commit_level(self, job_id, compiled):
         with self.transaction() as c:
             job = c.execute('SELECT * FROM level_generations WHERE job_id=?', (job_id,)).fetchone()
             if not job or job['status'] != 'validating':
                 raise ValueError('JOB_STATE')
-            lid = new_id()
             d = compiled.draft
-            metadata = {
-                'level_id': lid,
-                'title': d.title,
-                'story': d.story,
-                'room_count': job['room_count'],
-                'difficulty': job['difficulty'],
-                'definition_hash': compiled.definition_hash,
-                'definition_version': '1.0.0',
-                'rules_version': '1.0.0',
-                'policy_version': compiled.policy_version,
-                'created_at': utc_now()
-            }
-            c.execute(
-                'INSERT INTO generated_levels VALUES(?,?,?,?,?,?,?)',
-                (lid, job['user_id'], job_id, canonical(compiled.private_dump()), compiled.definition_hash, '1.0.0', canonical(metadata))
+            lid = self._store_level(
+                c, compiled, uid=job['user_id'], source_id=job_id,
+                room_count=job['room_count'], difficulty=job['difficulty'],
             )
             c.execute("UPDATE level_generations SET status='ready',level_id=?,updated_at=? WHERE job_id=?", (lid, time.time(), job_id))
             self.record_job_event(c, job_id, 'ready', reason='completed', counts={
@@ -437,9 +469,8 @@ class V5Database(sharing.SharingDatabaseMixin):
                 'clues': len(d.clues), 'puzzles': len(d.puzzles), 'witness_steps': len(compiled.witness)})
 
     def levels(self, uid, lid=None):
-        # Generation requests are Key/cookie-redacted by the sole HTTP creation
-        # route before reservation. Project only the owning job's theme; never
-        # open or rewrite the private definition or stored legacy metadata.
+        # For model jobs, use only the owner's redacted theme. Demo metadata
+        # already contains its fixed theme. Never open the private definition.
         query = ('SELECT l.metadata_json,j.theme FROM generated_levels l '
                'LEFT JOIN level_generations j ON j.job_id=l.job_id '
                'AND j.user_id=l.user_id AND j.level_id=l.level_id '

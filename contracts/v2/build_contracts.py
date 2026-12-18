@@ -7,7 +7,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from backend.app.api.v5 import Credentials, SessionRequest, SharedSessionRequest, SharingRequest, GenerationRequest, LogoutRequest, HintRequest, router
+from backend.app.api.v5 import Credentials, SessionRequest, SharedSessionRequest, SharingRequest, GenerationRequest, LogoutRequest, DemoRequest, HintRequest, router
 from backend.app.domain.models import ActionRequest, VersionRequest
 from backend.app.domain.save_models import CreateSaveRequest
 from backend.app.domain.generated import Draft, TOOL_MODELS
@@ -31,6 +31,7 @@ def build():
     def model(name, cls):
         schema=cls.model_json_schema(); definitions.update(schema.pop('$defs',{})); definitions[name]=schema
     for name,cls in [('credentials',Credentials),('session_request',SessionRequest),('shared_session_request',SharedSessionRequest),('sharing_request',SharingRequest),('generation_request',GenerationRequest),('logout_request',LogoutRequest),('action_request',ActionRequest),('version_request',VersionRequest),('hint_request',HintRequest),('create_save_request',CreateSaveRequest)]: model(name,cls)
+    model('demo_request', DemoRequest)
     classic=copy.deepcopy(definitions['graybox_visible_state'])
     classic['properties'].update(mode=const('classic'),level_id={'type':'null'})
     classic['required']+=['mode','level_id']; definitions['classic_visible_state']=classic
@@ -71,6 +72,7 @@ def build():
     definitions['level']=obj({'level_id':sid,'title':string(40),'story':string(240),'room_count':enum(1,2,3),'difficulty':enum('easy','normal','hard'),'definition_hash':string(64),'definition_version':const('1.0.0'),'rules_version':const('1.0.0'),'policy_version':enum('0.9.0','1.0.0'),'created_at':stamp})
     # Optional read projection: redaction can expand a 2000-character theme 10x.
     definitions['level']['properties']['theme']=string(20000)
+    definitions['level']['properties']['is_demo']=const(True)
     definitions['sharing_state']=obj({'share_id':nullable(sid),'published':boolean,'revision':n,'published_at':nullable(stamp)})
     difficulty = enum('easy','normal','hard')
     def nonempty(limit): return {**string(limit),'minLength':1}
@@ -136,6 +138,7 @@ def build():
         ('GET','/sessions'):(None,'sessions_response'),('POST','/sessions'):('session_request','session_response'),('GET','/sessions/{sid}/state'):(None,'state_response'),('POST','/sessions/{sid}/actions'):('action_request','action_response'),('POST','/sessions/{sid}/reset'):('version_request','control_response'),
         ('GET','/sessions/{sid}/saves'):(None,'list_saves_response'),('POST','/sessions/{sid}/saves'):('create_save_request','save_slot_response'),('POST','/sessions/{sid}/saves/{save_id}/restore'):('version_request','save_slot_response'),('POST','/sessions/{sid}/saves/{save_id}/delete'):('version_request','delete_save_response'),('POST','/sessions/{sid}/ai/turns'):('hint_request','ai_turn_response'),
         ('GET','/level-generations'):(None,'jobs_response'),('POST','/level-generations'):('generation_request','job_response'),('GET','/level-generations/{job_id}'):(None,'job_response'),('GET','/levels'):(None,'levels_response'),('GET','/levels/{lid}'):(None,'level_response')}
+    pairs[('POST','/levels/demo')]=('demo_request','level_response')
     pairs[('GET','/levels/{lid}/calibration')]=(None,'level_calibration_response')
     pairs.update({('POST','/levels/{lid}/sharing'):('sharing_request','sharing_response'),
         ('GET','/shared-levels'):(None,'shared_levels_response'),('GET','/shared-levels/{share_id}'):(None,'shared_level_response'),

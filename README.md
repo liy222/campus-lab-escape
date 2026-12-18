@@ -2,7 +2,17 @@
 
 一款在本机浏览器运行的校园密室逃脱游戏。玩家通过观察场景、收集线索和解开机关离开房间。项目使用 React、TypeScript、Phaser、FastAPI 和 SQLite。
 
-[轻量获取](#轻量获取) · [本地运行](#本地运行) · [离线复现](REPRODUCE.md) · [教师评阅](docs/TEACHER-REVIEW.md) · [当前状态](STATUS.md) · [文档导航](docs/DOCUMENT-MAP.md)
+[教师评阅](docs/TEACHER-REVIEW.md) · [免密钥试玩](#免密钥试玩) · [轻量获取](#轻量获取) · [本地运行](#本地运行) · [离线复现](REPRODUCE.md) · [当前状态](STATUS.md) · [文档导航](docs/DOCUMENT-MAP.md)
+
+## 免密钥试玩
+
+**从 GitHub 直接评阅**　看[试玩入口截图](evidence/project/stages/v5-demo-experience-20261218/screenshots/demo-start-1280.png)、[程序实测与日志](evidence/project/stages/v5-demo-experience-20261218/README.md)和[本人早期试玩与反馈](evidence/project/human-reviews/v5-comprehensive-review-20261216/round-01/review.md)。仓库保留评分原件，游戏需要在本机启动。
+
+1. 按[本地运行](#本地运行)启动，注册一个本机账号。在“我的关卡”点击 **试玩示例关卡**。进入《雨夜天文社 · 最后一张底片》，先找前厅的黄铜门钥匙，再查看门锁控制器。
+2. 在“进度与存档”保存一个时刻。返回“我的关卡”，再次打开示例即可继续。每个账号只保存一份示例，私人进度不上榜。
+3. 想试排行榜时，在下方关卡列表点击 **发布关卡**。退出后换一个本机账号，从“共享大厅”开始计时挑战。通关后可查看本关名次和个人最佳。
+
+示例是预设的三房间普通关卡，沿用生成关卡的校验、谜题、存档和共享规则。上述步骤无需模型服务。只有另行选择 AI 生成或在线伙伴才需要自己的 API Key。
 
 ## 当前功能与状态
 
@@ -22,7 +32,7 @@
 git clone --filter=blob:none --depth 1 --branch main --no-checkout https://github.com/liy222/campus-lab-escape.git campus-lab-light
 if ($LASTEXITCODE -ne 0) { throw "请检查 GitHub 连接和仓库访问权限" }
 Set-Location -LiteralPath campus-lab-light
-git sparse-checkout set --cone backend contracts docs/review evaluation/schemas evaluation/v5 evaluation/trusted experiments/v5 frontend scripts tests/api tests/v5 evidence/project/stages/v5-comprehensive-review-20261216
+git sparse-checkout set --cone backend contracts docs/review evaluation/schemas evaluation/v5 evaluation/trusted experiments/v5 frontend scripts tests/api tests/v5 evidence/project/stages/v5-demo-experience-20261218
 if ($LASTEXITCODE -ne 0) { throw "请检查 Git 是否支持稀疏检出" }
 git checkout main
 ```
@@ -31,8 +41,6 @@ git checkout main
 
 - 查看[本人试玩记录、原话和截图](evidence/project/human-reviews/v5-comprehensive-review-20261216/round-01/review.md)，在新目录运行 `git sparse-checkout add evidence/project/human-reviews`。
 - 需要当前版本的全部文件时运行 `git sparse-checkout disable`。需要更早提交时再运行 `git fetch --unshallow origin`。
-
-也可以直接使用作者按[便携包导出说明](REPRODUCE.md)提供的源码 ZIP，无需 Git。解压后先打开 `REPRODUCE.md`。
 
 ## 本地运行
 
@@ -49,7 +57,7 @@ npm.cmd --prefix frontend run build
 python -B -X utf8 -m scripts.run_v5 --open-browser
 ```
 
-注册或手动输入已有用户名和密码。首次体验可直接进入经典关卡。已生成关卡、共享挑战和免费提示无需密钥。新生成或使用真实伙伴时，需要玩家填写本次请求的 API Key，消耗该玩家的额度。生成失败不会自动付费重试。
+手动输入用户名和密码。示例、经典关卡、已保存的关卡、共享挑战和免费提示均可直接使用。AI 生成和在线伙伴会消耗使用者的模型额度。生成失败不会自动付费重试。
 
 停止服务时在自己打开的启动窗口按 Ctrl+C。选择 Python 环境、开发模式、经典版入口、数据库和恢复方式见 [V5 运行说明](release/V5.md)。请勿把本机服务直接开放到公网。
 

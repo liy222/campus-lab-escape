@@ -7,6 +7,7 @@ import {spawn} from 'node:child_process';
 import {createHash,randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
+import { sequenceButton } from './puzzle_controls.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const args=process.argv.slice(2), flag=name=>args[args.indexOf(name)+1];
 const candidatePath=flag('--candidate'), output=flag('--output'), fixtureIndex=flag('--fixtures'), buildPath=flag('--build-receipt');
@@ -123,9 +124,9 @@ async function runCase(rooms,width,height){
    await stable();
    if(action.tool==='submit_code'){await page.getByLabel('输入你的推理',{exact:true}).fill(args.code);s=await uiAction(s,action.tool,args,()=>page.getByRole('button',{name:'提交密码',exact:true}).click());}
    else if(action.tool==='use_item'){const item=s.inventory.find(i=>i.item_id===args.item_id);s=await uiAction(s,action.tool,args,()=>page.getByRole('button',{name:'使用 '+item.name,exact:true}).click());}
-   else if(action.tool==='rotate_circuit')s=await uiAction(s,action.tool,args,()=>page.getByRole('button',{name:'顺时针旋转 '+args.module_id,exact:true}).click());
+   else if(action.tool==='rotate_circuit'){const board=(s.minigames.circuits||[s.minigames.circuit]).find(board=>board.target_id===args.target_id),index=board.modules.findIndex(module=>module.module_id===args.module_id);check(index>=0,'circuit-module-publicly-visible');s=await uiAction(s,action.tool,args,()=>page.locator('.v5-circuit-module').nth(index).click());}
    else if(action.tool==='submit_circuit')s=await uiAction(s,action.tool,args,()=>page.getByRole('button',{name:'检查线路',exact:true}).click());
-   else if(action.tool==='submit_sequence'){for(const id of args.device_ids)await page.locator('.v5-sequence button').filter({hasText:id}).click();s=await uiAction(s,action.tool,args,()=>page.getByRole('button',{name:'提交顺序',exact:true}).click());}
+   else if(action.tool==='submit_sequence'){const board=(s.minigames.sequences||[s.minigames.sequence]).find(board=>board.target_id===args.target_id);for(const id of args.device_ids)await (await sequenceButton(page,board,id)).click();s=await uiAction(s,action.tool,args,()=>page.getByRole('button',{name:'提交顺序',exact:true}).click());}
    else throw Error('UNSUPPORTED_CACHED_LEGAL_ACTION');
   }
   await stable();records.push({label:'actual-UI-legal-step',rooms,width,index,tool:action.tool});

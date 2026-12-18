@@ -10,6 +10,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
+import { sequenceButton } from './puzzle_controls.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const runId = randomUUID(), started = new Date().toISOString();
 const focusOnly = process.argv.includes('--focus-only');
@@ -117,11 +118,9 @@ async function replay(steps) {
       } else if (tool === 'submit_sequence') {
         const boards = state.minigames.sequences || [state.minigames.sequence];
         const board = boards.find(board => board.target_id === args.target_id);
-        await page.getByRole('button', { name: '清除草稿', exact: true }).click();
-        for (const id of args.device_ids) {
-          const device = board.devices.find(device => device.device_id === id);
-          await page.getByRole('button', { name: `${device.symbol} ${device.label}`, exact: true }).click();
-        }
+        const clear = page.getByRole('button', { name: '清除草稿', exact: true });
+        if (await clear.isEnabled()) await clear.click();
+        for (const id of args.device_ids) await (await sequenceButton(page, board, id)).click();
         await post(() => page.getByRole('button', { name: '提交顺序', exact: true }).click());
         const next = (state.minigames.sequences || [state.minigames.sequence]).find(board => board.target_id === args.target_id);
         check('sequence submits through actual UI', next.status, 'completed', next.status === 'completed');

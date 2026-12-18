@@ -1,6 +1,6 @@
 # 《逃离校园实验室》离线复现
 
-评阅入口适用于完整 Git 检出和便携源码包。请在解压后的项目根目录运行。首轮建议验证“同一关卡的两个挑战，在难度更新后仍保留各自开局版本和成绩”，再试“错误存档没有覆盖当前进度”。两项都不需要注册真实账号、联网调用模型或提交密钥。
+在[轻量检出](README.md#轻量获取)或完整仓库的根目录运行。直接看证据可从[教师评阅索引](docs/TEACHER-REVIEW.md)进入。建议先检验固定示例的账号隔离与通关，再看难度快照和坏档恢复。自动检查不需要真实账号、模型服务或密钥。
 
 ## 从零到一次可核对的检查
 
@@ -12,7 +12,13 @@ $py = ".\.venv-review\Scripts\python.exe"
 & $py -m pip install -r backend/requirements.lock.txt
 ```
 
-也可以指定现有解释器，如 `$py = "python"`。在同一窗口中执行以下命令。每次选择一个尚不存在的结果目录。
+也可以指定现有解释器，如 `$py = "python"`。只检查免密钥示例时，运行以下 5 项接口测试。它们检查未授权请求、无关参数、并发首开、重新进入和跨账号共享通关，并确认常规生成仍需密钥。
+
+```powershell
+& $py -B -m pytest -q tests/v5/test_demo_level.py
+```
+
+要重做 8 项离线判断，请在同一窗口执行以下命令。每次选择一个尚不存在的结果目录。
 
 ```powershell
 $run = "output/offline-review/round-01"
@@ -47,7 +53,7 @@ Get-Content -Encoding utf8 "$run/assessment.json"
 
 两个实验各自在同一批输入下比较两种方法，先看解或响应是否一致，再看中位耗时。绝对毫秒值受机器负荷影响。恢复演练由上述临时库检查覆盖，日常运行无需还原数据库。
 
-桌面额外需要 Node.js 和 npm，本次使用 Node 24。便携包不带已安装依赖。第一次使用在新解压目录执行 `npm.cmd --prefix frontend ci`，已有可用环境不要重复安装。
+桌面额外需要 Node.js 和 npm，本次使用 Node 24。首次使用在检出目录执行 `npm.cmd --prefix frontend ci`，已有可用环境不要重复安装。
 
 ```powershell
 npm.cmd --prefix frontend test
@@ -56,15 +62,15 @@ npm.cmd --prefix frontend run build
 & $py -B -m scripts.run_v5 --open-browser
 ```
 
-在本机 [127.0.0.1:8001](http://127.0.0.1:8001/) 使用独立的演示账号进入经典关卡。只需查看美术时直接打开[本地图集](美术图集.html)。真实生成和在线伙伴会消耗使用者的模型额度，复现无需点击。用 Ctrl+C 结束自己启动的进程。需检查共享、生成与密钥输入控件时可在已构建目录下使用以下模拟流程，需要本机安装 Chrome，端口 8002 空闲。按顺序执行，每项独立生成目录。
+在本机 [127.0.0.1:8001](http://127.0.0.1:8001/) 登录后按[免密钥试玩](README.md#免密钥试玩)操作。只看美术时可打开[本地图集](美术图集.html)。按 Ctrl+C 停止自己启动的服务。
+
+自动桌面复现使用临时数据库及模拟服务，需要端口 8002 空闲。以下示例用已安装的 Edge。使用 Chrome 时将 `msedge` 换成 `chrome`。脚本会在两种桌面尺寸下通过界面完成固定示例，再用单独的模拟关卡验证共享、计时、榜单和跨轮练习。
 
 ```powershell
 $env:CAMPUS_PYTHON = (Get-Command $py).Source
+$env:CAMPUS_BROWSER_CHANNEL = "msedge"
 $env:V5_BROWSER_OUTPUT = Join-Path (Get-Location) "output/offline-review/browser"
 node tests/v5/run_sharing_browser.mjs
-node tests/v5/run_key_safety_browser.mjs
 ```
 
-## 从 Git 获取精简副本
-
-在完整仓库运行 `python -B -m scripts.package_review --revision HEAD --output output/offline-review/source.zip`。核对输出的提交与 ZIP 摘要。`git_blobs_verified` 应等于 `files`。导出进程临时关闭换行转换，并逐个对照 Git 原始文件，发现差异时不写出 ZIP。全仓下可用 `python -B -m pytest -q tests/test_review_package.py` 在合成 Git 库验证换行处理、拒绝覆盖和不一致拦截。包仅含运行、复现、材料入口所需文件，不包含历史评分原件、账号库、环境或模型凭据。核查历史时请在[仓库](https://github.com/liy222/campus-lab-escape)选择相同提交。
+另有独立的[密钥界面检查](tests/v5/run_key_safety_browser.mjs)。已安装 Chrome 时可单独执行 `node tests/v5/run_key_safety_browser.mjs`。历史材料保留在 [Git 仓库](https://github.com/liy222/campus-lab-escape)，核对时应选择对应提交。

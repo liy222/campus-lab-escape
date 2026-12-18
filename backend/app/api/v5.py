@@ -64,6 +64,10 @@ class LogoutRequest(StrictModel):
     pass
 
 
+class DemoRequest(StrictModel):
+    pass
+
+
 class HintRequest(AITurnRequest):
     hint_level: Literal[1, 2, 3] = 1
 
@@ -423,6 +427,16 @@ async def new_job(request: Request):
 @router.get('/levels')
 def levels(request: Request):
     return success({'levels': request.app.state.v5_database.levels(principal(request)['user_id'])})
+
+
+@router.post('/levels/demo')
+async def demo_level(request: Request):
+    user = principal(request, True)
+    await raw_body(request, DemoRequest)
+    if 'X-AI-Api-Key' in request.headers or 'X-AI-Provider' in request.headers:
+        raise APIError(422, 'BAD_ARGUMENT', '示例关卡无需模型或密钥。')
+    level = await asyncio.to_thread(request.app.state.v5_database.demo_level, user['user_id'])
+    return success({'level': level})
 
 
 @router.get('/levels/{lid}')

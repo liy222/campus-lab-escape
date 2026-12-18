@@ -6,7 +6,11 @@
 
 2026-11-25维护：[课程复评改进与验证](stages/course-review-improvements-20261125/README.md) · [同伴或教师复现入口](../../docs/peer-sharing-check.md)。
 
-## 当前阶段 · 12 月 16 日全仓复审与离线评价
+## 当前阶段 · 12 月 18 日免密钥试玩和共享界面
+
+[实际操作、截图和运行日志](stages/v5-demo-experience-20261218/README.md) · [离线检查](stages/v5-demo-experience-20261218/automated/focused/assessment.json) · [本人检查待反馈](human-reviews/v5-demo-experience-20261218/round-01/review.md)。
+
+## 12 月 16 日全仓复审与离线评价
 
 [测试、实验、反例、截图及历史路径对照](stages/v5-comprehensive-review-20261216/README.md) · [本人试玩与历史原图](human-reviews/v5-comprehensive-review-20261216/round-01/review.md) · [课程对照](../../docs/review/course-check.md)。本人在 Edge 完成计时挑战，难度自评 2/5。[同关两条记录](human-reviews/v5-comprehensive-review-20261216/round-01/playtest.json)分别来自作者和复玩。外组复现及整版认可尚未确认。
 

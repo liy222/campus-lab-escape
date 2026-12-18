@@ -6,6 +6,7 @@ import net from 'node:net';
 import {spawn,execFileSync} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
+import { sequenceButton } from './puzzle_controls.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const require=createRequire(path.join(root,'frontend/package.json'));
 const {chromium}=require('@playwright/test');
@@ -93,9 +94,9 @@ try{
    if(!await heading.isVisible().catch(()=>false)){await close();await page.getByRole('button',{name:'查看'+obj.name,exact:true}).click();await stable();}
    if(action.tool==='submit_code'){await page.getByLabel('输入你的推理',{exact:true}).fill(args.code);await page.getByRole('button',{name:'提交密码',exact:true}).click();}
    else if(action.tool==='use_item'){const item=s.inventory.find(i=>i.item_id===args.item_id);await page.getByRole('button',{name:'使用 '+item.name,exact:true}).click();}
-   else if(action.tool==='rotate_circuit')await page.getByRole('button',{name:'顺时针旋转 '+args.module_id,exact:true}).click();
+   else if(action.tool==='rotate_circuit'){const board=(s.minigames.circuits||[s.minigames.circuit]).find(board=>board.target_id===args.target_id),index=board.modules.findIndex(module=>module.module_id===args.module_id);check(index>=0,'circuit module publicly visible');await page.locator('.v5-circuit-module').nth(index).click();}
    else if(action.tool==='submit_circuit')await page.getByRole('button',{name:'检查线路',exact:true}).click();
-   else if(action.tool==='submit_sequence'){for(const id of args.device_ids)await page.locator('.v5-sequence button').filter({hasText:id}).click();await page.getByRole('button',{name:'提交顺序',exact:true}).click();}
+   else if(action.tool==='submit_sequence'){const board=(s.minigames.sequences||[s.minigames.sequence]).find(board=>board.target_id===args.target_id);for(const id of args.device_ids)await (await sequenceButton(page,board,id)).click();await page.getByRole('button',{name:'提交顺序',exact:true}).click();}
    else throw Error('Unhandled legal witness tool');
   }
   await stable();record('actual UI legal action',{index,tool:action.tool});

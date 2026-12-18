@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { PageLoadBoundary } from '../components/PageLoadBoundary';
 import { ApiError } from '../api';
 import { V5Client, localSession, sanitize, type Auth, type Job, type Level, type Run, type SharedLevel } from './client';
-import SharedLibrary from './SharedLibrary';
+import SharedLibrary, { participation } from './SharedLibrary';
 import GenerationForm from './GenerationForm';
 import { useGenerationPolling } from './useGenerationPolling';
 import { LeaderboardDialog } from './Leaderboard';
@@ -172,12 +172,17 @@ export default function Workspace() {
       setBusy(false);
     }
   }
-  async function start(mode: 'classic' | 'generated', levelId?: string) {
+  async function start(mode: 'classic' | 'generated' | 'demo', levelId?: string) {
     setKey('');
     await task(async () => {
+      if (mode === 'demo') {
+        const { data: { level } } = await client.demoLevel();
+        levelId = level.level_id;
+        setLevels(previous => [level, ...previous.filter(item => item.level_id !== level.level_id)]);
+      }
       const r = await client.request<Run>('sessions', {
         request_id: crypto.randomUUID(),
-        mode,
+        mode: mode === 'demo' ? 'generated' : mode,
         ...(levelId ? {
           level_id: levelId
         } : {})
@@ -285,6 +290,8 @@ export default function Workspace() {
     channel.current?.postMessage('identitychanged');
   });
   const coverage = themeCoverage(theme);
+  const demo = levels.find(level => level.is_demo);
+  const demoRun = demo && runs.find(run => !run.share_id && run.level_id === demo.level_id);
   const generating = Boolean(job && ['pending', 'generating', 'validating'].includes(job.status));
   if (loading) return <div className="v5-shell v5-loading" role="status">正在连接本地校园档案…</div>;
   if (active && auth?.user) {
@@ -301,7 +308,7 @@ export default function Workspace() {
           void refresh().catch(e => setError(e.message));
         }}
         ><span aria-hidden="true">←</span> {active.share_id ? '我的参与' : '我的关卡'}</button>
-        <span className="v5-play-id">{auth.user.username} · {active.mode === 'classic' ? '经典校园实验室' : active.share_id ? '计时挑战' : '私人关卡'}</span>
+        <span className="v5-play-id">{auth.user.username} · {active.mode === 'classic' ? '经典校园实验室' : active.share_id ? '共享关卡' : active.level_id === demo?.level_id ? '示例关卡' : '私人关卡'}</span>
         <button onClick={logout}>退出登录</button>
       </nav>
       <PageLoadBoundary key={`${auth.auth_context}:${active.session_id}`}><Suspense fallback={<p role="status">正在打开关卡画面…</p>}>
@@ -423,18 +430,29 @@ export default function Workspace() {
       </nav>
       {sharingNotice && <p className="v5-sharing-message" role="status">{sharingNotice}</p>}
       {workspaceView === 'mine' ? <div className="v5-dashboard">
-        <section className="v5-classic">
-          <p className="v5-kicker">原有三房间 · 手绘场景</p>
-          <h2>经典校园实验室</h2>
-          <p>保留原有实验准备室、设备实验室和出口控制室，账户内独立记录探索与存档。</p>
-          <button disabled={busy} onClick={() => void start('classic')}>{runs.some(run => run.mode === 'classic') ? '继续经典关卡' : '进入经典关卡'} <span
-            aria-hidden="true"
-          >→</span></button>
-        </section>
+        <div className="v5-play-options">
+          <section className="v5-demo">
+            <p className="v5-kicker">雨夜天文社 · 3 间房 · 普通</p>
+            <h2>最后一张底片</h2>
+            <p>照片上的星轨断在了旧楼天台。沿着底片留下的线索，找到出口。<br />
+              固定示例，无需 API Key。首次打开后保存在“我的关卡”，可存档、共享。</p>
+            <button disabled={busy} onClick={() => void start('demo')}>
+              {demoRun?.status === 'won' ? '查看示例结算' : demoRun ? '继续示例关卡' : '试玩示例关卡'} <span aria-hidden="true">→</span>
+            </button>
+          </section>
+          <section className="v5-classic">
+            <p className="v5-kicker">原有三房间 · 手绘场景</p>
+            <h2>经典校园实验室</h2>
+            <p>从实验准备室出发，穿过设备实验室，找出出口控制室的秘密。</p>
+            <button disabled={busy} onClick={() => void start('classic')}>{runs.some(run => run.mode === 'classic') ? '继续经典关卡' : '进入经典关卡'} <span
+              aria-hidden="true"
+            >→</span></button>
+          </section>
+        </div>
         <section className="v5-generator" aria-labelledby="create-title">
           <p className="v5-kicker">一段故事，从这里开始 / CREATE</p>
           <h2 id="create-title">选择校园主题，开始探索</h2>
-          <p className="v5-generator-lead">从已有五类手绘主题中选择，AI 围绕所选主题创作故事与谜面，程序安排可解的关卡结构；数字、设备顺序和对应关系随谜底变化，生成结果仍需通过校验。</p>
+          <p className="v5-generator-lead">使用自己的 API Key 创建新关卡。AI 创作故事与谜面，程序安排房间和谜题，验证可通关后保存。</p>
           <GenerationForm theme={theme} setTheme={setTheme} roomCount={roomCount} setRoomCount={setRoomCount}
             difficulty={difficulty} setDifficulty={setDifficulty} apiKey={key} setApiKey={setKey}
             busy={busy} generating={generating} generate={generate} />
@@ -473,10 +491,11 @@ export default function Workspace() {
               onClick={() => void task(refresh)}
             >刷新列表</button>
           </div>
-          <p className="v5-sharing-note">发布后，本机其他登录账号可以加入同一关卡；每人的进度与存档各自独立。取消共享只阻止新加入，已参与的进度和榜单保留。私人探索不计入排行榜。</p>
-          {levels.length === 0 ? <p className="v5-empty">尚无生成关卡。生成通过校验后，会保存在这里。</p> : <ul>
+          <p className="v5-sharing-note">发布后，本机其他登录账号可以看到关卡和你的用户名。每人的进度与存档独立，私人探索不计入排行榜。取消共享后，原参与者仍可继续，榜单保留。</p>
+          {levels.length === 0 ? <p className="v5-empty">还没有关卡。可先试玩上方的固定示例，或用 AI 创建新关卡。</p> : <ul>
             {levels.map((level, index) => {
               const run = runs.find(candidate => candidate.mode === 'generated' && !candidate.share_id && candidate.level_id === level.level_id);
+              const sharedRun = level.sharing?.share_id && runs.find(candidate => candidate.share_id === level.sharing?.share_id);
               const themed = themeCoverage(level.theme);
               return <li
               className="v5-level-card"
@@ -497,7 +516,7 @@ export default function Workspace() {
                 </em>}
               </div>
               <div className="v5-level-copy">
-                <h3>{level.title || level.theme || '校园探索'}</h3>
+                <h3>{level.title || level.theme || '校园探索'}{level.is_demo && <span className="v5-author-tag">示例</span>}</h3>
                 <p>{level.room_count} 间房 · {difficultyLabel[level.difficulty] || level.difficulty}<span
                   className="v5-calibration-tag"
                   data-evidence-status={level.calibration?.evidence_status || 'uncalibrated'}
@@ -508,12 +527,12 @@ export default function Workspace() {
                   {level.calibration.explanation_reasons[0]}
                 </p>}
                 {(level.theme || level.story) && <p className="v5-level-description">
-                  {level.theme || level.story}
+                  {level.story || level.theme}
                 </p>}
                 <p className="v5-sharing-status">{level.sharing?.published ? '共享中' : level.sharing?.share_id ? '已取消共享' : '未发布'} · 此处为私人进度</p>
               </div>
               <div className="v5-level-actions">
-                <button disabled={busy} onClick={() => void start('generated', level.level_id)}>{run ? '继续探索' : '开始探索'} <span
+                <button disabled={busy} onClick={() => void start('generated', level.level_id)}>{run?.status === 'won' ? '查看结算' : run ? '继续探索' : '开始探索'} <span
                   aria-hidden="true"
                 >→</span></button>
                 <button
@@ -535,7 +554,7 @@ export default function Workspace() {
                   className="v5-quiet"
                   disabled={busy}
                   onClick={() => void startShared(level.sharing!.share_id!)}
-                >参加计时挑战</button>}
+                >{sharedRun ? `共享 · ${participation(sharedRun).action}` : '参加计时挑战'}</button>}
               </div>
             </li>;
             })}

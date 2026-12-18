@@ -11,6 +11,7 @@
 | [任务与存储](../backend/app/storage/v5.py) → [生成线程](../backend/app/api/generation_worker.py) → [生成服务](../backend/app/ai/v5.py) | 事务先记录请求，再由有界线程处理。每个账号最多 1 个在途任务，同一服务全局 2 个。按请求号判断重放 | SQLite 保存状态，Key 仅用于本次内存调用。重启时中断记录按阶段标成失败或未知，不能重新发送。启动器阻止同库重复启动，手动多进程不在支持范围 |
 | [蓝图](../backend/app/domain/blueprints.py) → [结构候选](../backend/app/domain/structure_variants.py) → [编译与准入](../backend/app/domain/generated.py) | 程序选择四种顺序结构之一、权限、答案和通行依赖，AI 提供主题内叙述、名称与谜面参数。校验操作、可见性、可解性并回放 | 生成结果按不可信输入处理，AI 无权写玩家状态。有限[动作词检查](../backend/app/domain/narrative_policy.py)不能排除所有语言歧义 |
 | [共享](../backend/app/storage/sharing.py) → [存档](../backend/app/storage/saves.py) | 同一关卡共用固定定义。每个账号的私人试玩、共享进度与存档分开。有效成绩在行动通关事务中产生 | 计时不随本轮读档重置。跨轮读档转练习。按有效通关记录推导个人最佳，不维护第二份可变榜单 |
+| [固定示例](../backend/app/domain/demo_level.py) → [关卡存储](../backend/app/storage/v5.py) | 登录后用空请求打开示例，服务端按固定蓝图和参数编译、回放。首次写入按示例版本和账号去重，再进入已有私人会话流程 | 不接受客户端关卡定义或密钥，不占生成队列，不自动发布。共享后每个玩家仍有自己的进度，示例通关不证明 AI 生成质量 |
 | [校准领域规则](../backend/app/domain/difficulty_calibration.py) → [校准存储](../backend/app/storage/calibration.py) | 结构预测、遥测分群及版本快照分开。通关或重开后释放写锁再计算，按同一共享关卡的尝试指纹进行冲突检查 | 缓存按定义摘要和难度区分，锁保护且读写深复制，最多 256 项。外部批次可提供同房时间基准，站内实时统计缺此基准时不把普通、困难升级为高置信 |
 | [提供方](../backend/app/ai/provider.py) → [预算](../backend/app/ai/budget.py) | 服务端选择模型与费率。客户端无法以请求更改模型地址或预算。当前支持配置兼容端点与 DeepSeek | 只向事先配置并信任的提供方提交所需内容。不要把账号、凭据、完整定义和原始异常发给模型或记录到评阅日志 |
 

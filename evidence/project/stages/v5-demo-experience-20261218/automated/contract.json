@@ -1,0 +1,35 @@
+{
+  "exit_code": 0,
+  "checks": [
+    "generated Draft full schema instances",
+    "27 exact route bindings",
+    "nine real-rule witness projections including minigames and EXIT",
+    "strict unknown public field rejection",
+    "reproducible schema artifacts"
+  ],
+  "validated_generated_states": 196,
+  "route_count": 27,
+  "ended_at": "2026-12-18T09:10:40.872663+00:00",
+  "source_sha256": {
+    "contracts/v2/api.schema.json": "8ebfa570c84e2959ff49c651da4e5b77e0656b493f114effb944d9ab6c9285ea",
+    "contracts/v2/build_contracts.py": "8e297512dba1cac43d5dd4b59a8c7412636bb4f2d7fdf1611e7e0213976fcc5d",
+    "contracts/v2/build_generation_content.py": "5f1c9f0739f99217630a23e2cb932df9184ca95af22aa508221427c4cd45c6cf",
+    "contracts/v2/build_generation_content_v2.py": "a0ef04e68fd8f3142282172c6e2277b7af83a76baa0e859d12c02ae31886d81a",
+    "contracts/v2/build_structure_variants_v1.py": "607213f403e1be3016214446aa554993de9e4809454cf19807f1ebf260a6f4bc",
+    "contracts/v2/check_contracts.py": "4ec9cc1780e9b113f6c58cc9272e10d3af7a83a977ef8785aa900645a64e9b73",
+    "contracts/v2/generation-content-v2.README.md": "7e6b541e7f32faf0480bd323872ab7d6cca14fa69d935ba2a10d5304d01ac219",
+    "contracts/v2/generation-content-v2.schema.json": "52aa01c743af18853758aa4174dc1c18d125b970559ed8042e56fbfcec4ac8ef",
+    "contracts/v2/generation-content.README.md": "a090134e8da4849980da2404be30f8ade9ce3081e30b32a070d72d8ef0430750",
+    "contracts/v2/generation-content.schema.json": "35e5dc8c75c961353676815f344b352e2536183121e06ceeda0be0558bad1ade",
+    "contracts/v2/generation-structures-v1.README.md": "fa61a1e49a9e9da49974ce7540cdeeefab4e42f6a38912fee1adde172c3f9210",
+    "contracts/v2/generation-structures-v1.schema.json": "a107ae3a85f90d1ca01b19d3d1534dfe8f236fe7e5a59efa368387defda8fb8c",
+    "contracts/v2/level-draft.schema.json": "24698f399cba5697c61bd02f8c3616f52fd5a568ad4aaa264c02a55d19bd9044",
+    "contracts/v2/README.md": "35e8686571772ba9ab07f2449378cb0b34610c759c5f837fe4c982c17d05b7f8",
+    "contracts/v2/routes.json": "8e7a9ddbed605ed9cf2a5e4a1ab8ea767875f87ebf33d495df1c00260a95428c"
+  },
+  "limitations": [
+    "Development contract checks, not independent QA or real model validation.",
+    "Classic response validation is additionally covered by API integration QA."
+  ],
+  "paid_calls": 0
+}

@@ -331,7 +331,8 @@ class GeneratedRules:
             if c.tokens: parts.append('源序：'+'、'.join(c.tokens))
             if c.indices: parts.append('按位置读取：'+'、'.join(map(str,c.indices)))
             if c.symbol_map: parts.append('对应：'+'；'.join(k+' → '+v for k,v in c.symbol_map.items()))
-            clues.append({'clue_id':cid,'object_id':next(o.object_id for _,o in self.objects.values() if o.clue_id==cid),'title':'资料 '+cid,'text':'。'.join(parts)+'。'})
+            source=next(o for _,o in self.objects.values() if o.clue_id==cid)
+            clues.append({'clue_id':cid,'object_id':source.object_id,'title':source.name,'text':'。'.join(parts)+'。'})
         statistics={'started_at':s.started_at,'finished_at':s.finished_at,'clues_found':len(clues),'clues_total':len(self.clues),'puzzles_solved':len(s.solved_puzzle_ids),'puzzles_total':len(self.puzzles),'hint_count':s.hint_count,'mistake_count':s.mistake_count,'hidden_found':0,'hidden_total':0,'current_hint_level':1}
         settlement=None
         if s.status=='won':

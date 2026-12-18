@@ -20,7 +20,7 @@
 - **计划和需求编号**　[基础 SPEC](SPEC.md)与[最初执行计划](execution-plan.md)描述早期版本。V5 的[正式构建计划](v5-build-plan.md)保留 10 月修订背景，用[编号对照](v5-review-identifiers.md)区分早期 A 类用例、V5 假设和后续复审任务。
 - **早期报告**　[10 月 6 日报告](report.md)标题里的“当前”指早期课程交付。[答辩素材](defense.md)是供本人核对的草稿。早期[实验说明](../experiments/README.md)和[证据评价器](../evaluation/README.md)分别对应 T22、T26 等当时的工作，不能据此判断当前 V5 的完成情况。
 - **旧操作说明**　[11 月交付表](V5-DELIVERY.md)包含旧用户名选择器。现行工作区手动输入账号。`HANDOFF-*.md`、[调度记录](task-dispatch.md)、[旧版升级记录](../release/UPGRADES.md)和旧目录内的 `AGENTS.md` 只解释它们所在版本。
-- **评价材料**　[11 月历史登记](../evaluation/v5/README.md)记录固定样本的结果。当前离线检查从[便携包验证](../evidence/project/stages/v5-comprehensive-review-20261216/portable.md)进入。课程结对评价插件单独评阅指定项目，评分与游戏内的成绩榜和仓库中的离线检查各自独立。
+- **评价材料**　从[本轮结果与截图](../evidence/project/stages/v5-demo-experience-20261218/README.md)查看实际运行，按[当前提交核对方法](TEACHER-REVIEW.md#核对当前提交)重查。另存有[11 月历史登记](../evaluation/v5/README.md)和[12 月 16 日完整运行](../evidence/project/stages/v5-comprehensive-review-20261216/portable.md)。课程结对评价插件、游戏成绩榜和仓库离线检查各自独立。
 - **历史实验**　同名 E1 在不同阶段含义不同。12 月的线路和排行榜对照看[技术决定](../DECISIONS.md)，早期实验按[原运行结果](../evidence/project/stages/history-v5-engineering/automated/experiments/result.json)解读。
 - **旧批准与测试夹具**　历史付费次数只属于对应批次。`evidence/qa/` 中用于读取边界测试的指令文件和旧版归档不改变当前权限。
 

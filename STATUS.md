@@ -1,6 +1,6 @@
 # V5 当前状态
 
-**本机桌面开发候选，代码基线 [35bbd8c](https://github.com/liy222/campus-lab-escape/commit/35bbd8c055719dc25f13edb99dc8cd5cdfd0e2a2)。** 本页只概括可交付范围、证据和限制。查看[运行方法](README.md#本地运行)、[课程评阅入口](docs/TEACHER-REVIEW.md)或[历史材料位置](docs/DOCUMENT-MAP.md)。
+**本机桌面开发候选。** 12 月 18 日在 [4f7436f](https://github.com/liy222/campus-lab-escape/commit/4f7436f454910f7ea08c6b98d7f8ae1dcde4b511) 基础上增加[免密钥示例](README.md#免密钥试玩)，改进物件操作、资料名称和共享状态。查看[运行方法](README.md#本地运行)、[课程评阅入口](docs/TEACHER-REVIEW.md)或[历史材料位置](docs/DOCUMENT-MAP.md)。
 
 ## 能使用的功能
 
@@ -9,7 +9,13 @@
 - 显示规则难度与有条件的校准结果。挑战进行中使用开赛时的难度版本。登录页手动输入用户名和密码。
 - 支持 1280×720 和 1920×1080 桌面操作。运行图片采用 WebP。四种顺序结构、四类谜题和美术候选可重复。
 
-## 最近一次有记录的验证
+## 当前提交的定向验证
+
+[实测记录、截图与命令](evidence/project/stages/v5-demo-experience-20261218/README.md)覆盖示例、账号隔离、生成与共享回归、前端构建和 Edge 两种桌面尺寸。示例从打开到通关均通过界面操作。前端 24 项测试通过，接口合同覆盖 27 条路由与 196 个可见状态。另在独立源码副本运行 18 项测试，[8 项离线判断](evidence/project/stages/v5-demo-experience-20261218/automated/focused/assessment.json)全部通过。
+
+没有重跑历史全套或调用真实模型。新示例的[本人检查](evidence/project/human-reviews/v5-demo-experience-20261218/round-01/review.md)待反馈。
+
+## 以往版本的结果
 
 | 对象 | 已有结果 | 证据范围 |
 |---|---|---|
@@ -19,7 +25,7 @@
 | 本人实玩 | 12 月 16 日在 Edge 复玩雨夜天文社三房普通关卡，3:52.903 通关，评级 S，副本榜第 1，主观难度 2/5 | [历史与本次截图、两次成绩和本次操作记录](evidence/project/human-reviews/v5-comprehensive-review-20261216/round-01/review.md)。成绩留在试玩副本，原玩家库未改 |
 | 轻量获取 | 在 `738c003` 实测检出文件约 51.52 MiB，覆盖原便携包 578 个文件 | [获取方法](README.md#轻量获取)及[原件核对](evidence/project/stages/v5-comprehensive-review-20261216/automated/light-checkout.txt)，完整评分证据原位保留 |
 
-自动检查和个人体验各自对应原运行和源码。此次另做轻量检出、旧证据核对、本人试玩与匿名记录导入检查，未重跑全套测试、构建或付费请求。
+上述历史结果仅对应当时的源码与样本。12 月 16 日的本人复玩和 11 月的作者成绩独立保留。
 
 ## 尚未确认的范围
 

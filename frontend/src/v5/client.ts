@@ -49,6 +49,7 @@ export type Challenge = {
 };
 export type Level = {
   level_id: string;
+  is_demo?: boolean;
   title?: string;
   story?: string;
   theme?: string;
@@ -209,6 +210,9 @@ export class V5Client {
       auth_context: null,
       csrf_token: ''
     };
+  }
+  demoLevel() {
+    return this.request<{ level: Level }>('levels/demo', {});
   }
   sharedLevels(view: 'hall' | 'joined', page = 1) {
     return this.request<SharedPage>(`shared-levels?view=${view}&page=${page}`);

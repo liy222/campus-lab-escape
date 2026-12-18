@@ -1,0 +1,74 @@
+[
+  {
+    "actual": {
+      "elapsed_ms": 123456,
+      "scores": 1
+    },
+    "case": "continuous-time-reopen-replay",
+    "expected": {
+      "elapsed_ms": 123456,
+      "scores": 1
+    }
+  },
+  {
+    "actual": {
+      "after_slower_ms": 5000,
+      "author": true,
+      "faster_ms": 5000,
+      "players": 3,
+      "rank": 1,
+      "tied_ms": [
+        10000,
+        10000,
+        10000
+      ]
+    },
+    "case": "rank-best",
+    "expected": {
+      "after_slower_ms": 5000,
+      "author": true,
+      "faster_ms": 5000,
+      "players": 3,
+      "rank": 1,
+      "tied_ms": [
+        10000,
+        10000,
+        10000
+      ]
+    }
+  },
+  {
+    "actual": {
+      "consistent_backup_count": 1,
+      "old_definition_unchanged": true,
+      "schema_version": "5"
+    },
+    "case": "migration-backup",
+    "expected": {
+      "consistent_backup_count": 1,
+      "old_definition_unchanged": true,
+      "schema_version": "5"
+    }
+  },
+  {
+    "actual": {
+      "classic_save_loads_after_upgrade": true,
+      "classic_save_matches_backup": true,
+      "existing_target_rejected": true,
+      "generated_save_loads_after_upgrade": true,
+      "generated_save_matches_backup": true,
+      "sessions_match_backup": true,
+      "shared_level_count_after_upgrade": 0
+    },
+    "case": "migration-recovery-copy",
+    "expected": {
+      "classic_save_loads_after_upgrade": true,
+      "classic_save_matches_backup": true,
+      "existing_target_rejected": true,
+      "generated_save_loads_after_upgrade": true,
+      "generated_save_matches_backup": true,
+      "sessions_match_backup": true,
+      "shared_level_count_after_upgrade": 0
+    }
+  }
+]

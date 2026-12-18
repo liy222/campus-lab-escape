@@ -12,6 +12,7 @@ import { themeCoverage } from './visual/registry';
 import type { GeneratedState, SceneModel } from './visual/types';
 import './v5.css';
 import { acceptsRunState } from './stateAcceptance';
+import { generatedText, itemAction } from './generatedPresentation';
 
 type Drawer = 'notebook' | 'assistant' | 'saves' | 'leaderboard' | null;
 export default function GeneratedPlay({
@@ -161,6 +162,14 @@ export default function GeneratedPlay({
   function action(tool: Tool, args: ActionArguments) {
     if (!current.current || uncertain) return;
     if (tool === 'move' && !current.current.exits.some(exit => exit.destination_id === args.destination_id && exit.unlocked)) return;
+    if (tool === 'use_item') {
+      const entry = current.current.objects.flatMap(object => {
+        const candidate = typeof args.item_id === 'string' ? itemAction(object, args.item_id) : undefined;
+        return candidate && candidate.arguments.target_id === args.target_id ? [candidate] : [];
+      })[0];
+      if (!entry) return;
+      args = entry.arguments;
+    }
     const old = current.current;
     void work(async () => {
       const r = await api.action(session, old, tool, args);
@@ -176,11 +185,15 @@ export default function GeneratedPlay({
     setView(id);
     setCode('');
     setSequence([]);
+    setCredentials({ username: '', password: '' });
     if (item) {
-      action('use_item', {
-        item_id: item,
-        target_id: current.current?.objects.find(object => object.object_id === id)?.target_id || id
-      });
+      const target = current.current?.objects.find(object => object.object_id === id);
+      const entry = target && itemAction(target, item);
+      if (entry) action('use_item', entry.arguments);
+      else {
+        setNotice('此处暂时不能使用所选物品。请查看物件说明及前置操作。');
+        action('inspect', { object_id: id });
+      }
       setItem(null);
     } else action('inspect', {
       object_id: id
@@ -254,7 +267,7 @@ export default function GeneratedPlay({
     <div className="v5-feedback" aria-live="polite">
       {pending && <p>正在处理…</p>}
       {error && <p className="v5-alert" role="alert">{error}</p>}
-      {notice && <p className="v5-notice">{notice}</p>}
+      {notice && <p className="v5-notice">{generatedText(notice, state.clues)}</p>}
       {uncertain && <button onClick={() => void work(sync)} disabled={pending}>同步实际进度</button>}
     </div>
     {sharedId && <ChallengeBanner
@@ -340,7 +353,7 @@ export default function GeneratedPlay({
       <div className="v5-stage-foot">
         <p className="v5-room-note">
           <span aria-hidden="true">⌖</span>
-          {state.room.description}
+          {generatedText(state.room.description)}
         </p>
         <nav className="v5-exits" aria-label="可见通道">
           {state.exits.map(exit => <button
@@ -373,7 +386,11 @@ export default function GeneratedPlay({
         {state.inventory.length === 0 && <span className="v5-empty">暂时没有物品</span>}
         {state.inventory.map(entry => <button
           key={entry.item_id}
-          disabled={disabled || Boolean(view) || Boolean(drawer)}
+          disabled={disabled || Boolean(view) || Boolean(drawer)
+            || !state.objects.some(object => itemAction(object, entry.item_id))}
+          title={state.objects.some(object => itemAction(object, entry.item_id))
+            ? '选择后点击可操作的装置'
+            : '当前房间没有可使用此物品的装置，请先查看物件说明及前置操作'}
           aria-pressed={item === entry.item_id}
           className={item === entry.item_id ? 'is-selected' : ''}
           onClick={() => setItem(item === entry.item_id ? null : entry.item_id)}
@@ -386,10 +403,10 @@ export default function GeneratedPlay({
       <details className="v5-story">
         <summary>探索档案 <span>{level?.theme ? '创作主题与故事' : '本关故事'}</span></summary>
         {level?.theme && <div className="v5-theme-brief">
-          <small>你的创作主题</small>
+          <small>{level.is_demo ? '固定示例主题' : '关卡主题'}</small>
           <p>{level.theme}</p>
         </div>}
-        {level?.story ? <p className="v5-story-text">{level.story}</p> : <p>{state.room.description}</p>}
+        {level?.story ? <p className="v5-story-text">{generatedText(level.story)}</p> : <p>{generatedText(state.room.description)}</p>}
         <small className="v5-art-note">
           {coverage.pack
             ? `当前画面使用「${coverage.pack.display_name}」主题素材。${coverage.pack.coverage
@@ -434,9 +451,9 @@ export default function GeneratedPlay({
           {level?.title && <p className="v5-notebook-title">{level.title}</p>}
           {!state.clues.length && <p className="v5-empty">点击物件查看，发现会记在这里。</p>}
           {state.clues.map(clue => <article className="v5-clue" key={clue.clue_id}>
-            <h3>{clue.title}</h3>
+            <h3>{generatedText('资料 ' + clue.clue_id, state.clues)}</h3>
             <p>
-              {clue.text}
+              {generatedText(clue.text)}
             </p>
           </article>)}
         </>}

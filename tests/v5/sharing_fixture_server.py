@@ -14,6 +14,7 @@ if (not root.is_relative_to(Path(tempfile.gettempdir()).resolve())
     raise RuntimeError('Fresh explicitly owned sharing TEMP required')
 os.environ.update(SQLITE_PATH=str(db), GAMEPLAY_VERSION='v5', AI_PROVIDER='mock')
 from backend.app.domain.generated import compile_level
+from backend.app.domain.demo_level import compile_demo
 from tests.v5.fixtures_generated import make_fixture
 from backend.app.main import create_v5_app
 
@@ -27,6 +28,8 @@ if not reuse:
     compiled = compile_level(draft, 1, 'easy')
     with (root / 'synthetic-witness.json').open('x', encoding='utf-8') as stream:
         json.dump({'definition_hash': compiled.definition_hash, 'witness': compiled.witness}, stream)
+    with (root / 'demo-witness.json').open('x', encoding='utf-8') as stream:
+        json.dump(compile_demo().witness, stream)
 
 class Generator:
     async def generate(self, *, room_count, difficulty, **kwargs):

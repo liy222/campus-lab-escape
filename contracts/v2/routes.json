@@ -227,6 +227,17 @@
       ]
     },
     {
+      "method": "POST",
+      "path": "/api/v2/levels/demo",
+      "request": "demo_request",
+      "response": "level_response",
+      "authenticated": true,
+      "csrf_required": true,
+      "success_statuses": [
+        200
+      ]
+    },
+    {
       "method": "GET",
       "path": "/api/v2/levels/{lid}/calibration",
       "request": null,

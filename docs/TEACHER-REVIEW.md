@@ -6,12 +6,22 @@
 
 | 评阅目的 | 推荐入口 | 可直接核对的材料 |
 |---|---|---|
-| 运行游戏、复核下方 8 项结果 | [轻量 Git 检出](../README.md#轻量获取) | 源码、运行素材、测试及 12 月 16 日离线证据。检出后可直接运行下方核验命令 |
-| 离线重新采集 | [便携源码包复现方法](../REPRODUCE.md) | 解压后按包内说明执行，结果写入新目录。包中不含已有运行结果 |
+| 从 GitHub 看产品 | [免密钥试玩](../README.md#免密钥试玩) · [实际画面与测试日志](../evidence/project/stages/v5-demo-experience-20261218/README.md) | 打开预设关卡、取钥匙、核对资料、通关和共享。预设内容与真实模型生成分开验证 |
+| 本机运行或重做一次 | [轻量 Git 检出](../README.md#轻量获取) · [离线复现](../REPRODUCE.md) | 检出后可核验下方 8 项结果，或从源码重新运行，写入新目录 |
 | 核对本人实际试玩 | [真人记录与时间线](../evidence/project/human-reviews/v5-comprehensive-review-20261216/round-01/review.md) | 14 张历史原图、10 张本次自动截取的游戏画面和[同关两次通关数据](../evidence/project/human-reviews/v5-comprehensive-review-20261216/round-01/playtest.json)。轻量检出可运行 `git sparse-checkout add evidence/project/human-reviews` |
 | 查历史原件及变更过程 | [完整仓库](https://github.com/liy222/campus-lab-escape) | 在相同提交查看原始材料，或按轻量获取说明补齐本地文件和历史 |
 
-在 [738c003](https://github.com/liy222/campus-lab-escape/commit/738c0032377fe17e9464d8c59aa88ba6e4710245) 实测，轻量检出 783 个文件，按 Git 原始内容合计约 51.52 MiB，覆盖便携包全部 578 个文件。[检出记录](../evidence/project/stages/v5-comprehensive-review-20261216/automated/light-checkout.txt)包含首次连接失败、后续命令与核对结果。体积不含 Git 元数据、依赖或本地数据，实际传输量随 Git 服务与缓存变化。
+### 核对当前提交
+
+12 月 18 日的[运行登记](../evidence/project/stages/v5-demo-experience-20261218/automated/focused/run.json)绑定了 469 个输入。[18 项定向测试](../evidence/project/stages/v5-demo-experience-20261218/automated/focused/pytest.txt)覆盖准入、账号隔离、存档、难度、计时、恢复及评价器校准，[8 项限定判断](../evidence/project/stages/v5-demo-experience-20261218/automated/focused/assessment.json)均通过。以下命令只读核对已有结果。实际重跑见[复现说明](../REPRODUCE.md)。桌面交互另有 [Edge 观察记录](../evidence/project/stages/v5-demo-experience-20261218/automated/edge.jsonl)。
+
+```powershell
+python -B -m evaluation.current evidence/project/stages/v5-demo-experience-20261218/automated/focused --expected-sha256 f196f5a1f4768fd8608d382240b53329ff25560e25768d115540786c79e4853b
+```
+
+核对时使用同一提交的源码和材料。新增、遗漏或改动受检文件都会影响结果。登记摘要说明输入与结果的对应关系，无法证明执行人身份。
+
+### 查前期评审依据
 
 1. [问题、边界与 17 项处置](v5-comprehensive-review.md)说明要验证哪些承诺，其中哪些保留为限制。
 2. [当前架构与数据边界](ARCHITECTURE-CURRENT.md)可追到 Web 入口、规则、临时密钥、计时和存档。
@@ -19,19 +29,13 @@
 4. [实测与第一次失败](../evidence/project/stages/v5-comprehensive-review-20261216/README.md)包含同条件对照、命令、退出码、截图和回归。先看完整结果，再读单个通过项。
 5. [课程要求与评阅结论](review/course-check.md)逐条注明可判定范围、尚需谁提供证据，以及怎样核对评价器本身。
 
-[最终导出与复核记录](../evidence/project/stages/v5-comprehensive-review-20261216/portable.md)对应 578 个文件全部与 Git 原件一致的源码包。原离线运行使用 466 个输入。810 项 Python 测试通过，另有 496 个子测试通过及 1 条依赖弃用警告。8 项有限主张通过。需要复核这次运行时，在对应版本的完整或轻量检出根目录执行以下命令。便携包不含历史记录，按复现说明重新采集即可。
-
-```powershell
-python -B -m evaluation.current evidence/project/stages/v5-comprehensive-review-20261216/automated/portable --expected-sha256 4a9f86b4fdda9512430900c8b4e9fc8895fec1264c0bbaa7c97bc2def58627bd
-```
-
-请从已核实的 Git 提交读取上方摘要。它只用于核对文件与来源的一致性，无法证明执行人身份。完整日志中的第 265 行对应 DQ-02，第 717 行对应迁移与恢复副本。该次自动运行使用模拟伙伴、合成玩家和临时数据库。
+12 月 16 日的[完整运行记录](../evidence/project/stages/v5-comprehensive-review-20261216/portable.md)对应 466 个输入、810 项测试和 496 个子测试。原日志第 265 行对应 DQ-02，第 717 行对应迁移与恢复副本。核对旧摘要请使用[当时的源码与说明](https://github.com/liy222/campus-lab-escape/blob/4f7436f454910f7ea08c6b98d7f8ae1dcde4b511/docs/TEACHER-REVIEW.md)。本次仅做定向回归。
 
 本人另在 Edge 实际通关，正式用时 **3:52.903**，主观难度 **2/5**。11 月 5 日同关作者成绩为 **9:53.383**。两条记录都用于检查可玩性与计时，按[难度协议](v5-difficulty-calibration-protocol.md)分别归为复玩和作者。该关尚无可用于独立首玩校准的本人样本。外组结论和正式发布仍待确认。
 
 ## 快速复现
 
-首次复现和便携包使用请看[准备与运行方法](../REPRODUCE.md)。下面的单项检查不需要密钥、玩家数据库或真人参与。
+首次复现请看[准备与运行方法](../REPRODUCE.md)。下面的单项检查不需要密钥、玩家数据库或真人参与。
 
 ### 单项复现
 

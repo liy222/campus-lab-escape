@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ApiError } from '../api';
-import type { SharedLevel, SharedPage, V5Client } from './client';
+import type { Run, SharedLevel, SharedPage, V5Client } from './client';
 import { packBackground, themeCoverage } from './visual/registry';
 
 const difficulties: Record<string, string> = {
@@ -8,6 +8,20 @@ const difficulties: Record<string, string> = {
   normal: '普通',
   hard: '困难'
 };
+
+export function participation(level: SharedLevel | Run) {
+  if (!level.session_id) return { status: '尚未加入', action: '开始计时挑战' };
+  if (level.challenge_status === 'practice') {
+    return level.status === 'won'
+      ? { status: '练习已通关', action: '查看练习结果' }
+      : { status: '练习中', action: '继续练习' };
+  }
+  if (level.challenge_status === 'finished' || level.status === 'won') {
+    return { status: '本轮已通关', action: '查看结算' };
+  }
+  return { status: '计时挑战进行中', action: '继续计时挑战' };
+}
+
 export default function SharedLibrary({
   client,
   view,
@@ -81,6 +95,7 @@ export default function SharedLibrary({
         {view === 'hall' ? '大厅还没有已发布的关卡。你可以在“我的关卡”中发布。' : '你还没有加入共享关卡。前往共享大厅开始一次挑战。'}
       </p> : <ul>
         {data.shared_levels.map(level => {
+          const { status, action } = participation(level);
           const theme = themeCoverage(level.theme);
           const cover = theme.pack ? packBackground(theme.pack, 'neutral_lab', {
             level_id: level.level_id,
@@ -102,7 +117,7 @@ export default function SharedLibrary({
             {theme.name && <em>{theme.name}</em>}
           </div>
           <div className="v5-level-copy">
-            <h3>{level.title || level.theme || '校园探索'}</h3>
+            <h3>{level.title || level.theme || '校园探索'}{level.is_demo && <span className="v5-author-tag">示例</span>}</h3>
             <p>作者 {level.author_username}{level.is_author && <span
               className="v5-author-tag"
             >你是作者</span>} · {level.room_count} 间房 · {difficulties[level.difficulty] || level.difficulty}<span
@@ -113,9 +128,9 @@ export default function SharedLibrary({
             </span></p>
             <p className="v5-sharing-status">
               {level.published ? '共享中' : '已取消共享 · 原参与者可继续'}
-              {level.session_id ? ` · ${level.challenge_status === 'practice' ? '练习进度' : level.status === 'won' ? '已完成本轮' : '已有独立进度'}` : ' · 尚未加入'}
+              {' · '}{status}
             </p>
-            {(level.theme || level.story) && <p className="v5-level-description">{level.theme || level.story}</p>}
+            {(level.theme || level.story) && <p className="v5-level-description">{level.story || level.theme}</p>}
           </div>
           <div className="v5-level-actions">
             <button
@@ -123,7 +138,7 @@ export default function SharedLibrary({
               disabled={busy || loading || !level.published && !level.session_id}
               onClick={() => onStart(level)}
             >
-              {level.session_id ? '继续计时挑战' : '开始计时挑战'}
+              {action}
             </button>
             <button
               type="button"
